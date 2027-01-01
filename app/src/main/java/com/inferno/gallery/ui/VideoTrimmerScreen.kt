@@ -205,6 +205,7 @@ fun VideoTrimmerScreen(
     var externalAudioUri by remember(videoUri) { mutableStateOf<Uri?>(null) }
     var externalAudioName by remember(videoUri) { mutableStateOf<String?>(null) }
     var externalAudioVolume by remember { mutableFloatStateOf(1.0f) }
+    var montageFadeEnabled by remember(videoUri) { mutableStateOf(false) }
     val drawingStrokes = remember(videoUri) { mutableStateListOf<VideoDrawStroke>() }
     var currentDrawPoints by remember(videoUri) { mutableStateOf<List<VideoDrawPoint>>(emptyList()) }
     var isDrawingMode by remember { mutableStateOf(false) }
@@ -722,6 +723,7 @@ fun VideoTrimmerScreen(
                     externalAudioUri = externalAudioUri,
                     externalAudioVolume = externalAudioVolume,
                     drawingStrokes = drawingStrokes.toList(),
+                    fadeDurationMs = if (montageFadeEnabled) 350L else 0L,
                     onProgress = { progress -> trimProgress = progress }
                 )
             } catch (ce: CancellationException) {
@@ -1528,8 +1530,13 @@ fun VideoTrimmerScreen(
                                             enabled = montageUris.size >= 2 && !isTrimming,
                                             onClick = { launchMontage() }
                                         )
+                                        CompactActionChip(
+                                            label = if (montageFadeEnabled) "Fade on" else "Fade off",
+                                            enabled = !isTrimming,
+                                            onClick = { montageFadeEnabled = !montageFadeEnabled }
+                                        )
                                         Text(
-                                            "Source clips only · current edits and transitions are not applied",
+                                            "Current edits applied · optional fade through black",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
