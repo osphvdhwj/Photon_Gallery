@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -202,7 +203,7 @@ fun PhotoMapScreen(
 
             // Theme-aware default map style (0=Standard, 1=Terrain, 2=Dark)
             val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-            var mapStyle by remember(isDarkSurface) { mutableIntStateOf(if (isDarkSurface) 2 else 0) }
+            var mapStyle by rememberSaveable(isDarkSurface) { mutableIntStateOf(if (isDarkSurface) 2 else 0) }
             var isMapStyleMenuExpanded by remember { mutableStateOf(false) }
             val darkTileSource = remember {
                 org.osmdroid.tileprovider.tilesource.XYTileSource(
