@@ -3349,6 +3349,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                                     }
                                 }
                             }
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (_: Exception) {
                             // One unreadable or unsupported file must not abort the scan.
                         }
