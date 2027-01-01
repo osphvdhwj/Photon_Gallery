@@ -164,7 +164,7 @@ fun hasStoragePermissions(context: Context): Boolean {
                 Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
             ) == PackageManager.PERMISSION_GRANTED
         } else false
-        (readImages && readVideos) || readImages || partialMedia
+        readImages || readVideos || partialMedia
     } else {
         ContextCompat.checkSelfPermission(
             context,
