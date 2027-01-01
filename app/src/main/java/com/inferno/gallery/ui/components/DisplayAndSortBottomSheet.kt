@@ -254,19 +254,22 @@ fun DisplayAndSortBottomSheet(
                         SortPill(
                             label = stringResource(R.string.group_by_day),
                             isSelected = activeGroupBy == TimelineGroupBy.Day,
-                            onClick = { if (isDateSortActive) onSelectGroupBy(TimelineGroupBy.Day) },
+                            enabled = isDateSortActive,
+                            onClick = { onSelectGroupBy(TimelineGroupBy.Day) },
                             modifier = Modifier.weight(1f)
                         )
                         SortPill(
                             label = stringResource(R.string.group_by_month),
                             isSelected = activeGroupBy == TimelineGroupBy.Month,
-                            onClick = { if (isDateSortActive) onSelectGroupBy(TimelineGroupBy.Month) },
+                            enabled = isDateSortActive,
+                            onClick = { onSelectGroupBy(TimelineGroupBy.Month) },
                             modifier = Modifier.weight(1f)
                         )
                         SortPill(
                             label = stringResource(R.string.group_by_year),
                             isSelected = activeGroupBy == TimelineGroupBy.Year,
-                            onClick = { if (isDateSortActive) onSelectGroupBy(TimelineGroupBy.Year) },
+                            enabled = isDateSortActive,
+                            onClick = { onSelectGroupBy(TimelineGroupBy.Year) },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -477,7 +480,8 @@ private fun SortPill(
     label: String,
     isSelected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val backgroundColor by animateColorAsState(
         targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
@@ -492,6 +496,7 @@ private fun SortPill(
 
     Surface(
         onClick = onClick,
+        enabled = enabled,
         shape = ShapeMedium,
         color = backgroundColor,
         tonalElevation = 0.dp,
