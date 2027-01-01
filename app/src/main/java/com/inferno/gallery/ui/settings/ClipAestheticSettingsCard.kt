@@ -42,7 +42,6 @@ import com.inferno.gallery.data.db.DatabaseProvider
 import com.inferno.gallery.workers.ClipAestheticScoreWorker
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import coil3.compose.AsyncImage
 
