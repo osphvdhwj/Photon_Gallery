@@ -188,6 +188,7 @@ fun VideoTrimmerScreen(
     var cropAspectPreset by remember { mutableStateOf<Float?>(null) }
     var colorAdjustments by remember { mutableStateOf(VideoColorAdjustments()) }
     var selectedFilter by remember { mutableStateOf(VideoFilterPreset.NONE) }
+    var overlayText by remember { mutableStateOf("") }
     var activeColorParam by remember { mutableStateOf(ColorAdjustParam.BRIGHTNESS) }
     var audioVolume by remember { mutableFloatStateOf(1.0f) }
     var selectedResolution by remember { mutableStateOf(VideoExportResolution.ORIGINAL) }
@@ -397,6 +398,7 @@ fun VideoTrimmerScreen(
         cropAspectPreset = null
         colorAdjustments = VideoColorAdjustments()
         selectedFilter = VideoFilterPreset.NONE
+        overlayText = ""
         audioVolume = 1.0f
         selectedResolution = VideoExportResolution.ORIGINAL
         exoPlayer.pause()
@@ -454,6 +456,7 @@ fun VideoTrimmerScreen(
                     crop = cropRect,
                     colorAdjustments = colorAdjustments,
                     audioVolume = audioVolume,
+                    overlayText = overlayText.takeIf { it.isNotBlank() },
                     overwrite = overwrite,
                     originalDisplayName = originalName,
                     onProgress = { progress -> trimProgress = progress }
@@ -538,7 +541,7 @@ fun VideoTrimmerScreen(
     )
     val isTrimChanged = VideoTrimMath.isTrimModified(startMs, endMs, durationMs, muteAudio)
     val isCropChanged = !cropRect.normalized().isUncropped
-    val isAdjustChanged = !colorAdjustments.isNeutral || selectedFilter != VideoFilterPreset.NONE
+    val isAdjustChanged = !colorAdjustments.isNeutral || selectedFilter != VideoFilterPreset.NONE || overlayText.isNotBlank()
     val isSpeedChanged = abs(playbackSpeed - 1.0f) > 0.01f
     val isTransformChanged = rotationDegreesCw != 0 || flipHorizontal || flipVertical
     val isAudioChanged = muteAudio || abs(audioVolume - 1.0f) > 0.01f
