@@ -810,6 +810,7 @@ fun VideoTrimmerScreen(
     val activeEditSummary = remember(
         playbackSpeed, rotationDegreesCw, flipHorizontal, flipVertical, isCropChanged, isAdjustChanged,
         targetResolution, selectedResolution, muteAudio, audioVolume,
+        externalAudioUri, externalAudioVolume,
         flipHLabel, flipVLabel, mutedLabel, cropLabel, adjLabel
     ) {
         buildList {
@@ -821,6 +822,7 @@ fun VideoTrimmerScreen(
             if (flipVertical) add(flipVLabel)
             if (targetResolution != null) add(selectedResolution.label)
             if (muteAudio) add(mutedLabel) else if (abs(audioVolume - 1.0f) > 0.01f) add("${(audioVolume * 100).roundToInt()}%")
+            if (externalAudioUri != null) add("Music")
         }
     }
 
