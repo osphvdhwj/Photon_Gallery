@@ -258,6 +258,7 @@ object VideoMontageEngine {
                     MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
                     values
                 ) ?: throw IllegalStateException("Could not create montage in MediaStore")
+                var isPublished = false
                 try {
                     FileInputStream(exported).use { input ->
                         resolver.openOutputStream(destination, "w")?.use { output ->
@@ -271,6 +272,7 @@ object VideoMontageEngine {
                         null
                     )
                     check(published > 0) { "Could not publish the montage" }
+                    isPublished = true
                     try {
                         MediaSyncEngine.getInstance(context.applicationContext).syncDelta()
                     } catch (cancelled: CancellationException) {
@@ -280,7 +282,9 @@ object VideoMontageEngine {
                     }
                     destination
                 } catch (error: Throwable) {
-                    runCatching { resolver.delete(destination, null, null) }
+                    if (!isPublished) {
+                        runCatching { resolver.delete(destination, null, null) }
+                    }
                     throw error
                 }
             }
