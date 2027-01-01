@@ -129,7 +129,7 @@ object VideoMontageEngine {
 
         val editedItems = try {
             withContext(Dispatchers.IO) {
-                clipInfos.map { (uri, _) ->
+                clipInfos.map { (uri, info) ->
                     createEditedItem(
                         context = context.applicationContext,
                         uri = uri,
