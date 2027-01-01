@@ -1297,8 +1297,14 @@ private class SharpenConvolution(
 private class VolumeGainAudioProcessor(
     private val gain: Float
 ) : BaseAudioProcessor() {
+    private var configuredEncoding: Int = androidx.media3.common.C.ENCODING_INVALID
+
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        return if (inputAudioFormat.encoding == androidx.media3.common.C.ENCODING_PCM_16BIT) {
+        configuredEncoding = inputAudioFormat.encoding
+        return if (
+            configuredEncoding == androidx.media3.common.C.ENCODING_PCM_16BIT ||
+            configuredEncoding == androidx.media3.common.C.ENCODING_PCM_FLOAT
+        ) {
             inputAudioFormat
         } else {
             AudioProcessor.AudioFormat.NOT_SET
@@ -1309,10 +1315,18 @@ private class VolumeGainAudioProcessor(
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
         val out = replaceOutputBuffer(remaining)
-        while (inputBuffer.remaining() >= 2) {
-            val sample = inputBuffer.getShort().toInt()
-            val scaled = (sample * gain).roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
-            out.putShort(scaled.toShort())
+        if (configuredEncoding == androidx.media3.common.C.ENCODING_PCM_FLOAT) {
+            while (inputBuffer.remaining() >= Float.SIZE_BYTES) {
+                val sample = inputBuffer.getFloat()
+                out.putFloat((sample * gain).coerceIn(-1f, 1f))
+            }
+        } else {
+            while (inputBuffer.remaining() >= Short.SIZE_BYTES) {
+                val sample = inputBuffer.getShort().toInt()
+                val scaled = (sample * gain).roundToInt()
+                    .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                out.putShort(scaled.toShort())
+            }
         }
         out.flip()
     }
