@@ -1079,9 +1079,6 @@ private fun SearchResultsList(
     androidx.compose.runtime.LaunchedEffect(visibleSearchSelectionUris) {
         viewModel.setSearchSelectionScope(visibleSearchSelectionUris)
     }
-    DisposableEffect(viewModel) {
-        onDispose { viewModel.setSearchSelectionScope(null) }
-    }
 
     val screenWidthDp = com.inferno.gallery.ui.utils.rememberScreenWidthDp()
     val searchCols = com.inferno.gallery.ui.utils.ResponsiveLayoutHelper.adaptiveMediaGridColumns(4, screenWidthDp)
