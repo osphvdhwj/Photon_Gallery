@@ -27,6 +27,21 @@ data class GpsScanCandidateRow(
     val filePath: String
 )
 
+data class GeotaggedMediaRow(
+    val id: Long,
+    val uriString: String,
+    val bucketName: String,
+    val dateAdded: Long,
+    val size: Long,
+    val name: String,
+    val dateModified: Long,
+    val filePath: String,
+    val isVideo: Boolean,
+    val durationMs: Long?,
+    val latitude: Double?,
+    val longitude: Double?
+)
+
 
 @Dao
 interface MediaDao {
@@ -595,6 +610,9 @@ interface MediaDao {
 
     @Query("SELECT id, name, bucketName, dateAdded, dateModified, size, pHash, isVideo FROM core_media WHERE isVideo = 0 AND bucketName != 'Trash' AND uriString NOT IN (SELECT originalUri FROM vault_media) AND filePath NOT IN (SELECT originalPath FROM vault_media) ORDER BY dateAdded DESC, id DESC")
     suspend fun getPhotoStackCandidates(): List<PhotoStackCandidateRow>
+
+    @Query("SELECT id, uriString, bucketName, dateAdded, size, name, dateModified, filePath, isVideo, durationMs, latitude, longitude FROM core_media WHERE latitude IS NOT NULL AND longitude IS NOT NULL AND bucketName != 'Trash' AND uriString NOT IN (SELECT originalUri FROM vault_media) AND filePath NOT IN (SELECT originalPath FROM vault_media) ORDER BY dateAdded DESC")
+    suspend fun getGeotaggedMediaRows(): List<GeotaggedMediaRow>
 
     @Query("SELECT * FROM core_media WHERE latitude IS NOT NULL AND longitude IS NOT NULL AND bucketName != 'Trash' AND uriString NOT IN (SELECT originalUri FROM vault_media) AND filePath NOT IN (SELECT originalPath FROM vault_media) ORDER BY dateAdded DESC")
     suspend fun getGeotaggedMedia(): List<CoreMediaEntity>
