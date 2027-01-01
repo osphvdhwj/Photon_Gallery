@@ -4378,7 +4378,7 @@ private fun AiEngineSettingsCard(
                         ) {
                             Icon(
                                 imageVector = ImageVector.vectorResource(R.drawable.ic_ms_more_vert),
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.action_options),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
                             )
