@@ -15,6 +15,7 @@ import androidx.media3.transformer.Transformer
 import com.google.common.collect.ImmutableList
 import com.inferno.gallery.data.MediaSyncEngine
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -129,10 +130,12 @@ object VideoMontageEngine {
             // Keep the reference before entering the cancellable UI dispatcher so every
             // partially-started export is still stopped and its cache file is removed.
             val runningTransformer = activeTransformer
-            if (runningTransformer != null && !completion.isCompleted) {
-                withContext(Dispatchers.Main.immediate) { runningTransformer.cancel() }
+            withContext(NonCancellable + Dispatchers.Main.immediate) {
+                if (runningTransformer != null && !completion.isCompleted) {
+                    runningTransformer.cancel()
+                }
             }
-            withContext(Dispatchers.IO) { tempFile.delete() }
+            withContext(NonCancellable + Dispatchers.IO) { tempFile.delete() }
         }
     }
 }
