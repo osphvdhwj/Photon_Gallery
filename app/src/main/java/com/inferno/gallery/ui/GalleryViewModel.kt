@@ -4123,11 +4123,16 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                         _smartSearchResults.value = finalSmart
                     }
                 }
-            } finally {
-                if (query == _searchQuery.value && filters == _searchFilters.value) {
-                    _isSearching.value = false
-                }
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.e("GalleryViewModel", "Unified search failed: ${e.message}", e)
+        } finally {
+            if (query == _searchQuery.value && filters == _searchFilters.value) {
+                _isSearching.value = false
+            }
+        }
     }
 
 
