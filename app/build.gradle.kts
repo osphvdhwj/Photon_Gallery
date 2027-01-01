@@ -71,12 +71,6 @@ android {
             applicationIdSuffix = ".debug"
             isDebuggable = false
         }
-        create("baselineProfile") {
-            initWith(buildTypes.getByName("release"))
-            matchingFallbacks += listOf("release")
-            signingConfig = signingConfigs.getByName("debug")
-            isDebuggable = false
-        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
