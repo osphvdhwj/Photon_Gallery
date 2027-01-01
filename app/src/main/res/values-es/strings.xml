@@ -609,4 +609,5 @@ No podrás escanear ni agrupar rostros nuevos hasta que lo descargues de nuevo. 
     <string name="viewer_detected_links_description">Elige un enlace para abrirlo en la aplicación correspondiente.</string>
     <string name="viewer_link_no_handler">Ninguna aplicación puede abrir este enlace</string>
     <string name="viewer_current_item">%1$s, elemento actual</string>
+    <string name="badge_360_photo">Foto 360°</string>
 </resources>
