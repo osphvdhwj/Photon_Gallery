@@ -135,6 +135,64 @@ class NativeTimelineRepositoryTest {
     }
 
     @Test
+    fun monthGroupingCreatesOneHeaderPerMonth() {
+        val jan15 = java.time.Instant.parse("2024-01-15T12:00:00Z").epochSecond
+        val jan28 = java.time.Instant.parse("2024-01-28T12:00:00Z").epochSecond
+        val feb02 = java.time.Instant.parse("2024-02-02T12:00:00Z").epochSecond
+        val stubs = listOf(
+            MediaStub(1L, "/p/1.jpg", "uri/1", jan15, jan15, false, null, "Camera"),
+            MediaStub(2L, "/p/2.jpg", "uri/2", jan28, jan28, false, null, "Camera"),
+            MediaStub(3L, "/p/3.jpg", "uri/3", feb02, feb02, false, null, "Camera")
+        )
+
+        val timeline = NativeTimelineRepository.transformStubs(
+            stubs = stubs,
+            sortOrder = SortOrder.NewToOld,
+            uriResolver = fakeUriResolver,
+            groupBy = TimelineGroupBy.Month
+        )
+
+        val headers = timeline.filterIsInstance<NativeTimelineItem.Header>()
+        assertEquals(2, headers.size)
+        assertEquals(GalleryViewModel.formatGroupHeader(jan15, TimelineGroupBy.Month), headers[0].title)
+        assertEquals(GalleryViewModel.formatGroupHeader(feb02, TimelineGroupBy.Month), headers[1].title)
+        assertEquals(jan15, headers[0].timestamp)
+        assertEquals(feb02, headers[1].timestamp)
+    }
+
+    @Test
+    fun dateModifiedSortUsesModifiedTimestampForHeaders() {
+        val addedRecently = java.time.Instant.parse("2024-03-20T12:00:00Z").epochSecond
+        val modifiedRecently = java.time.Instant.parse("2024-04-02T12:00:00Z").epochSecond
+        val addedEarlier = java.time.Instant.parse("2024-03-01T12:00:00Z").epochSecond
+        val modifiedEarlier = java.time.Instant.parse("2024-03-10T12:00:00Z").epochSecond
+        // The input is already ordered by dateModified descending, as the repository query is.
+        val stubs = listOf(
+            MediaStub(1L, "/p/1.jpg", "uri/1", addedEarlier, modifiedRecently, false, null, "Camera"),
+            MediaStub(2L, "/p/2.jpg", "uri/2", addedRecently, modifiedEarlier, false, null, "Camera")
+        )
+
+        val timeline = NativeTimelineRepository.transformStubs(
+            stubs = stubs,
+            sortOrder = SortOrder.DateModifiedNewToOld,
+            uriResolver = fakeUriResolver
+        )
+
+        val headers = timeline.filterIsInstance<NativeTimelineItem.Header>()
+        assertEquals(2, headers.size)
+        assertEquals(modifiedRecently, headers[0].timestamp)
+        assertEquals(modifiedEarlier, headers[1].timestamp)
+        assertEquals(
+            GalleryViewModel.formatGroupHeader(modifiedRecently),
+            headers[0].title
+        )
+        assertEquals(
+            GalleryViewModel.formatGroupHeader(modifiedEarlier),
+            headers[1].title
+        )
+    }
+
+    @Test
     fun testBenchmark50kItemsProcessesUnder50msAndConsumesApprox2_5MB() {
         // Prepare 50,000 stubs across 200 calendar days
         val itemCount = 50_000
