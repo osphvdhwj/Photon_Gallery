@@ -22,6 +22,12 @@ data class PhotoStackCandidateRow(
     val isVideo: Boolean
 )
 
+data class GpsScanCandidateRow(
+    val id: Long,
+    val filePath: String
+)
+
+
 @Dao
 interface MediaDao {
     @Query("""
@@ -593,8 +599,14 @@ interface MediaDao {
     @Query("SELECT * FROM core_media WHERE latitude IS NOT NULL AND longitude IS NOT NULL AND bucketName != 'Trash' AND uriString NOT IN (SELECT originalUri FROM vault_media) AND filePath NOT IN (SELECT originalPath FROM vault_media) ORDER BY dateAdded DESC")
     suspend fun getGeotaggedMedia(): List<CoreMediaEntity>
 
-    @Query("SELECT * FROM core_media WHERE latitude IS NULL AND isVideo = 0 AND bucketName != 'Trash' AND uriString NOT LIKE 'photon-cloud://%' AND uriString NOT IN (SELECT originalUri FROM vault_media) AND filePath NOT IN (SELECT originalPath FROM vault_media)")
-    suspend fun getMediaNeedingGps(): List<CoreMediaEntity>
+    @Query("SELECT COUNT(*) FROM core_media WHERE latitude IS NULL AND isVideo = 0 AND bucketName != 'Trash' AND uriString NOT LIKE 'photon-cloud://%' AND uriString NOT IN (SELECT originalUri FROM vault_media) AND filePath NOT IN (SELECT originalPath FROM vault_media)")
+    suspend fun getMediaNeedingGpsCount(): Int
+
+    @Query("SELECT id, filePath FROM core_media WHERE latitude IS NULL AND isVideo = 0 AND id > :afterId AND bucketName != 'Trash' AND uriString NOT LIKE 'photon-cloud://%' AND uriString NOT IN (SELECT originalUri FROM vault_media) AND filePath NOT IN (SELECT originalPath FROM vault_media) ORDER BY id ASC LIMIT :limit")
+    suspend fun getMediaNeedingGpsPage(afterId: Long, limit: Int): List<GpsScanCandidateRow>
+
+    @Query("UPDATE core_media SET latitude = :latitude, longitude = :longitude WHERE id = :mediaId AND latitude IS NULL")
+    suspend fun updateGpsCoordinates(mediaId: Long, latitude: Double, longitude: Double)
 
     @Query("SELECT COUNT(*) FROM core_media WHERE latitude IS NOT NULL AND longitude IS NOT NULL AND bucketName != 'Trash' AND uriString NOT IN (SELECT originalUri FROM vault_media) AND filePath NOT IN (SELECT originalPath FROM vault_media)")
     suspend fun getGeotaggedCount(): Int
