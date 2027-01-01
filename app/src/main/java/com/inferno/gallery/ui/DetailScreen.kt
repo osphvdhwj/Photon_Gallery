@@ -346,11 +346,10 @@ fun DetailScreen(
             )
         }
     }
-    val externalItem by produceState(
+    val externalItem = produceState<GalleryItem?>(
         initialValue = externalFallback,
-        mediaId,
-        externalUri,
-        context
+        key1 = mediaId,
+        key2 = externalUri
     ) {
         val uri = externalUri ?: return@produceState
         val fallback = externalFallback ?: return@produceState

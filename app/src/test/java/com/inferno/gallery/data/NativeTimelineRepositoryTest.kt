@@ -3,6 +3,7 @@ package com.inferno.gallery.data
 import android.net.FakeUri
 import com.inferno.gallery.ui.GalleryViewModel
 import com.inferno.gallery.ui.SortOrder
+import com.inferno.gallery.ui.TimelineGroupBy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue

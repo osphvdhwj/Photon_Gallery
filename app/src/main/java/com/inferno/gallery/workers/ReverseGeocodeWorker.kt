@@ -43,44 +43,54 @@ class ReverseGeocodeWorker(
             // STEP 1: Scan EXIF GPS metadata for any local images in core_media that haven't been checked yet
             val noGpsPrefs = applicationContext.getSharedPreferences(NO_GPS_PREFS, Context.MODE_PRIVATE)
             val checkedNoGps = noGpsPrefs.all
-            val needsGps = mediaDao.getMediaNeedingGps().filter { entity ->
-                (checkedNoGps[entity.id.toString()] as? Number)?.toLong() != entity.dateModified
-            }
-            if (needsGps.isNotEmpty()) {
-                Log.d(TAG, "Scanning EXIF GPS for ${needsGps.size} unindexed local photos...")
+            val totalNeedsGps = mediaDao.getMediaNeedingGpsCount()
+            if (totalNeedsGps > 0) {
+                Log.d(TAG, "Scanning EXIF GPS for $totalNeedsGps unindexed local photos...")
                 val batchSize = 100
-                val newlyCheckedNoGps = mutableListOf<Pair<Long, Long>>()
-                for (batch in needsGps.chunked(batchSize)) {
-                    if (isStopped) break
-                    val updates = batch.mapNotNull { entity ->
+                var afterId = Long.MIN_VALUE
+                val newlyCheckedNoGps = mutableListOf<Pair<Long, String>>()
+                while (!isStopped) {
+                    val page = mediaDao.getMediaNeedingGpsPage(afterId = afterId, limit = batchSize)
+                    if (page.isEmpty()) break
+                    val pending = page.filter { candidate ->
+                        (checkedNoGps[candidate.id.toString()] as? String) != candidate.filePath
+                    }
+                    val updates = pending.mapNotNull { candidate ->
                         try {
-                            val file = if (entity.filePath.isNotEmpty()) File(entity.filePath) else null
+                            val path = candidate.filePath
+                            val file = if (path.isNotEmpty()) File(path) else null
                             if (file != null && file.exists()) {
-                                val exif = androidx.exifinterface.media.ExifInterface(entity.filePath)
+                                val exif = androidx.exifinterface.media.ExifInterface(path)
                                 val latLong = exif.latLong
                                 if (latLong != null && latLong.size >= 2 && (latLong[0] != 0.0 || latLong[1] != 0.0)) {
-                                    entity.copy(latitude = latLong[0], longitude = latLong[1])
+                                    com.inferno.gallery.data.db.GpsCoordinateUpdate(
+                                        id = candidate.id,
+                                        latitude = latLong[0],
+                                        longitude = latLong[1]
+                                    )
                                 } else {
-                                    newlyCheckedNoGps.add(entity.id to entity.dateModified)
+                                    newlyCheckedNoGps.add(candidate.id to path)
                                     null
                                 }
                             } else {
-                                newlyCheckedNoGps.add(entity.id to entity.dateModified)
+                                newlyCheckedNoGps.add(candidate.id to path)
                                 null
                             }
                         } catch (_: Exception) {
-                            newlyCheckedNoGps.add(entity.id to entity.dateModified)
+                            newlyCheckedNoGps.add(candidate.id to candidate.filePath)
                             null
                         }
                     }
                     if (updates.isNotEmpty()) {
-                        mediaDao.insertAll(updates)
+                        mediaDao.updateGpsCoordinates(updates)
                     }
+                    afterId = page.last().id
+                    if (page.size < batchSize) break
                 }
                 if (newlyCheckedNoGps.isNotEmpty()) {
                     noGpsPrefs.edit().apply {
-                        for ((id, mod) in newlyCheckedNoGps) {
-                            putLong(id.toString(), mod)
+                        for ((id, path) in newlyCheckedNoGps) {
+                            putString(id.toString(), path)
                         }
                     }.apply()
                 }

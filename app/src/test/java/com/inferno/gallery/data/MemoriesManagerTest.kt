@@ -137,7 +137,10 @@ class MemoriesManagerTest {
         override fun observeImagesWithPHash(): Flow<List<CoreMediaEntity>> = emptyFlow()
         override suspend fun getPhotoStackCandidates(): List<com.inferno.gallery.data.db.PhotoStackCandidateRow> = emptyList()
         override suspend fun getGeotaggedMedia(): List<CoreMediaEntity> = emptyList()
-        override suspend fun getMediaNeedingGps(): List<CoreMediaEntity> = emptyList()
+        override suspend fun getGeotaggedMediaRows(): List<com.inferno.gallery.data.db.GeotaggedMediaRow> = emptyList()
+        override suspend fun getMediaNeedingGpsCount(): Int = 0
+        override suspend fun getMediaNeedingGpsPage(afterId: Long, limit: Int): List<com.inferno.gallery.data.db.GpsScanCandidateRow> = emptyList()
+        override suspend fun updateGpsCoordinatesForMedia(mediaId: Long, latitude: Double, longitude: Double) {}
         override suspend fun getRecentHighlightMedia(limit: Int): List<CoreMediaEntity> = mediaList.filter { it.bucketName != "Screenshots" }.take(limit)
         override suspend fun getAnyRecentMedia(limit: Int): List<CoreMediaEntity> = mediaList.take(limit)
         override suspend fun getGeotaggedCount(): Int = 0

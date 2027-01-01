@@ -32,610 +32,679 @@ object DatabaseProvider {
     @Volatile
     private var INSTANCE: GalleryDatabase? = null
 
+    private fun hasColumn(db: SupportSQLiteDatabase, table: String, column: String): Boolean {
+        db.query("PRAGMA table_info(`$table`)").use { cursor ->
+            val nameIndex = cursor.getColumnIndex("name")
+            if (nameIndex < 0) return false
+            while (cursor.moveToNext()) {
+                if (cursor.getString(nameIndex) == column) return true
+            }
+        }
+        return false
+    }
+
+    private fun addColumnIfMissing(
+        db: SupportSQLiteDatabase,
+        table: String,
+        column: String,
+        definition: String
+    ) {
+        if (!hasColumn(db, table, column)) {
+            db.execSQL("ALTER TABLE `$table` ADD COLUMN `$column` $definition")
+        }
+    }
+
+    private fun createGeocodedLocationsTable(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS geocoded_locations (
+                mediaId INTEGER NOT NULL,
+                placeName TEXT NOT NULL,
+                adminArea TEXT,
+                timestampMs INTEGER NOT NULL,
+                PRIMARY KEY(mediaId)
+            )
+            """.trimIndent()
+        )
+    }
+
+    fun allMigrations(): Array<androidx.room.migration.Migration> {
+        // ── Database Migrations ──
+        // Migrations 1→4 cover early schema evolution before public release.
+        // These are no-ops since any user on v1-3 already went through destructive
+        // fallback. They exist to maintain a complete migration chain going forward.
+        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Early dev: no schema changes tracked
+            }
+        }
+        val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Early dev: no schema changes tracked
+            }
+        }
+        val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Telegram backups table + embeddings table added
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS telegram_backups (
+                        mediaId INTEGER PRIMARY KEY NOT NULL,
+                        telegramFileId TEXT,
+                        telegramThumbFileId TEXT,
+                        telegramMessageId INTEGER,
+                        backupStatus TEXT NOT NULL,
+                        backupTimestamp INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS media_embeddings (
+                        mediaId INTEGER PRIMARY KEY NOT NULL,
+                        embedding BLOB NOT NULL
+                    )
+                """.trimIndent())
+            }
+        }
+        val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // v3 -> v4 already creates this column; early v4 databases may lack it.
+                addColumnIfMissing(db, "telegram_backups", "telegramMessageId", "INTEGER")
+            }
+        }
+        val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Ensure embeddings table exists for smart search
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS media_embeddings (
+                        mediaId INTEGER PRIMARY KEY NOT NULL,
+                        embedding BLOB NOT NULL
+                    )
+                """.trimIndent())
+            }
+        }
+
+        val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS vault_media (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        originalUri TEXT NOT NULL,
+                        originalPath TEXT NOT NULL,
+                        originalBucket TEXT NOT NULL,
+                        fileName TEXT NOT NULL,
+                        vaultFileName TEXT NOT NULL,
+                        mimeType TEXT,
+                        isVideo INTEGER NOT NULL,
+                        durationMs INTEGER,
+                        size INTEGER NOT NULL DEFAULT 0,
+                        dateAdded INTEGER NOT NULL,
+                        dateHidden INTEGER NOT NULL DEFAULT 0
+                    )
+                """.trimIndent())
+            }
+        }
+
+        val MIGRATION_7_8 = object : androidx.room.migration.Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                addColumnIfMissing(db, "vault_media", "originalRelativePath", "TEXT NOT NULL DEFAULT ''")
+                addColumnIfMissing(db, "vault_media", "dateModified", "INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_8_9 = object : androidx.room.migration.Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE core_media ADD COLUMN pHash INTEGER")
+                db.execSQL("ALTER TABLE core_media ADD COLUMN latitude REAL")
+                db.execSQL("ALTER TABLE core_media ADD COLUMN longitude REAL")
+            }
+        }
+
+        val MIGRATION_9_10 = object : androidx.room.migration.Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE core_media ADD COLUMN fileHash TEXT")
+                // Reset pHash so dHash is recomputed (aHash -> dHash algorithm change)
+                db.execSQL("UPDATE core_media SET pHash = NULL")
+            }
+        }
+
+        val MIGRATION_10_11 = object : androidx.room.migration.Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE media_embeddings ADD COLUMN dateModified INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE media_embeddings ADD COLUMN size INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_11_12 = object : androidx.room.migration.Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS media_embedding_status (
+                        mediaId INTEGER PRIMARY KEY NOT NULL,
+                        status TEXT NOT NULL,
+                        dateModified INTEGER NOT NULL DEFAULT 0,
+                        size INTEGER NOT NULL DEFAULT 0,
+                        updatedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_12_13 = object : androidx.room.migration.Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS sync_queue (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        mediaId INTEGER NOT NULL,
+                        operationType TEXT NOT NULL,
+                        timestamp INTEGER NOT NULL,
+                        status TEXT NOT NULL,
+                        retryCount INTEGER NOT NULL,
+                        errorReason TEXT
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_13_14 = object : androidx.room.migration.Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Schema v14 includes these telegram_backups columns.
+                addColumnIfMissing(db, "telegram_backups", "viewCount", "INTEGER NOT NULL DEFAULT 0")
+                addColumnIfMissing(db, "telegram_backups", "lastViewedAt", "INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS manual_unstack (
+                        mediaId TEXT PRIMARY KEY NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_14_15 = object : androidx.room.migration.Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Guarded so v14 databases from either schema revision upgrade without
+                // a "duplicate column name" failure.
+                addColumnIfMissing(db, "telegram_backups", "viewCount", "INTEGER NOT NULL DEFAULT 0")
+                addColumnIfMissing(db, "telegram_backups", "lastViewedAt", "INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_15_16 = object : androidx.room.migration.Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                addColumnIfMissing(db, "telegram_backups", "retryCount", "INTEGER NOT NULL DEFAULT 0")
+                addColumnIfMissing(db, "telegram_backups", "nextRetryAt", "INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_16_17 = object : androidx.room.migration.Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                addColumnIfMissing(db, "telegram_backups", "minithumbnail", "TEXT")
+            }
+        }
+
+        val MIGRATION_17_18 = object : androidx.room.migration.Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                addColumnIfMissing(db, "telegram_backups", "chatId", "INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_18_19 = object : androidx.room.migration.Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                addColumnIfMissing(db, "telegram_backups", "isEncrypted", "INTEGER NOT NULL DEFAULT 0")
+                // Schema v19 added focal-point columns, geotagged locations, and the first
+                // faces table. These were missing from the original migration.
+                addColumnIfMissing(db, "core_media", "faceFocalX", "REAL")
+                addColumnIfMissing(db, "core_media", "faceFocalY", "REAL")
+                createGeocodedLocationsTable(db)
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS faces (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        mediaId INTEGER NOT NULL,
+                        clusterId INTEGER NOT NULL,
+                        personName TEXT,
+                        thumbnailUri TEXT
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        // v20: Telegram cloud feature removed. Drop telegram_backups and sync_queue tables.
+        val MIGRATION_19_20 = object : androidx.room.migration.Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS telegram_backups")
+                db.execSQL("DROP TABLE IF EXISTS sync_queue")
+            }
+        }
+
+        // v21: Photo Stacks feature fully pruned. Drop manual_unstack table.
+        val MIGRATION_20_21 = object : androidx.room.migration.Migration(20, 21) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS manual_unstack")
+            }
+        }
+
+        // v22: Face Detection & Recognition with Person Clustering
+        val MIGRATION_21_22 = object : androidx.room.migration.Migration(21, 22) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                addColumnIfMissing(db, "core_media", "is_indexed_faces", "INTEGER NOT NULL DEFAULT 0")
+                // Heal databases that skipped the incomplete v18 -> v19 migration.
+                addColumnIfMissing(db, "core_media", "faceFocalX", "REAL")
+                addColumnIfMissing(db, "core_media", "faceFocalY", "REAL")
+                createGeocodedLocationsTable(db)
+                db.execSQL("DROP TABLE IF EXISTS faces")
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS faces (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        mediaId INTEGER NOT NULL,
+                        clusterId INTEGER NOT NULL,
+                        boundingBoxLeft REAL NOT NULL DEFAULT 0.0,
+                        boundingBoxTop REAL NOT NULL DEFAULT 0.0,
+                        boundingBoxRight REAL NOT NULL DEFAULT 0.0,
+                        boundingBoxBottom REAL NOT NULL DEFAULT 0.0,
+                        cropCachePath TEXT,
+                        embedding BLOB,
+                        FOREIGN KEY(mediaId) REFERENCES core_media(id) ON DELETE CASCADE
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_faces_mediaId ON faces(mediaId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_faces_clusterId ON faces(clusterId)")
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS person_clusters (
+                        clusterId INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT,
+                        coverFaceId INTEGER,
+                        coverMediaId INTEGER,
+                        coverCropPath TEXT,
+                        faceCount INTEGER NOT NULL DEFAULT 1,
+                        centroid BLOB,
+                        isFavorite INTEGER NOT NULL DEFAULT 0,
+                        isHidden INTEGER NOT NULL DEFAULT 0,
+                        updatedAt INTEGER NOT NULL DEFAULT 0
+                    )
+                """.trimIndent())
+            }
+        }
+
+        // v23: Composite indices for keyset pagination and high-speed filtering
+        val MIGRATION_22_23 = object : androidx.room.migration.Migration(22, 23) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP INDEX IF EXISTS index_core_media_dateAdded_id")
+                db.execSQL("DROP INDEX IF EXISTS index_core_media_bucketName_dateAdded_id")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_dateAdded_id ON core_media(dateAdded, id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_bucketName_dateAdded_id ON core_media(bucketName, dateAdded, id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_uriString ON core_media(uriString)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_filePath ON core_media(filePath)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_isVideo_bucketName ON core_media(isVideo, bucketName)")
+            }
+        }
+
+        // v24: Ensure index schema matches Room expectations exactly
+        val MIGRATION_23_24 = object : androidx.room.migration.Migration(23, 24) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP INDEX IF EXISTS index_core_media_dateAdded_id")
+                db.execSQL("DROP INDEX IF EXISTS index_core_media_bucketName_dateAdded_id")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_dateAdded_id ON core_media(dateAdded, id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_bucketName_dateAdded_id ON core_media(bucketName, dateAdded, id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_uriString ON core_media(uriString)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_filePath ON core_media(filePath)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_isVideo_bucketName ON core_media(isVideo, bucketName)")
+            }
+        }
+
+        val MIGRATION_22_24 = object : androidx.room.migration.Migration(22, 24) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP INDEX IF EXISTS index_core_media_dateAdded_id")
+                db.execSQL("DROP INDEX IF EXISTS index_core_media_bucketName_dateAdded_id")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_dateAdded_id ON core_media(dateAdded, id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_bucketName_dateAdded_id ON core_media(bucketName, dateAdded, id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_uriString ON core_media(uriString)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_filePath ON core_media(filePath)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_isVideo_bucketName ON core_media(isVideo, bucketName)")
+            }
+        }
+
+        val MIGRATION_24_25 = object : androidx.room.migration.Migration(24, 25) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS faces")
+                db.execSQL("DROP TABLE IF EXISTS person_clusters")
+            }
+        }
+
+        val MIGRATION_23_25 = object : androidx.room.migration.Migration(23, 25) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP INDEX IF EXISTS index_core_media_dateAdded_id")
+                db.execSQL("DROP INDEX IF EXISTS index_core_media_bucketName_dateAdded_id")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_dateAdded_id ON core_media(dateAdded, id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_bucketName_dateAdded_id ON core_media(bucketName, dateAdded, id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_uriString ON core_media(uriString)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_filePath ON core_media(filePath)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_isVideo_bucketName ON core_media(isVideo, bucketName)")
+                db.execSQL("DROP TABLE IF EXISTS faces")
+                db.execSQL("DROP TABLE IF EXISTS person_clusters")
+            }
+        }
+
+        val MIGRATION_22_25 = object : androidx.room.migration.Migration(22, 25) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP INDEX IF EXISTS index_core_media_dateAdded_id")
+                db.execSQL("DROP INDEX IF EXISTS index_core_media_bucketName_dateAdded_id")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_dateAdded_id ON core_media(dateAdded, id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_bucketName_dateAdded_id ON core_media(bucketName, dateAdded, id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_uriString ON core_media(uriString)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_filePath ON core_media(filePath)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_isVideo_bucketName ON core_media(isVideo, bucketName)")
+                db.execSQL("DROP TABLE IF EXISTS faces")
+                db.execSQL("DROP TABLE IF EXISTS person_clusters")
+            }
+        }
+
+        val MIGRATION_25_26 = object : androidx.room.migration.Migration(25, 26) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS photo_spheres (
+                        mediaId INTEGER PRIMARY KEY NOT NULL,
+                        isSphere INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_26_27 = object : androidx.room.migration.Migration(26, 27) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS persons (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT,
+                        coverCropPath TEXT,
+                        isHidden INTEGER NOT NULL DEFAULT 0,
+                        isFavorite INTEGER NOT NULL DEFAULT 0,
+                        isPromoted INTEGER NOT NULL DEFAULT 0,
+                        faceCount INTEGER NOT NULL DEFAULT 0,
+                        centroid BLOB,
+                        createdAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS faces (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        mediaId INTEGER NOT NULL,
+                        personId INTEGER,
+                        bboxLeft REAL NOT NULL DEFAULT 0.0,
+                        bboxTop REAL NOT NULL DEFAULT 0.0,
+                        bboxRight REAL NOT NULL DEFAULT 0.0,
+                        bboxBottom REAL NOT NULL DEFAULT 0.0,
+                        qualityScore REAL NOT NULL DEFAULT 0.0,
+                        isExemplar INTEGER NOT NULL DEFAULT 0,
+                        cropCachePath TEXT,
+                        embedding BLOB NOT NULL,
+                        FOREIGN KEY(personId) REFERENCES persons(id) ON DELETE SET NULL,
+                        FOREIGN KEY(mediaId) REFERENCES core_media(id) ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_faces_personId ON faces(personId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_faces_mediaId ON faces(mediaId)")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS media_face_status (
+                        mediaId INTEGER PRIMARY KEY NOT NULL,
+                        faceCount INTEGER NOT NULL DEFAULT 0,
+                        scannedAt INTEGER NOT NULL DEFAULT 0,
+                        FOREIGN KEY(mediaId) REFERENCES core_media(id) ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_27_28 = object : androidx.room.migration.Migration(27, 28) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS person_merge_suggestions (
+                        personIdA INTEGER NOT NULL,
+                        personIdB INTEGER NOT NULL,
+                        similarity REAL NOT NULL,
+                        status TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        PRIMARY KEY(personIdA, personIdB),
+                        FOREIGN KEY(personIdA) REFERENCES persons(id) ON DELETE CASCADE,
+                        FOREIGN KEY(personIdB) REFERENCES persons(id) ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_person_merge_suggestions_personIdA ON person_merge_suggestions(personIdA)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_person_merge_suggestions_personIdB ON person_merge_suggestions(personIdB)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_person_merge_suggestions_status ON person_merge_suggestions(status)")
+            }
+        }
+
+        val MIGRATION_28_29 = object : androidx.room.migration.Migration(28, 29) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS document_classifications (
+                        mediaId INTEGER NOT NULL,
+                        category TEXT NOT NULL,
+                        PRIMARY KEY(mediaId, category)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_document_classifications_category ON document_classifications(category)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_document_classifications_mediaId ON document_classifications(mediaId)")
+                db.execSQL(
+                    """
+                    CREATE TRIGGER IF NOT EXISTS core_media_doc_classifications_delete
+                    AFTER DELETE ON core_media
+                    BEGIN
+                        DELETE FROM document_classifications WHERE mediaId = old.id;
+                    END;
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_29_30 = object : androidx.room.migration.Migration(29, 30) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS ignored_face_exemplars (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        embedding BLOB NOT NULL,
+                        createdAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_30_31 = object : androidx.room.migration.Migration(30, 31) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS ocr_layouts (
+                        mediaId INTEGER NOT NULL PRIMARY KEY,
+                        dateModified INTEGER NOT NULL,
+                        imageWidth INTEGER NOT NULL,
+                        imageHeight INTEGER NOT NULL,
+                        layoutBlob BLOB NOT NULL,
+                        updatedAtMs INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TRIGGER IF NOT EXISTS core_media_ocr_layouts_delete
+                    AFTER DELETE ON core_media
+                    BEGIN
+                        DELETE FROM ocr_layouts WHERE mediaId = old.id;
+                    END;
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_31_32 = object : androidx.room.migration.Migration(31, 32) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS media_embeddings_gemma2 (
+                        mediaId INTEGER NOT NULL PRIMARY KEY,
+                        embedding BLOB NOT NULL,
+                        dateModified INTEGER NOT NULL,
+                        size INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TRIGGER IF NOT EXISTS core_media_gemma2_embeddings_delete
+                    AFTER DELETE ON core_media
+                    BEGIN
+                        DELETE FROM media_embeddings_gemma2 WHERE mediaId = old.id;
+                    END;
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_32_33 = object : androidx.room.migration.Migration(32, 33) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                addColumnIfMissing(db, "core_media", "trashedAt", "INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE core_media SET trashedAt = dateModified WHERE bucketName = 'Trash' AND trashedAt = 0")
+            }
+        }
+
+        val MIGRATION_33_34 = object : androidx.room.migration.Migration(33, 34) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS cloud_media (
+                        cloudId TEXT NOT NULL PRIMARY KEY,
+                        localMediaId INTEGER,
+                        syntheticMediaId INTEGER NOT NULL,
+                        remotePath TEXT NOT NULL,
+                        bucketName TEXT NOT NULL,
+                        fileName TEXT NOT NULL,
+                        mimeType TEXT,
+                        isVideo INTEGER NOT NULL,
+                        durationMs INTEGER,
+                        sizeBytes INTEGER NOT NULL,
+                        dateAdded INTEGER NOT NULL,
+                        dateModified INTEGER NOT NULL,
+                        sha256 TEXT,
+                        remoteEtag TEXT,
+                        remoteSizeBytes INTEGER,
+                        previewPath TEXT,
+                        previewSizeBytes INTEGER NOT NULL,
+                        cachedOriginalPath TEXT,
+                        cachedOriginalSizeBytes INTEGER NOT NULL,
+                        cachedLastAccessedAt INTEGER NOT NULL,
+                        syncState TEXT NOT NULL,
+                        isPinned INTEGER NOT NULL,
+                        lastSyncedAt INTEGER NOT NULL,
+                        retryCount INTEGER NOT NULL,
+                        lastError TEXT,
+                        latitude REAL,
+                        longitude REAL,
+                        width INTEGER,
+                        height INTEGER
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_media_localMediaId ON cloud_media(localMediaId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_media_syntheticMediaId ON cloud_media(syntheticMediaId)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_cloud_media_remotePath ON cloud_media(remotePath)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_media_sha256 ON cloud_media(sha256)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_media_syncState ON cloud_media(syncState)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_media_bucketName ON cloud_media(bucketName)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_media_isPinned ON cloud_media(isPinned)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_media_cachedLastAccessedAt ON cloud_media(cachedLastAccessedAt)")
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS cloud_transfer_queue (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        cloudId TEXT NOT NULL,
+                        transferType TEXT NOT NULL,
+                        localPath TEXT NOT NULL,
+                        remotePath TEXT NOT NULL,
+                        totalBytes INTEGER NOT NULL,
+                        bytesTransferred INTEGER NOT NULL,
+                        status TEXT NOT NULL,
+                        priority INTEGER NOT NULL,
+                        retryCount INTEGER NOT NULL,
+                        nextRetryAt INTEGER NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL,
+                        errorMessage TEXT
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_transfer_queue_cloudId ON cloud_transfer_queue(cloudId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_transfer_queue_status_nextRetryAt ON cloud_transfer_queue(status, nextRetryAt)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_transfer_queue_transferType_status ON cloud_transfer_queue(transferType, status)")
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS cloud_album_rules (
+                        bucketName TEXT NOT NULL PRIMARY KEY,
+                        syncEnabled INTEGER NOT NULL,
+                        isPinnedOffline INTEGER NOT NULL,
+                        retentionDaysOverride INTEGER,
+                        photoOffloadPolicy TEXT,
+                        videoOffloadPolicy TEXT,
+                        remoteFolderOverride TEXT
+                    )
+                """.trimIndent())
+            }
+        }
+
+        val MIGRATION_34_35 = object : androidx.room.migration.Migration(34, 35) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS aesthetic_scores (
+                        mediaUri TEXT NOT NULL PRIMARY KEY,
+                        score REAL NOT NULL,
+                        scoredAt INTEGER NOT NULL,
+                        sourceDateModified INTEGER NOT NULL,
+                        modelVersion TEXT NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_aesthetic_scores_score ON aesthetic_scores(score)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_aesthetic_scores_scoredAt ON aesthetic_scores(scoredAt)")
+                // Heal any legacy database that missed the v18 -> v19 focal columns and make
+                // sure every FTS table and delete trigger exists on all upgrade paths.
+                addColumnIfMissing(db, "core_media", "faceFocalX", "REAL")
+                addColumnIfMissing(db, "core_media", "faceFocalY", "REAL")
+                ensureAuxiliaryTablesAndTriggers(db)
+            }
+        }
+        return arrayOf(
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
+            MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
+            MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16,
+            MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21,
+            MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_22_24,
+            MIGRATION_24_25, MIGRATION_23_25, MIGRATION_22_25, MIGRATION_25_26,
+            MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30,
+            MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35
+        )
+    }
+
     fun getDatabase(context: Context): GalleryDatabase {
         return INSTANCE ?: synchronized(this) {
-            // ── Database Migrations ──
-            // Migrations 1→4 cover early schema evolution before public release.
-            // These are no-ops since any user on v1-3 already went through destructive
-            // fallback. They exist to maintain a complete migration chain going forward.
-            val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    // Early dev: no schema changes tracked
-                }
-            }
-            val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    // Early dev: no schema changes tracked
-                }
-            }
-            val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    // Telegram backups table + embeddings table added
-                    db.execSQL("""
-                        CREATE TABLE IF NOT EXISTS telegram_backups (
-                            mediaId INTEGER PRIMARY KEY NOT NULL,
-                            telegramFileId TEXT,
-                            telegramThumbFileId TEXT,
-                            telegramMessageId INTEGER,
-                            backupStatus TEXT NOT NULL,
-                            backupTimestamp INTEGER NOT NULL
-                        )
-                    """.trimIndent())
-                    db.execSQL("""
-                        CREATE TABLE IF NOT EXISTS media_embeddings (
-                            mediaId INTEGER PRIMARY KEY NOT NULL,
-                            embedding BLOB NOT NULL
-                        )
-                    """.trimIndent())
-                }
-            }
-            val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("ALTER TABLE telegram_backups ADD COLUMN telegramMessageId INTEGER DEFAULT NULL")
-                }
-            }
-            val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    // Ensure embeddings table exists for smart search
-                    db.execSQL("""
-                        CREATE TABLE IF NOT EXISTS media_embeddings (
-                            mediaId INTEGER PRIMARY KEY NOT NULL,
-                            embedding BLOB NOT NULL
-                        )
-                    """.trimIndent())
-                }
-            }
-
-            val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("""
-                        CREATE TABLE IF NOT EXISTS vault_media (
-                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                            originalUri TEXT NOT NULL,
-                            originalPath TEXT NOT NULL,
-                            originalBucket TEXT NOT NULL,
-                            fileName TEXT NOT NULL,
-                            vaultFileName TEXT NOT NULL,
-                            mimeType TEXT,
-                            isVideo INTEGER NOT NULL,
-                            durationMs INTEGER,
-                            size INTEGER NOT NULL DEFAULT 0,
-                            dateAdded INTEGER NOT NULL,
-                            dateHidden INTEGER NOT NULL DEFAULT 0
-                        )
-                    """.trimIndent())
-                }
-            }
-
-            val MIGRATION_7_8 = object : androidx.room.migration.Migration(7, 8) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("ALTER TABLE vault_media ADD COLUMN originalRelativePath TEXT NOT NULL DEFAULT ''")
-                    db.execSQL("ALTER TABLE vault_media ADD COLUMN dateModified INTEGER NOT NULL")
-                }
-            }
-
-            val MIGRATION_8_9 = object : androidx.room.migration.Migration(8, 9) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("ALTER TABLE core_media ADD COLUMN pHash INTEGER")
-                    db.execSQL("ALTER TABLE core_media ADD COLUMN latitude REAL")
-                    db.execSQL("ALTER TABLE core_media ADD COLUMN longitude REAL")
-                }
-            }
-
-            val MIGRATION_9_10 = object : androidx.room.migration.Migration(9, 10) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("ALTER TABLE core_media ADD COLUMN fileHash TEXT")
-                    // Reset pHash so dHash is recomputed (aHash -> dHash algorithm change)
-                    db.execSQL("UPDATE core_media SET pHash = NULL")
-                }
-            }
-
-            val MIGRATION_10_11 = object : androidx.room.migration.Migration(10, 11) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("ALTER TABLE media_embeddings ADD COLUMN dateModified INTEGER NOT NULL DEFAULT 0")
-                    db.execSQL("ALTER TABLE media_embeddings ADD COLUMN size INTEGER NOT NULL DEFAULT 0")
-                }
-            }
-
-            val MIGRATION_11_12 = object : androidx.room.migration.Migration(11, 12) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL(
-                        """
-                        CREATE TABLE IF NOT EXISTS media_embedding_status (
-                            mediaId INTEGER PRIMARY KEY NOT NULL,
-                            status TEXT NOT NULL,
-                            dateModified INTEGER NOT NULL DEFAULT 0,
-                            size INTEGER NOT NULL DEFAULT 0,
-                            updatedAt INTEGER NOT NULL
-                        )
-                        """.trimIndent()
-                    )
-                }
-            }
-
-            val MIGRATION_12_13 = object : androidx.room.migration.Migration(12, 13) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL(
-                        """
-                        CREATE TABLE IF NOT EXISTS sync_queue (
-                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                            mediaId INTEGER NOT NULL,
-                            operationType TEXT NOT NULL,
-                            timestamp INTEGER NOT NULL,
-                            status TEXT NOT NULL,
-                            retryCount INTEGER NOT NULL,
-                            errorReason TEXT
-                        )
-                        """.trimIndent()
-                    )
-                }
-            }
-
-            val MIGRATION_13_14 = object : androidx.room.migration.Migration(13, 14) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL(
-                        """
-                        CREATE TABLE IF NOT EXISTS manual_unstack (
-                            mediaId TEXT PRIMARY KEY NOT NULL
-                        )
-                        """.trimIndent()
-                    )
-                }
-            }
-
-            val MIGRATION_14_15 = object : androidx.room.migration.Migration(14, 15) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("ALTER TABLE telegram_backups ADD COLUMN viewCount INTEGER NOT NULL DEFAULT 0")
-                    db.execSQL("ALTER TABLE telegram_backups ADD COLUMN lastViewedAt INTEGER NOT NULL DEFAULT 0")
-                }
-            }
-
-            val MIGRATION_15_16 = object : androidx.room.migration.Migration(15, 16) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("ALTER TABLE telegram_backups ADD COLUMN retryCount INTEGER NOT NULL")
-                    db.execSQL("ALTER TABLE telegram_backups ADD COLUMN nextRetryAt INTEGER NOT NULL")
-                }
-            }
-
-            val MIGRATION_16_17 = object : androidx.room.migration.Migration(16, 17) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("ALTER TABLE telegram_backups ADD COLUMN minithumbnail TEXT DEFAULT NULL")
-                }
-            }
-
-            val MIGRATION_17_18 = object : androidx.room.migration.Migration(17, 18) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("ALTER TABLE telegram_backups ADD COLUMN chatId INTEGER NOT NULL DEFAULT 0")
-                }
-            }
-
-            val MIGRATION_18_19 = object : androidx.room.migration.Migration(18, 19) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("ALTER TABLE telegram_backups ADD COLUMN isEncrypted INTEGER NOT NULL DEFAULT 0")
-                }
-            }
-
-            // v20: Telegram cloud feature removed. Drop telegram_backups and sync_queue tables.
-            val MIGRATION_19_20 = object : androidx.room.migration.Migration(19, 20) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("DROP TABLE IF EXISTS telegram_backups")
-                    db.execSQL("DROP TABLE IF EXISTS sync_queue")
-                }
-            }
-
-            // v21: Photo Stacks feature fully pruned. Drop manual_unstack table.
-            val MIGRATION_20_21 = object : androidx.room.migration.Migration(20, 21) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("DROP TABLE IF EXISTS manual_unstack")
-                }
-            }
-
-            // v22: Face Detection & Recognition with Person Clustering
-            val MIGRATION_21_22 = object : androidx.room.migration.Migration(21, 22) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("ALTER TABLE core_media ADD COLUMN is_indexed_faces INTEGER NOT NULL DEFAULT 0")
-                    db.execSQL("DROP TABLE IF EXISTS faces")
-                    db.execSQL("""
-                        CREATE TABLE IF NOT EXISTS faces (
-                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                            mediaId INTEGER NOT NULL,
-                            clusterId INTEGER NOT NULL,
-                            boundingBoxLeft REAL NOT NULL DEFAULT 0.0,
-                            boundingBoxTop REAL NOT NULL DEFAULT 0.0,
-                            boundingBoxRight REAL NOT NULL DEFAULT 0.0,
-                            boundingBoxBottom REAL NOT NULL DEFAULT 0.0,
-                            cropCachePath TEXT,
-                            embedding BLOB,
-                            FOREIGN KEY(mediaId) REFERENCES core_media(id) ON DELETE CASCADE
-                        )
-                    """.trimIndent())
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_faces_mediaId ON faces(mediaId)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_faces_clusterId ON faces(clusterId)")
-                    db.execSQL("""
-                        CREATE TABLE IF NOT EXISTS person_clusters (
-                            clusterId INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                            name TEXT,
-                            coverFaceId INTEGER,
-                            coverMediaId INTEGER,
-                            coverCropPath TEXT,
-                            faceCount INTEGER NOT NULL DEFAULT 1,
-                            centroid BLOB,
-                            isFavorite INTEGER NOT NULL DEFAULT 0,
-                            isHidden INTEGER NOT NULL DEFAULT 0,
-                            updatedAt INTEGER NOT NULL DEFAULT 0
-                        )
-                    """.trimIndent())
-                }
-            }
-
-            // v23: Composite indices for keyset pagination and high-speed filtering
-            val MIGRATION_22_23 = object : androidx.room.migration.Migration(22, 23) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("DROP INDEX IF EXISTS index_core_media_dateAdded_id")
-                    db.execSQL("DROP INDEX IF EXISTS index_core_media_bucketName_dateAdded_id")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_dateAdded_id ON core_media(dateAdded, id)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_bucketName_dateAdded_id ON core_media(bucketName, dateAdded, id)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_uriString ON core_media(uriString)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_filePath ON core_media(filePath)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_isVideo_bucketName ON core_media(isVideo, bucketName)")
-                }
-            }
-
-            // v24: Ensure index schema matches Room expectations exactly
-            val MIGRATION_23_24 = object : androidx.room.migration.Migration(23, 24) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("DROP INDEX IF EXISTS index_core_media_dateAdded_id")
-                    db.execSQL("DROP INDEX IF EXISTS index_core_media_bucketName_dateAdded_id")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_dateAdded_id ON core_media(dateAdded, id)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_bucketName_dateAdded_id ON core_media(bucketName, dateAdded, id)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_uriString ON core_media(uriString)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_filePath ON core_media(filePath)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_isVideo_bucketName ON core_media(isVideo, bucketName)")
-                }
-            }
-
-            val MIGRATION_22_24 = object : androidx.room.migration.Migration(22, 24) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("DROP INDEX IF EXISTS index_core_media_dateAdded_id")
-                    db.execSQL("DROP INDEX IF EXISTS index_core_media_bucketName_dateAdded_id")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_dateAdded_id ON core_media(dateAdded, id)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_bucketName_dateAdded_id ON core_media(bucketName, dateAdded, id)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_uriString ON core_media(uriString)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_filePath ON core_media(filePath)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_isVideo_bucketName ON core_media(isVideo, bucketName)")
-                }
-            }
-
-            val MIGRATION_24_25 = object : androidx.room.migration.Migration(24, 25) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("DROP TABLE IF EXISTS faces")
-                    db.execSQL("DROP TABLE IF EXISTS person_clusters")
-                }
-            }
-
-            val MIGRATION_23_25 = object : androidx.room.migration.Migration(23, 25) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("DROP INDEX IF EXISTS index_core_media_dateAdded_id")
-                    db.execSQL("DROP INDEX IF EXISTS index_core_media_bucketName_dateAdded_id")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_dateAdded_id ON core_media(dateAdded, id)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_bucketName_dateAdded_id ON core_media(bucketName, dateAdded, id)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_uriString ON core_media(uriString)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_filePath ON core_media(filePath)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_isVideo_bucketName ON core_media(isVideo, bucketName)")
-                    db.execSQL("DROP TABLE IF EXISTS faces")
-                    db.execSQL("DROP TABLE IF EXISTS person_clusters")
-                }
-            }
-
-            val MIGRATION_22_25 = object : androidx.room.migration.Migration(22, 25) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("DROP INDEX IF EXISTS index_core_media_dateAdded_id")
-                    db.execSQL("DROP INDEX IF EXISTS index_core_media_bucketName_dateAdded_id")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_dateAdded_id ON core_media(dateAdded, id)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_bucketName_dateAdded_id ON core_media(bucketName, dateAdded, id)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_uriString ON core_media(uriString)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_filePath ON core_media(filePath)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_isVideo_bucketName ON core_media(isVideo, bucketName)")
-                    db.execSQL("DROP TABLE IF EXISTS faces")
-                    db.execSQL("DROP TABLE IF EXISTS person_clusters")
-                }
-            }
-
-            val MIGRATION_25_26 = object : androidx.room.migration.Migration(25, 26) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL(
-                        """
-                        CREATE TABLE IF NOT EXISTS photo_spheres (
-                            mediaId INTEGER PRIMARY KEY NOT NULL,
-                            isSphere INTEGER NOT NULL
-                        )
-                        """.trimIndent()
-                    )
-                }
-            }
-
-            val MIGRATION_26_27 = object : androidx.room.migration.Migration(26, 27) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL(
-                        """
-                        CREATE TABLE IF NOT EXISTS persons (
-                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                            name TEXT,
-                            coverCropPath TEXT,
-                            isHidden INTEGER NOT NULL DEFAULT 0,
-                            isFavorite INTEGER NOT NULL DEFAULT 0,
-                            isPromoted INTEGER NOT NULL DEFAULT 0,
-                            faceCount INTEGER NOT NULL DEFAULT 0,
-                            centroid BLOB,
-                            createdAt INTEGER NOT NULL
-                        )
-                        """.trimIndent()
-                    )
-                    db.execSQL(
-                        """
-                        CREATE TABLE IF NOT EXISTS faces (
-                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                            mediaId INTEGER NOT NULL,
-                            personId INTEGER,
-                            bboxLeft REAL NOT NULL DEFAULT 0.0,
-                            bboxTop REAL NOT NULL DEFAULT 0.0,
-                            bboxRight REAL NOT NULL DEFAULT 0.0,
-                            bboxBottom REAL NOT NULL DEFAULT 0.0,
-                            qualityScore REAL NOT NULL DEFAULT 0.0,
-                            isExemplar INTEGER NOT NULL DEFAULT 0,
-                            cropCachePath TEXT,
-                            embedding BLOB NOT NULL,
-                            FOREIGN KEY(personId) REFERENCES persons(id) ON DELETE SET NULL,
-                            FOREIGN KEY(mediaId) REFERENCES core_media(id) ON DELETE CASCADE
-                        )
-                        """.trimIndent()
-                    )
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_faces_personId ON faces(personId)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_faces_mediaId ON faces(mediaId)")
-                    db.execSQL(
-                        """
-                        CREATE TABLE IF NOT EXISTS media_face_status (
-                            mediaId INTEGER PRIMARY KEY NOT NULL,
-                            faceCount INTEGER NOT NULL DEFAULT 0,
-                            scannedAt INTEGER NOT NULL DEFAULT 0,
-                            FOREIGN KEY(mediaId) REFERENCES core_media(id) ON DELETE CASCADE
-                        )
-                        """.trimIndent()
-                    )
-                }
-            }
-
-            val MIGRATION_27_28 = object : androidx.room.migration.Migration(27, 28) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL(
-                        """
-                        CREATE TABLE IF NOT EXISTS person_merge_suggestions (
-                            personIdA INTEGER NOT NULL,
-                            personIdB INTEGER NOT NULL,
-                            similarity REAL NOT NULL,
-                            status TEXT NOT NULL,
-                            createdAt INTEGER NOT NULL,
-                            PRIMARY KEY(personIdA, personIdB),
-                            FOREIGN KEY(personIdA) REFERENCES persons(id) ON DELETE CASCADE,
-                            FOREIGN KEY(personIdB) REFERENCES persons(id) ON DELETE CASCADE
-                        )
-                        """.trimIndent()
-                    )
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_person_merge_suggestions_personIdA ON person_merge_suggestions(personIdA)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_person_merge_suggestions_personIdB ON person_merge_suggestions(personIdB)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_person_merge_suggestions_status ON person_merge_suggestions(status)")
-                }
-            }
-
-            val MIGRATION_28_29 = object : androidx.room.migration.Migration(28, 29) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL(
-                        """
-                        CREATE TABLE IF NOT EXISTS document_classifications (
-                            mediaId INTEGER NOT NULL,
-                            category TEXT NOT NULL,
-                            PRIMARY KEY(mediaId, category)
-                        )
-                        """.trimIndent()
-                    )
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_document_classifications_category ON document_classifications(category)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_document_classifications_mediaId ON document_classifications(mediaId)")
-                    db.execSQL(
-                        """
-                        CREATE TRIGGER IF NOT EXISTS core_media_doc_classifications_delete
-                        AFTER DELETE ON core_media
-                        BEGIN
-                            DELETE FROM document_classifications WHERE mediaId = old.id;
-                        END;
-                        """.trimIndent()
-                    )
-                }
-            }
-
-            val MIGRATION_29_30 = object : androidx.room.migration.Migration(29, 30) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL(
-                        """
-                        CREATE TABLE IF NOT EXISTS ignored_face_exemplars (
-                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                            embedding BLOB NOT NULL,
-                            createdAt INTEGER NOT NULL
-                        )
-                        """.trimIndent()
-                    )
-                }
-            }
-
-            val MIGRATION_30_31 = object : androidx.room.migration.Migration(30, 31) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL(
-                        """
-                        CREATE TABLE IF NOT EXISTS ocr_layouts (
-                            mediaId INTEGER NOT NULL PRIMARY KEY,
-                            dateModified INTEGER NOT NULL,
-                            imageWidth INTEGER NOT NULL,
-                            imageHeight INTEGER NOT NULL,
-                            layoutBlob BLOB NOT NULL,
-                            updatedAtMs INTEGER NOT NULL
-                        )
-                        """.trimIndent()
-                    )
-                    db.execSQL(
-                        """
-                        CREATE TRIGGER IF NOT EXISTS core_media_ocr_layouts_delete
-                        AFTER DELETE ON core_media
-                        BEGIN
-                            DELETE FROM ocr_layouts WHERE mediaId = old.id;
-                        END;
-                        """.trimIndent()
-                    )
-                }
-            }
-
-            val MIGRATION_31_32 = object : androidx.room.migration.Migration(31, 32) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL(
-                        """
-                        CREATE TABLE IF NOT EXISTS media_embeddings_gemma2 (
-                            mediaId INTEGER NOT NULL PRIMARY KEY,
-                            embedding BLOB NOT NULL,
-                            dateModified INTEGER NOT NULL,
-                            size INTEGER NOT NULL
-                        )
-                        """.trimIndent()
-                    )
-                    db.execSQL(
-                        """
-                        CREATE TRIGGER IF NOT EXISTS core_media_gemma2_embeddings_delete
-                        AFTER DELETE ON core_media
-                        BEGIN
-                            DELETE FROM media_embeddings_gemma2 WHERE mediaId = old.id;
-                        END;
-                        """.trimIndent()
-                    )
-                }
-            }
-
-            val MIGRATION_32_33 = object : androidx.room.migration.Migration(32, 33) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("ALTER TABLE core_media ADD COLUMN trashedAt INTEGER NOT NULL DEFAULT 0")
-                    db.execSQL("UPDATE core_media SET trashedAt = dateModified WHERE bucketName = 'Trash' AND trashedAt = 0")
-                }
-            }
-
-            val MIGRATION_33_34 = object : androidx.room.migration.Migration(33, 34) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("""
-                        CREATE TABLE IF NOT EXISTS cloud_media (
-                            cloudId TEXT NOT NULL PRIMARY KEY,
-                            localMediaId INTEGER,
-                            syntheticMediaId INTEGER NOT NULL,
-                            remotePath TEXT NOT NULL,
-                            bucketName TEXT NOT NULL,
-                            fileName TEXT NOT NULL,
-                            mimeType TEXT,
-                            isVideo INTEGER NOT NULL,
-                            durationMs INTEGER,
-                            sizeBytes INTEGER NOT NULL,
-                            dateAdded INTEGER NOT NULL,
-                            dateModified INTEGER NOT NULL,
-                            sha256 TEXT,
-                            remoteEtag TEXT,
-                            remoteSizeBytes INTEGER,
-                            previewPath TEXT,
-                            previewSizeBytes INTEGER NOT NULL,
-                            cachedOriginalPath TEXT,
-                            cachedOriginalSizeBytes INTEGER NOT NULL,
-                            cachedLastAccessedAt INTEGER NOT NULL,
-                            syncState TEXT NOT NULL,
-                            isPinned INTEGER NOT NULL,
-                            lastSyncedAt INTEGER NOT NULL,
-                            retryCount INTEGER NOT NULL,
-                            lastError TEXT,
-                            latitude REAL,
-                            longitude REAL,
-                            width INTEGER,
-                            height INTEGER
-                        )
-                    """.trimIndent())
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_media_localMediaId ON cloud_media(localMediaId)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_media_syntheticMediaId ON cloud_media(syntheticMediaId)")
-                    db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_cloud_media_remotePath ON cloud_media(remotePath)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_media_sha256 ON cloud_media(sha256)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_media_syncState ON cloud_media(syncState)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_media_bucketName ON cloud_media(bucketName)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_media_isPinned ON cloud_media(isPinned)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_media_cachedLastAccessedAt ON cloud_media(cachedLastAccessedAt)")
-
-                    db.execSQL("""
-                        CREATE TABLE IF NOT EXISTS cloud_transfer_queue (
-                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                            cloudId TEXT NOT NULL,
-                            transferType TEXT NOT NULL,
-                            localPath TEXT NOT NULL,
-                            remotePath TEXT NOT NULL,
-                            totalBytes INTEGER NOT NULL,
-                            bytesTransferred INTEGER NOT NULL,
-                            status TEXT NOT NULL,
-                            priority INTEGER NOT NULL,
-                            retryCount INTEGER NOT NULL,
-                            nextRetryAt INTEGER NOT NULL,
-                            createdAt INTEGER NOT NULL,
-                            updatedAt INTEGER NOT NULL,
-                            errorMessage TEXT
-                        )
-                    """.trimIndent())
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_transfer_queue_cloudId ON cloud_transfer_queue(cloudId)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_transfer_queue_status_nextRetryAt ON cloud_transfer_queue(status, nextRetryAt)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_transfer_queue_transferType_status ON cloud_transfer_queue(transferType, status)")
-
-                    db.execSQL("""
-                        CREATE TABLE IF NOT EXISTS cloud_album_rules (
-                            bucketName TEXT NOT NULL PRIMARY KEY,
-                            syncEnabled INTEGER NOT NULL,
-                            isPinnedOffline INTEGER NOT NULL,
-                            retentionDaysOverride INTEGER,
-                            photoOffloadPolicy TEXT,
-                            videoOffloadPolicy TEXT,
-                            remoteFolderOverride TEXT
-                        )
-                    """.trimIndent())
-                }
-            }
-
-            val MIGRATION_34_35 = object : androidx.room.migration.Migration(34, 35) {
-                override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("""
-                        CREATE TABLE IF NOT EXISTS aesthetic_scores (
-                            mediaUri TEXT NOT NULL PRIMARY KEY,
-                            score REAL NOT NULL,
-                            scoredAt INTEGER NOT NULL,
-                            sourceDateModified INTEGER NOT NULL,
-                            modelVersion TEXT NOT NULL
-                        )
-                    """.trimIndent())
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_aesthetic_scores_score ON aesthetic_scores(score)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS index_aesthetic_scores_scoredAt ON aesthetic_scores(scoredAt)")
-                }
-            }
             val appContext = context.applicationContext
             val instance = Room.databaseBuilder(
                 appContext,
                 GalleryDatabase::class.java,
                 "gallery_database.db"
             )
-            .addMigrations(
-                MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
-                MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
-                MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16,
-                MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21,
-                MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_22_24,
-                MIGRATION_24_25, MIGRATION_23_25, MIGRATION_22_25, MIGRATION_25_26,
-                MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30,
-                MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35
-            )
-            .fallbackToDestructiveMigrationOnDowngrade(true)
-            .fallbackToDestructiveMigration(true)
+            .addMigrations(*allMigrations())
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     super.onCreate(db)
@@ -711,11 +780,13 @@ object DatabaseProvider {
         db.execSQL(
             """
             CREATE TABLE IF NOT EXISTS photo_spheres (
-                mediaId INTEGER PRIMARY KEY,
-                isSphere INTEGER NOT NULL
+                mediaId INTEGER NOT NULL,
+                isSphere INTEGER NOT NULL,
+                PRIMARY KEY(mediaId)
             )
             """.trimIndent()
         )
+        createGeocodedLocationsTable(db)
         db.execSQL(
             """
             CREATE TRIGGER IF NOT EXISTS core_media_spheres_delete
@@ -765,6 +836,15 @@ object DatabaseProvider {
             AFTER DELETE ON core_media
             BEGIN
                 DELETE FROM ocr_layouts WHERE mediaId = old.id;
+            END;
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TRIGGER IF NOT EXISTS core_media_gemma2_embeddings_delete
+            AFTER DELETE ON core_media
+            BEGIN
+                DELETE FROM media_embeddings_gemma2 WHERE mediaId = old.id;
             END;
             """.trimIndent()
         )

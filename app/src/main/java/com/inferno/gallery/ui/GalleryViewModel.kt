@@ -4191,7 +4191,6 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                         _smartSearchResults.value = finalSmart
                     }
                 }
-            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
