@@ -178,11 +178,9 @@ import com.inferno.gallery.ui.components.UpdateLogContent
 import com.inferno.gallery.ui.components.ExpressiveButton
 import com.inferno.gallery.ui.theme.ExpressiveShapes
 import com.inferno.gallery.ui.theme.MotionTokens
-import com.inferno.gallery.ui.theme.ShapeExtraLarge
 import com.inferno.gallery.ui.theme.ShapeFull
 import com.inferno.gallery.ui.theme.ShapeLarge
 import com.inferno.gallery.ui.theme.ShapeLargeIncreased
-import com.inferno.gallery.ui.theme.ShapeMedium
 import com.inferno.gallery.ui.theme.photonColors
 import com.inferno.gallery.ui.utils.pressScale
 import com.inferno.gallery.ui.utils.tick
