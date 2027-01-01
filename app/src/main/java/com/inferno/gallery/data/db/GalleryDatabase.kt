@@ -593,7 +593,7 @@ interface MediaDao {
     @Query("SELECT * FROM core_media WHERE latitude IS NOT NULL AND longitude IS NOT NULL AND bucketName != 'Trash' AND uriString NOT IN (SELECT originalUri FROM vault_media) AND filePath NOT IN (SELECT originalPath FROM vault_media) ORDER BY dateAdded DESC")
     suspend fun getGeotaggedMedia(): List<CoreMediaEntity>
 
-    @Query("SELECT * FROM core_media WHERE latitude IS NULL AND isVideo = 0 AND bucketName != 'Trash' AND uriString NOT IN (SELECT originalUri FROM vault_media) AND filePath NOT IN (SELECT originalPath FROM vault_media)")
+    @Query("SELECT * FROM core_media WHERE latitude IS NULL AND isVideo = 0 AND bucketName != 'Trash' AND uriString NOT LIKE 'photon-cloud://%' AND uriString NOT IN (SELECT originalUri FROM vault_media) AND filePath NOT IN (SELECT originalPath FROM vault_media)")
     suspend fun getMediaNeedingGps(): List<CoreMediaEntity>
 
     @Query("SELECT COUNT(*) FROM core_media WHERE latitude IS NOT NULL AND longitude IS NOT NULL AND bucketName != 'Trash' AND uriString NOT IN (SELECT originalUri FROM vault_media) AND filePath NOT IN (SELECT originalPath FROM vault_media)")
@@ -675,12 +675,15 @@ interface OcrLayoutDao {
         IgnoredFaceExemplarEntity::class,
         DocumentClassificationEntity::class,
         OcrLayoutEntity::class,
-        Gemma2EmbeddingEntity::class
+        Gemma2EmbeddingEntity::class,
+        com.inferno.gallery.data.cloud.CloudMediaEntity::class,
+        com.inferno.gallery.data.cloud.CloudTransferEntity::class,
+        com.inferno.gallery.data.cloud.CloudAlbumRuleEntity::class
         // ImageFtsEntity is intentionally excluded: @Fts5 has a KSP 2.2.x incompatibility.
         // The FTS5 virtual table is instead created manually in DatabaseProvider's
         // RoomDatabase.Callback onCreate hook using raw CREATE VIRTUAL TABLE SQL.
     ],
-    version = 33,
+    version = 34,
     exportSchema = true
 )
 @androidx.room.TypeConverters(EmbeddingConverter::class)
@@ -693,5 +696,8 @@ abstract class GalleryDatabase : RoomDatabase() {
     abstract fun placesDao(): PlacesDao
     abstract fun faceDao(): FaceDao
     abstract fun ocrLayoutDao(): OcrLayoutDao
+    abstract fun cloudMediaDao(): com.inferno.gallery.data.cloud.CloudMediaDao
+    abstract fun cloudTransferDao(): com.inferno.gallery.data.cloud.CloudTransferDao
+    abstract fun cloudAlbumRuleDao(): com.inferno.gallery.data.cloud.CloudAlbumRuleDao
 }
 
