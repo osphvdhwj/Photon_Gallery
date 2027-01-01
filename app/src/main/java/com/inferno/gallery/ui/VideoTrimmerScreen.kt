@@ -887,7 +887,7 @@ fun VideoTrimmerScreen(
                             .graphicsLayer {
                                 scaleX = animatedFitScale * animatedFlipX
                                 scaleY = animatedFitScale * animatedFlipY
-                                rotationZ = animatedRotation
+                                rotationZ = animatedRotation + straightenDegrees
                                 renderEffect = liveColorEffect
                             }
                     )
@@ -901,6 +901,20 @@ fun VideoTrimmerScreen(
                             onCropChanged = { updated -> cropRect = updated },
                             modifier = Modifier.fillMaxSize()
                         )
+                    }
+                    if (overlayText.isNotBlank()) {
+                        Surface(
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(18.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.58f)
+                        ) {
+                            Text(
+                                text = overlayText,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                color = androidx.compose.ui.graphics.Color.White,
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                        }
                     }
                 }
 
