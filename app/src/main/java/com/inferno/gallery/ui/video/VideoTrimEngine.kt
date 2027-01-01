@@ -670,14 +670,16 @@ object VideoTrimEngine {
         var drawingOverlay: Bitmap? = null
         var committedUri: Uri? = null
         return try {
-            val stabilizationPlan = if (stabilizationStrength > 0.01f) {
+            val stabilizationEnabled = stabilizationStrength > 0.01f
+            val stabilizationPlan = if (stabilizationEnabled) {
                 VideoStabilizationAnalyzer.analyze(
                     context = appContext,
                     sourceUri = sourceUri,
                     startMs = startMs,
                     endMs = endMs,
-                    strength = stabilizationStrength
-                )
+                    strength = stabilizationStrength,
+                    onProgress = { progress -> onProgress(progress * 0.05f) }
+                ).also { onProgress(0.05f) }
             } else {
                 null
             }
@@ -714,7 +716,10 @@ object VideoTrimEngine {
                 stabilizationPlan = stabilizationPlan,
                 outputDurationMs = outputDurationMs,
                 outputPath = tempFile.absolutePath,
-                onProgress = onProgress
+                onProgress = { progress ->
+                    val analysisBase = if (stabilizationEnabled) 0.05f else 0f
+                    onProgress(analysisBase + progress * (1f - analysisBase))
+                }
             )
 
             // 2. Commit output MP4 into MediaStore (Save as Copy or Replace Original)
