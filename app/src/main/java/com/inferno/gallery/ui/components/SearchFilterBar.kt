@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -804,7 +805,7 @@ fun SearchFiltersSheet(
                                 .heightIn(max = 340.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            items(availableAlbums, key = { it.bucketName }) { album ->
+                            itemsIndexed(availableAlbums, key = { index, album -> "search_album_filter_${album.bucketName}_$index" }) { _, album ->
                                 val isPicked = album.bucketName in filters.albumNames
                                 Surface(
                                     onClick = {
@@ -902,7 +903,7 @@ fun SearchFiltersSheet(
                                 .heightIn(max = 340.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            items(availableLocations, key = { it }) { place ->
+                            itemsIndexed(availableLocations, key = { index, place -> "search_location_filter_${place}_$index" }) { _, place ->
                                 val isPicked = filters.locationName == place
                                 Surface(
                                     onClick = {
