@@ -211,6 +211,8 @@ class GalleryApplication : Application(), SingletonImageLoader.Factory, androidx
                 // Support high-performance system thumbnails for local MediaStore items
                 add(MediaStoreThumbnailFetcher.Factory(context))
                 add(MediaStoreThumbnailFetcher.AndroidUriFactory(context))
+                add(com.inferno.gallery.data.cloud.CloudPreviewFetcher.Factory(context))
+                add(com.inferno.gallery.data.cloud.CloudPreviewFetcher.AndroidUriFactory(context))
                 // Support camera RAW formats (DNG, CR2, CR3, NEF, ARW, ORF, RAF, RW2)
                 add(com.inferno.gallery.data.decoder.RawImageFetcher.Factory(context))
                 add(com.inferno.gallery.data.decoder.RawImageFetcher.AndroidUriFactory(context))
