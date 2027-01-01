@@ -1256,6 +1256,16 @@ fun DetailScreen(
         pendingDeleteWasPermanent = false
     }
 
+    var pendingTreeMoveUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    val treeMoveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            pendingTreeMoveUris.forEach { viewModel.deleteMediaPermanentlyOptimistically(it.toString()) }
+        }
+        pendingTreeMoveUris = emptyList()
+    }
+
     val restoreLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
@@ -1510,7 +1520,19 @@ fun DetailScreen(
             },
             onSelectTreeUri = { treeUri ->
                 showMoveSheet = false
-                viewModel.moveMediaToTreeUri(listOf(currentItem.uri), treeUri)
+                viewModel.moveMediaToTreeUri(listOf(currentItem.uri), treeUri) { result ->
+                    when (result) {
+                        is com.inferno.gallery.data.media.MediaOpResult.Completed -> Unit
+                        is com.inferno.gallery.data.media.MediaOpResult.NeedsConsent -> {
+                            pendingTreeMoveUris = result.pendingUris
+                            treeMoveLauncher.launch(IntentSenderRequest.Builder(result.intentSender).build())
+                        }
+                        is com.inferno.gallery.data.media.MediaOpResult.NothingToDo -> Unit
+                        is com.inferno.gallery.data.media.MediaOpResult.Failed -> {
+                            Toast.makeText(context, result.message, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
             },
             onSelectPrivateSpace = {
                 showMoveSheet = false
