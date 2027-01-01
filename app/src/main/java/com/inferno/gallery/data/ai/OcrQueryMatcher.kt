@@ -42,8 +42,9 @@ object OcrQueryMatcher {
                     char.code in 0xAC00..0xD7AF
             }
         }
-        if (containsCjk && rawQueryTokens.size == 1 &&
-            textTokenList.any { it.contains(rawQueryTokens.first()) }
+        if (containsCjk && rawQueryTokens.all { queryToken ->
+                textTokenList.any { textToken -> textToken.contains(queryToken) }
+            }
         ) return true
 
         val queryTokens = rawQueryTokens
