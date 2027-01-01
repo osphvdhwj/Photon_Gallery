@@ -50,7 +50,8 @@ data class VideoEditSnapshot(
     val selectedResolution: VideoExportResolution,
     val externalAudioUri: android.net.Uri? = null,
     val externalAudioVolume: Float = 1f,
-    val drawingStrokes: List<VideoDrawStroke> = emptyList()
+    val drawingStrokes: List<VideoDrawStroke> = emptyList(),
+    val stabilizationStrength: Float = 0f
 )
 
 /**
