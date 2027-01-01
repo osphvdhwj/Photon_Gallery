@@ -71,6 +71,7 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -1236,6 +1237,7 @@ fun VideoTrimmerScreen(
                                             onClick = {
                                                 colorAdjustments = VideoColorAdjustments()
                                                 selectedFilter = VideoFilterPreset.NONE
+                                                overlayText = ""
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             }
                                         )
@@ -1276,6 +1278,16 @@ fun VideoTrimmerScreen(
                                             modifier = Modifier.width(34.dp)
                                         )
                                     }
+                                    OutlinedTextField(
+                                        value = overlayText,
+                                        onValueChange = { overlayText = it.take(80) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("Text overlay") },
+                                        placeholder = { Text("Add a caption or watermark") },
+                                        singleLine = true,
+                                        supportingText = { Text("${overlayText.length}/80 · Added to the exported video") },
+                                        enabled = durationMs > 0L
+                                    )
                                 }
                             }
                             VideoEditorTab.AUDIO -> {
