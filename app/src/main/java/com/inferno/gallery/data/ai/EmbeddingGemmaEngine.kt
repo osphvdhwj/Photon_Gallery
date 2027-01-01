@@ -949,17 +949,12 @@ internal class GemmaBpeTokenizer private constructor(
                 } else {
                     // SentencePiece UTF-8 byte fallback (<0xXX>) so multilingual & emoji queries never collapse to <unk>
                     val bytes = piece.toByteArray(Charsets.UTF_8)
-                    var emittedByte = false
                     for (b in bytes) {
                         val hex = "<0x%02X>".format(b.toInt() and 0xFF)
-                        val byteId = vocab[hex]
-                        if (byteId != null) {
-                            out.add(byteId.toLong())
-                            emittedByte = true
-                        }
-                    }
-                    if (!emittedByte) {
-                        out.add(unkId.toLong())
+                        // Preserve every UTF-8 byte position. The previous implementation
+                        // dropped missing bytes whenever at least one byte token was present,
+                        // corrupting mixed-fallback Hindi, emoji, and accented queries.
+                        out.add((vocab[hex] ?: unkId).toLong())
                     }
                 }
             }
