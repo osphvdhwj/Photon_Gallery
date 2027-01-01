@@ -54,6 +54,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
@@ -345,6 +346,7 @@ object VideoTrimMath {
         muteAudio: Boolean,
         speed: Float = 1.0f,
         rotationDegreesCw: Int = 0,
+        straightenDegrees: Float = 0f,
         flipHorizontal: Boolean = false,
         flipVertical: Boolean = false,
         resolution: VideoExportResolution = VideoExportResolution.ORIGINAL,
@@ -633,6 +635,7 @@ object VideoTrimEngine {
                 muteAudio = muteAudio,
                 speed = speed,
                 rotationDegreesCw = rotationDegreesCw,
+                straightenDegrees = straightenDegrees,
                 flipHorizontal = flipHorizontal,
                 flipVertical = flipVertical,
                 resolution = resolution,
@@ -678,6 +681,7 @@ object VideoTrimEngine {
         muteAudio: Boolean,
         speed: Float,
         rotationDegreesCw: Int,
+        straightenDegrees: Float,
         flipHorizontal: Boolean,
         flipVertical: Boolean,
         resolution: VideoExportResolution,
@@ -729,10 +733,14 @@ object VideoTrimEngine {
             if (normalizedCw != 0 || flipHorizontal || flipVertical) {
                 val scaleX = if (flipHorizontal) -1f else 1f
                 val scaleY = if (flipVertical) -1f else 1f
-                val ccwDegrees = VideoTrimMath.toMedia3RotationCcw(normalizedCw)
+                val safeStraighten = straightenDegrees.coerceIn(-15f, 15f)
+                val ccwDegrees = VideoTrimMath.toMedia3RotationCcw(normalizedCw) - safeStraighten
+                // Compensate for corner loss after a small straighten rotation.
+                val straightenScale = (1.0 / cos(Math.toRadians(safeStraighten.toDouble()).let { kotlin.math.abs(it) }))
+                    .toFloat().coerceIn(1f, 1.12f)
                 videoEffects.add(
                     ScaleAndRotateTransformation.Builder()
-                        .setScale(scaleX, scaleY)
+                        .setScale(scaleX * straightenScale, scaleY * straightenScale)
                         .setRotationDegrees(ccwDegrees)
                         .build()
                 )
