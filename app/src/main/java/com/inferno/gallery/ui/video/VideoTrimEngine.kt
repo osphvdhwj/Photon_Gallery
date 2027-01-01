@@ -1229,35 +1229,6 @@ object VideoTrimEngine {
                 backupFile.delete()
             }
         } else {
-                try {
-                    context.contentResolver.openOutputStream(sourceUri, "wt")
-                } catch (_: Exception) {
-                    context.contentResolver.openOutputStream(sourceUri, "w")
-                }
-            } ?: throw IllegalStateException("Cannot open destination for overwrite: $sourceUri")
-
-            outStream.use { out ->
-                FileInputStream(tempFile).use { input ->
-                    input.copyTo(out, bufferSize = 64 * 1024)
-                }
-            }
-
-            if (sourceUri.scheme == "content") {
-                try {
-                    val cv = ContentValues().apply {
-                        put(MediaStore.Video.Media.DATE_MODIFIED, System.currentTimeMillis() / 1000L)
-                        put(MediaStore.Video.Media.DURATION, trimmedDurationMs)
-                    }
-                    context.contentResolver.update(sourceUri, cv, null, null)
-                } catch (_: Throwable) {}
-            }
-
-            ImageCacheEvictor.evictMedia(context, sourceUri)
-            try {
-                MediaSyncEngine.getInstance(context).syncDelta()
-            } catch (_: Throwable) {}
-            return sourceUri
-        } else {
             val nowMs = System.currentTimeMillis()
             val displayName = VideoTrimMath.buildTrimmedDisplayName(originalDisplayName, nowMs)
             val values = ContentValues().apply {
