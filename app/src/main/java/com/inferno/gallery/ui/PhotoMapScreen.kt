@@ -541,6 +541,7 @@ fun PhotoMapScreen(
                                 Surface(
                                     onClick = { selectedPlace = null },
                                     shape = com.inferno.gallery.ui.theme.ShapeFull,
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                     color = if (isAll) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                                     contentColor = if (isAll) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                                 ) {
@@ -563,6 +564,7 @@ fun PhotoMapScreen(
                                             selectedPlace = if (isPicked) null else place.bucketName
                                         },
                                         shape = com.inferno.gallery.ui.theme.ShapeFull,
+                                        modifier = Modifier.heightIn(min = 48.dp),
                                         color = if (isPicked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                                         contentColor = if (isPicked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                                     ) {
@@ -826,7 +828,7 @@ fun PhotoMapScreen(
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                             contentColor = MaterialTheme.colorScheme.onSurface,
                             border = chipBorder,
-                            modifier = Modifier.size(42.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                                 Icon(
@@ -845,7 +847,7 @@ fun PhotoMapScreen(
                             border = chipBorder,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(42.dp)
+                                .heightIn(min = 48.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
