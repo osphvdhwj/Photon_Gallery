@@ -1528,6 +1528,10 @@ You will not be able to scan new photos for text until you download them again. 
     <string name="exif_empty_category">No tags in this category</string>
     <string name="toast_tag_copied">%1$s copied!</string>
     <string name="toast_tag_entry_copied">%1$s entry copied!</string>
+    <string name="places_search_cd">Search places</string>
+    <string name="places_search_hint">Search places</string>
+    <string name="places_search_empty_title">No matching places</string>
+    <string name="places_search_empty_subtitle">Try another place name.</string>
     <string name="places_title">Places</string>
     <string name="map_photos_places_summary">%1$s · %2$s</string>
     <string name="map_place_count_one">1 place</string>
