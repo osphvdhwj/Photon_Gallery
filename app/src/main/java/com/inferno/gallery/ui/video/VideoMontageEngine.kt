@@ -65,6 +65,8 @@ object VideoMontageEngine {
         audioVolume: Float = 1f,
         resolution: VideoExportResolution = VideoExportResolution.ORIGINAL,
         overlayText: String? = null,
+        externalAudioUri: Uri? = null,
+        externalAudioVolume: Float = 1f,
         onProgress: (Float) -> Unit = {}
     ): Result<Uri> {
         if (sourceUris.size < 2) {
@@ -76,10 +78,16 @@ object VideoMontageEngine {
         if (uniqueUris.size < 2) {
             return Result.failure(IllegalArgumentException("Select at least two different videos"))
         }
-        val clipDimensions = withContext(Dispatchers.IO) {
-            uniqueUris.map { uri -> uri to readDisplayDimensions(context.applicationContext, uri) }
+        val clipInfos = withContext(Dispatchers.IO) {
+            uniqueUris.map { uri -> uri to readVideoInfo(context.applicationContext, uri) }
         }
-        val firstDimensions = clipDimensions.first().second
+        val firstDimensions = clipInfos.first().second.let { it.width to it.height }
+        val totalOutputDurationMs = clipInfos.fold(0L) { total, (_, info) ->
+            VideoTrimMath.safeAddDurationMs(
+                total,
+                VideoTrimMath.computeOutputDurationMs(info.durationMs, speed)
+            )
+        }
         val outputSize = if (firstDimensions.first > 0 && firstDimensions.second > 0) {
             VideoTrimMath.computeTargetResolution(
                 sourceWidth = firstDimensions.first,
@@ -97,11 +105,11 @@ object VideoMontageEngine {
             null
         }
         val editedItems = withContext(Dispatchers.IO) {
-            clipDimensions.map { (uri, dimensions) ->
+            clipInfos.map { (uri, info) ->
                 createEditedItem(
                     context = context.applicationContext,
                     uri = uri,
-                    dimensions = dimensions,
+                    dimensions = info.width to info.height,
                     outputSize = outputSize,
                     muteAudio = muteAudio,
                     speed = speed,
@@ -117,8 +125,33 @@ object VideoMontageEngine {
             }
         }
         // Media3 1.3 exposes constructors for EditedMediaItemSequence (not a Builder).
-        val sequence = EditedMediaItemSequence(editedItems)
-        val composition = Composition.Builder(ImmutableList.of(sequence)).build()
+        val sequences = mutableListOf(EditedMediaItemSequence(editedItems))
+        if (externalAudioUri != null && totalOutputDurationMs > 0L) {
+            val audioClipping = MediaItem.ClippingConfiguration.Builder()
+                .setStartPositionMs(0L)
+                .setEndPositionMs(totalOutputDurationMs)
+                .build()
+            val audioItem = EditedMediaItem.Builder(
+                MediaItem.Builder()
+                    .setUri(externalAudioUri)
+                    .setClippingConfiguration(audioClipping)
+                    .build()
+            )
+                .setRemoveVideo(true)
+                .setEffects(
+                    Effects(
+                        if (abs(externalAudioVolume - 1f) > 0.01f) {
+                            listOf(MontageVolumeAudioProcessor(externalAudioVolume.coerceIn(0f, 1.5f)))
+                        } else {
+                            emptyList()
+                        },
+                        emptyList()
+                    )
+                )
+                .build()
+            sequences.add(EditedMediaItemSequence(audioItem))
+        }
+        val composition = Composition.Builder(ImmutableList.copyOf(sequences)).build()
         val tempFile = File.createTempFile("photon_montage_", ".mp4", context.cacheDir)
         val completion = CompletableDeferred<Result<File>>()
 
@@ -335,16 +368,24 @@ object VideoMontageEngine {
             .build()
     }
 
-    private fun readDisplayDimensions(context: Context, uri: Uri): Pair<Int, Int> {
+    private data class MontageVideoInfo(
+        val width: Int,
+        val height: Int,
+        val durationMs: Long
+    )
+
+    private fun readVideoInfo(context: Context, uri: Uri): MontageVideoInfo {
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(context, uri)
-            val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
-            val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+            val rawWidth = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+            val rawHeight = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
             val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
-            if (rotation == 90 || rotation == 270) height to width else width to height
+            val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            val (width, height) = if (rotation == 90 || rotation == 270) rawHeight to rawWidth else rawWidth to rawHeight
+            MontageVideoInfo(width, height, duration.coerceAtLeast(0L))
         } catch (_: Throwable) {
-            0 to 0
+            MontageVideoInfo(0, 0, 0L)
         } finally {
             try { retriever.release() } catch (_: Throwable) {}
         }
