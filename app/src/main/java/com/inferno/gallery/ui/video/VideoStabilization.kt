@@ -1,7 +1,6 @@
 package com.inferno.gallery.ui.video
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.media.MediaMetadataRetriever
 import android.net.Uri
