@@ -105,28 +105,13 @@ object VideoMontageEngine {
         val outputDurationsMs = clipInfos.map { (_, info) ->
             VideoTrimMath.computeOutputDurationMs(info.durationMs, speed)
         }
-        val transitionDurationsMs = if (fadeDurationMs > 0L) {
-            (0 until (clipInfos.size - 1)).map { index ->
-                minOf(
-                    fadeDurationMs,
-                    outputDurationsMs[index] / 2L,
-                    outputDurationsMs[index + 1] / 2L
-                ).coerceAtLeast(0L)
-            }
-        } else {
-            List(clipInfos.size - 1) { 0L }
-        }
-        val clipStartOffsetsMs = MutableList(clipInfos.size) { 0L }
-        for (index in 1 until clipInfos.size) {
-            clipStartOffsetsMs[index] = VideoTrimMath.safeAddDurationMs(
-                clipStartOffsetsMs[index - 1],
-                outputDurationsMs[index - 1] - transitionDurationsMs[index - 1]
-            )
-        }
-        val totalOutputDurationMs = VideoTrimMath.safeAddDurationMs(
-            clipStartOffsetsMs.last(),
-            outputDurationsMs.last()
+        val montageTimeline = MontageCrossfadeMath.buildTimeline(
+            clipDurationsMs = outputDurationsMs,
+            requestedFadeDurationMs = fadeDurationMs
         )
+        val transitionDurationsMs = montageTimeline.transitionDurationsMs
+        val clipStartOffsetsMs = montageTimeline.clipStartOffsetsMs
+        val totalOutputDurationMs = montageTimeline.totalDurationMs
         val useCrossfade = transitionDurationsMs.any { it > 0L }
         val outputSize = firstDimensions?.let { dimensions ->
             VideoTrimMath.computeTargetResolution(
@@ -589,6 +574,42 @@ object VideoMontageEngine {
 }
 
 internal object MontageCrossfadeMath {
+    data class Timeline(
+        val clipStartOffsetsMs: List<Long>,
+        val transitionDurationsMs: List<Long>,
+        val totalDurationMs: Long
+    )
+
+    fun buildTimeline(
+        clipDurationsMs: List<Long>,
+        requestedFadeDurationMs: Long
+    ): Timeline {
+        if (clipDurationsMs.isEmpty()) return Timeline(emptyList(), emptyList(), 0L)
+        val transitions = if (requestedFadeDurationMs > 0L) {
+            (0 until (clipDurationsMs.size - 1)).map { index ->
+                minOf(
+                    requestedFadeDurationMs,
+                    clipDurationsMs[index].coerceAtLeast(0L) / 2L,
+                    clipDurationsMs[index + 1].coerceAtLeast(0L) / 2L
+                )
+            }
+        } else {
+            List((clipDurationsMs.size - 1).coerceAtLeast(0)) { 0L }
+        }
+        val offsets = MutableList(clipDurationsMs.size) { 0L }
+        for (index in 1 until clipDurationsMs.size) {
+            offsets[index] = VideoTrimMath.safeAddDurationMs(
+                offsets[index - 1],
+                (clipDurationsMs[index - 1] - transitions[index - 1]).coerceAtLeast(0L)
+            )
+        }
+        val total = VideoTrimMath.safeAddDurationMs(
+            offsets.last(),
+            clipDurationsMs.last().coerceAtLeast(0L)
+        )
+        return Timeline(offsets, transitions, total)
+    }
+
     fun alphaScaleAt(
         timeMs: Long,
         clipStartMs: Long,
