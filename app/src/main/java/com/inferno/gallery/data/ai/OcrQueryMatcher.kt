@@ -52,7 +52,8 @@ object OcrQueryMatcher {
             .toSet()
         if (queryTokens.isEmpty()) return false
 
-        return queryTokens.all { it in textTokenList.toHashSet() }
+        val textTokens = textTokenList.toHashSet()
+        return queryTokens.all { it in textTokens }
     }
 
     private fun normalize(value: String): String =
