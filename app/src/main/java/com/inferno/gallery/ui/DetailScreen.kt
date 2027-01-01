@@ -3806,7 +3806,7 @@ fun DetailScreen(
                             }
                             if (currentItem != null && !currentItem.isVideo) {
                                 androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text(if (isScanningBarcode) "Scanning codes…" else "Scan QR / barcode links") },
+                                    text = { Text(if (isScanningBarcode) stringResource(R.string.viewer_scanning_codes) else stringResource(R.string.viewer_scan_codes)) },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = ImageVector.vectorResource(R.drawable.ic_ms_search),
@@ -3829,14 +3829,14 @@ fun DetailScreen(
                                             } catch (cancelled: CancellationException) {
                                                 throw cancelled
                                             } catch (_: Exception) {
-                                                Toast.makeText(context, "Unable to scan this image", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, resources.getString(R.string.viewer_scan_failed), Toast.LENGTH_SHORT).show()
                                                 null
                                             } finally {
                                                 isScanningBarcode = false
                                             }
                                             if (links != null) {
                                                 if (links.isEmpty()) {
-                                                    Toast.makeText(context, "No QR or barcode links found", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, resources.getString(R.string.viewer_scan_no_links), Toast.LENGTH_SHORT).show()
                                                 } else {
                                                     detectedBarcodeLinks = links
                                                     showBarcodeResults = true
@@ -4209,11 +4209,11 @@ fun DetailScreen(
             onDismissRequest = { showBarcodeResults = false },
             shape = com.inferno.gallery.ui.theme.ShapeExtraLarge,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            title = { Text("Detected links", style = MaterialTheme.typography.titleLarge) },
+            title = { Text(stringResource(R.string.viewer_detected_links_title), style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Choose a detected link to open it in the relevant app.",
+                        stringResource(R.string.viewer_detected_links_description),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -4224,7 +4224,7 @@ fun DetailScreen(
                                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.rawUrl)))
                                     showBarcodeResults = false
                                 } catch (_: Exception) {
-                                    Toast.makeText(context, "No app can open this link", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, resources.getString(R.string.viewer_link_no_handler), Toast.LENGTH_SHORT).show()
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -4486,7 +4486,7 @@ private fun ViewerFilmstripRow(
             ) {
                 AsyncImage(
                     model = item.uri,
-                    contentDescription = if (isSelected) "${item.name}, current item" else item.name,
+                    contentDescription = if (isSelected) stringResource(R.string.viewer_current_item, item.name) else item.name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
