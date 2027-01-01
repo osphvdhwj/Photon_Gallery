@@ -1639,15 +1639,6 @@ fun DetailScreen(
         )
     }
 
-    if (showPhotoSphereViewer) {
-        currentItem?.let { item ->
-            PhotoSphereViewerDialog(
-                uri = item.uri,
-                onDismiss = { showPhotoSphereViewer = false }
-            )
-        }
-    }
-
     var currentExif by remember { mutableStateOf<DetailedExifData?>(null) }
     
     var motionPhotoInfo by remember { mutableStateOf<MotionPhotoInfo?>(null) }
@@ -1680,6 +1671,16 @@ fun DetailScreen(
             currentExif = extractDetailedExif(context, currentItem)
         }
     }
+
+    if (showPhotoSphereViewer) {
+        currentItem?.let { item ->
+            PhotoSphereViewerDialog(
+                uri = item.uri,
+                onDismiss = { showPhotoSphereViewer = false }
+            )
+        }
+    }
+
 
     // ── Swipe-to-dismiss state ─────────────────────────────────────────────
     // Vertical drag offset (px). When the user drags the image downward at
