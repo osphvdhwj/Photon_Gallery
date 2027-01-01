@@ -99,20 +99,15 @@ object VideoStabilizationAnalyzer {
             for (timeMs in sampleTimes) {
                 coroutineContext.ensureActive()
                 val frameTimeUs = safeAdd(startMs, timeMs).coerceAtMost(Long.MAX_VALUE / 1_000L) * 1_000L
-                val frame = retriever.getFrameAtTime(
+                val frame = retriever.getScaledFrameAtTime(
                     frameTimeUs,
-                    MediaMetadataRetriever.OPTION_CLOSEST
+                    MediaMetadataRetriever.OPTION_CLOSEST,
+                    sampleWidth,
+                    sampleHeight
                 ) ?: continue
-                val scaled = try {
-                    Bitmap.createScaledBitmap(frame, sampleWidth, sampleHeight, true)
-                } catch (error: Throwable) {
-                    if (!frame.isRecycled) frame.recycle()
-                    throw error
-                }
-                if (scaled !== frame && !frame.isRecycled) frame.recycle()
                 val gray = try {
                     val pixels = IntArray(sampleWidth * sampleHeight)
-                    scaled.getPixels(pixels, 0, sampleWidth, 0, 0, sampleWidth, sampleHeight)
+                    frame.getPixels(pixels, 0, sampleWidth, 0, 0, sampleWidth, sampleHeight)
                     IntArray(pixels.size) { index ->
                         val pixel = pixels[index]
                         val red = (pixel shr 16) and 0xFF
@@ -121,7 +116,7 @@ object VideoStabilizationAnalyzer {
                         (red * 54 + green * 183 + blue * 19) shr 8
                     }
                 } finally {
-                    if (!scaled.isRecycled) scaled.recycle()
+                    if (!frame.isRecycled) frame.recycle()
                 }
 
                 previousGray?.let { previous ->
