@@ -116,11 +116,7 @@ object VideoMontageEngine {
                 // Assign inside the dispatched block so cancellation cannot lose the bitmap
                 // reference before the cleanup path runs.
                 withContext(Dispatchers.Default) {
-                    drawingOverlayBitmap = createDrawingOverlayBitmap(
-                        drawingStrokes,
-                        outputSize.first,
-                        outputSize.second
-                    )
+                    drawingOverlayBitmap = createDrawingOverlayBitmap(drawingStrokes, 1920, 1080)
                 }
             }
         } catch (cancelled: CancellationException) {
@@ -137,6 +133,7 @@ object VideoMontageEngine {
                     createEditedItem(
                         context = context.applicationContext,
                         uri = uri,
+                        dimensions = info.width to info.height,
                         outputSize = outputSize,
                         muteAudio = muteAudio,
                         speed = speed,
@@ -354,6 +351,7 @@ object VideoMontageEngine {
     private fun createEditedItem(
         context: Context,
         uri: Uri,
+        dimensions: Pair<Int, Int>,
         outputSize: Pair<Int, Int>?,
         muteAudio: Boolean,
         speed: Float,
@@ -370,6 +368,19 @@ object VideoMontageEngine {
         val videoEffects = mutableListOf<Effect>()
         val audioProcessors = mutableListOf<AudioProcessor>()
         val normalizedRotation = ((rotationDegreesCw % 360) + 360) % 360
+        drawingOverlayBitmap?.takeIf { !it.isRecycled }?.let { bitmap ->
+            val overlaySettings = StaticOverlaySettings.Builder()
+                .setScale(
+                    (dimensions.first.coerceAtLeast(1) / bitmap.width.toFloat()).coerceAtLeast(0.01f),
+                    (dimensions.second.coerceAtLeast(1) / bitmap.height.toFloat()).coerceAtLeast(0.01f)
+                )
+                .build()
+            videoEffects.add(
+                OverlayEffect(
+                    ImmutableList.of(BitmapOverlay.createStaticBitmapOverlay(bitmap, overlaySettings))
+                )
+            )
+        }
         val safeStraighten = straightenDegrees.coerceIn(-15f, 15f)
 
         if (normalizedRotation != 0 || abs(safeStraighten) > 0.01f || flipHorizontal || flipVertical) {
@@ -421,12 +432,6 @@ object VideoMontageEngine {
                     outputSize.second,
                     Presentation.LAYOUT_SCALE_TO_FIT
                 )
-            )
-        }
-
-        drawingOverlayBitmap?.takeIf { !it.isRecycled }?.let { bitmap ->
-            videoEffects.add(
-                OverlayEffect(ImmutableList.of(BitmapOverlay.createStaticBitmapOverlay(bitmap)))
             )
         }
 
