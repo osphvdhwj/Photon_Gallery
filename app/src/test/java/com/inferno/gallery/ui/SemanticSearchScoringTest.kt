@@ -120,4 +120,33 @@ class SemanticSearchScoringTest {
         assertTrue(midPct in (lowPct + 5)..94)
         assertEquals(99, highPct)
     }
+    @Test
+    fun testIgnoresNonFiniteEmbeddingScores() {
+        val scored = listOf(
+            1L to 0.290f,
+            2L to Float.NaN,
+            3L to Float.POSITIVE_INFINITY,
+            4L to 0.250f,
+            5L to 0.230f,
+            6L to 0.215f
+        )
+
+        val result = SemanticSearchScorer.filterMatches(scored, "red car")
+        assertTrue(result.topScore.isFinite())
+        assertTrue(result.matches.none { it.mediaId == 2L || it.mediaId == 3L })
+    }
+
+    @Test
+    fun testAllNonFiniteEmbeddingScoresReturnNoMatches() {
+        val scored = listOf(
+            1L to Float.NaN,
+            2L to Float.POSITIVE_INFINITY,
+            3L to Float.NEGATIVE_INFINITY
+        )
+
+        val result = SemanticSearchScorer.filterMatches(scored, "red car")
+        assertTrue(result.matches.isEmpty())
+        assertEquals(0f, result.topScore, 0f)
+    }
+
 }
