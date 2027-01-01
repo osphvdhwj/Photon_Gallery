@@ -440,7 +440,8 @@ class NativeTimelineRepository(
         albumMediaFilter: AlbumMediaFilter = _albumMediaFilter.value,
         groupBy: TimelineGroupBy = _groupBy.value,
         excludedPaths: List<ExcludedPathRule> = _excludedPathRules.value,
-        homepageAlbums: Set<String> = _homepageAlbums.value
+        homepageAlbums: Set<String> = _homepageAlbums.value,
+        throwOnError: Boolean = false
     ): List<NativeTimelineItem> = withContext(ioDispatcher) {
         val db = database ?: return@withContext emptyList()
         val qc = MediaQueryBuilder.buildMediaConditions(
@@ -538,6 +539,7 @@ class NativeTimelineRepository(
             throw e
         } catch (e: Exception) {
             Log.e("NativeTimelineRepo", "Query direct error", e)
+            if (throwOnError) throw e
         }
         timeline
     }
@@ -571,10 +573,17 @@ class NativeTimelineRepository(
                 smartIds = _smartIds.value,
                 albumMediaFilter = _albumMediaFilter.value,
                 groupBy = _groupBy.value,
-                excludedPaths = _excludedPathRules.value
+                excludedPaths = _excludedPathRules.value,
+                throwOnError = true
             )
             // Publish only while this generation still owns the repository snapshot.
             publishReload(generation, targetBucket, items)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Keep the last known-good snapshot when a transient SQLite/query failure
+            // occurs; publishing a partial/empty list would make the gallery disappear.
+            Log.e("NativeTimelineRepo", "Timeline reload failed; retaining previous snapshot", e)
         } finally {
             // Older jobs cannot clear the loading state owned by a newer reload.
             finishReload(generation)
