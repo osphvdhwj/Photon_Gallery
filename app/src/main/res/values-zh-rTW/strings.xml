@@ -2034,4 +2034,5 @@
     <string name="viewer_link_no_handler">沒有應用程式可以開啟此連結</string>
     <string name="viewer_current_item">%1$s，目前項目</string>
     <string name="badge_360_photo">360° 全景照片</string>
+    <string name="setting_viewer_filmstrip_title">檢視器縮圖列</string>
 </resources>
