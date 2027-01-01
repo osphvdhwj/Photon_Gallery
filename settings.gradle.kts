@@ -24,4 +24,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "FluidGallery"
-include(":app")
+include(":app", ":benchmark")
