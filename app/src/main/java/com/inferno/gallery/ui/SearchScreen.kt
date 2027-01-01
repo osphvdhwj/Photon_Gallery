@@ -557,7 +557,7 @@ private fun EmptySearchState(
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         viewModel.updateSearchQuery(recentQuery)
                                     },
-                                    modifier = Modifier.size(40.dp)
+                                    modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(
                                         imageVector = ImageVector.vectorResource(R.drawable.ic_ms_north_west),
@@ -656,7 +656,7 @@ private fun OfflineSceneSearchPill(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onDismissClick()
                 },
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = ImageVector.vectorResource(R.drawable.ic_ms_close),
