@@ -45,26 +45,29 @@ object VideoMontageEngine {
         val composition = Composition.Builder(ImmutableList.of(sequence)).build()
         val completion = CompletableDeferred<Result<File>>()
 
-        val transformer = withContext(Dispatchers.Main.immediate) {
-            Transformer.Builder(context.applicationContext)
-                .addListener(object : Transformer.Listener {
-                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                        completion.complete(Result.success(tempFile))
-                    }
-
-                    override fun onError(
-                        composition: Composition,
-                        exportResult: ExportResult,
-                        exportException: ExportException
-                    ) {
-                        completion.complete(Result.failure(exportException))
-                    }
-                })
-                .build()
-                .also { it.start(composition, tempFile.absolutePath) }
-        }
-
+        var activeTransformer: Transformer? = null
         try {
+            val transformer = withContext(Dispatchers.Main.immediate) {
+                Transformer.Builder(context.applicationContext)
+                    .addListener(object : Transformer.Listener {
+                        override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                            completion.complete(Result.success(tempFile))
+                        }
+
+                        override fun onError(
+                            composition: Composition,
+                            exportResult: ExportResult,
+                            exportException: ExportException
+                        ) {
+                            completion.complete(Result.failure(exportException))
+                        }
+                    })
+                    .build()
+                    .also {
+                        activeTransformer = it
+                        it.start(composition, tempFile.absolutePath)
+                    }
+            }
             val progressHolder = ProgressHolder()
             while (!completion.isCompleted) {
                 val progressState = withContext(Dispatchers.Main.immediate) {
@@ -121,10 +124,14 @@ object VideoMontageEngine {
         } catch (error: Throwable) {
             Result.failure(error)
         } finally {
-            withContext(Dispatchers.IO) { tempFile.delete() }
-            if (!completion.isCompleted) {
-                withContext(Dispatchers.Main.immediate) { transformer.cancel() }
+            // The export may be cancelled while Transformer is being created or started.
+            // Keep the reference before entering the cancellable UI dispatcher so every
+            // partially-started export is still stopped and its cache file is removed.
+            val runningTransformer = activeTransformer
+            if (runningTransformer != null && !completion.isCompleted) {
+                withContext(Dispatchers.Main.immediate) { runningTransformer.cancel() }
             }
+            withContext(Dispatchers.IO) { tempFile.delete() }
         }
     }
 }
