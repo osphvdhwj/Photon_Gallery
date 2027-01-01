@@ -595,20 +595,35 @@ private class MontageSharpenConvolution(private val amount: Float) : SeparableCo
 
 @OptIn(UnstableApi::class)
 private class MontageVolumeAudioProcessor(private val gain: Float) : androidx.media3.common.audio.BaseAudioProcessor() {
-    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat =
-        if (inputAudioFormat.encoding == androidx.media3.common.C.ENCODING_PCM_16BIT) {
+    private var configuredEncoding: Int = androidx.media3.common.C.ENCODING_INVALID
+
+    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        configuredEncoding = inputAudioFormat.encoding
+        return if (
+            configuredEncoding == androidx.media3.common.C.ENCODING_PCM_16BIT ||
+            configuredEncoding == androidx.media3.common.C.ENCODING_PCM_FLOAT
+        ) {
             inputAudioFormat
         } else {
             AudioProcessor.AudioFormat.NOT_SET
         }
+    }
 
     override fun queueInput(inputBuffer: java.nio.ByteBuffer) {
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
         val output = replaceOutputBuffer(remaining)
-        while (inputBuffer.remaining() >= 2) {
-            val sample = inputBuffer.getShort().toInt()
-            output.putShort((sample * gain).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
+        if (configuredEncoding == androidx.media3.common.C.ENCODING_PCM_FLOAT) {
+            while (inputBuffer.remaining() >= Float.SIZE_BYTES) {
+                val sample = inputBuffer.getFloat()
+                output.putFloat((sample * gain).coerceIn(-1f, 1f))
+            }
+        } else {
+            while (inputBuffer.remaining() >= Short.SIZE_BYTES) {
+                val sample = inputBuffer.getShort().toInt()
+                output.putShort((sample * gain).toInt()
+                    .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
+            }
         }
         output.flip()
     }
