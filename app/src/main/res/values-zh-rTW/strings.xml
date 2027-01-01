@@ -2035,4 +2035,8 @@
     <string name="viewer_current_item">%1$s，目前項目</string>
     <string name="badge_360_photo">360° 全景照片</string>
     <string name="setting_viewer_filmstrip_title">檢視器縮圖列</string>
+    <string name="photo_sphere_open_viewer">開啟 360° 檢視</string>
+    <string name="photo_sphere_viewer_title">360° 全景照片</string>
+    <string name="photo_sphere_gesture_hint">拖曳以環視 · 雙指捏合縮放</string>
+    <string name="photo_sphere_load_failed">無法載入此全景照片。請重新開啟原始圖片。</string>
 </resources>
