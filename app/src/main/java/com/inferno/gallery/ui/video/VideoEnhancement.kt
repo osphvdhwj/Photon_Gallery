@@ -9,7 +9,16 @@ enum class VideoFilterPreset(val title: String, val adjustments: VideoColorAdjus
     SOFT("Soft", VideoColorAdjustments(brightness = 0.04f, contrast = -0.12f, saturation = -0.05f)),
     FADED("Fade", VideoColorAdjustments(brightness = 0.08f, contrast = -0.22f, saturation = -0.12f)),
     MONO("Mono", VideoColorAdjustments(contrast = 0.12f, saturation = -1f)),
-    CINEMA("Cinema", VideoColorAdjustments(brightness = -0.03f, contrast = 0.18f, saturation = -0.16f))
+    CINEMA("Cinema", VideoColorAdjustments(brightness = -0.03f, contrast = 0.18f, saturation = -0.16f));
+
+    fun atIntensity(intensity: Float): VideoColorAdjustments {
+        val amount = intensity.coerceIn(0f, 1f)
+        return VideoColorAdjustments(
+            brightness = adjustments.brightness * amount,
+            contrast = adjustments.contrast * amount,
+            saturation = adjustments.saturation * amount
+        )
+    }
 }
 
 /** Lightweight, deterministic enhancement estimate; runs locally on a sampled frame. */
@@ -71,12 +80,14 @@ data class VideoEditSnapshot(
     val muteAudio: Boolean,
     val playbackSpeed: Float,
     val rotationTurns: Int,
+    val straightenDegrees: Float,
     val flipHorizontal: Boolean,
     val flipVertical: Boolean,
     val cropRect: VideoCropRect,
     val cropAspectPreset: Float?,
     val colorAdjustments: VideoColorAdjustments,
     val selectedFilter: VideoFilterPreset,
+    val filterIntensity: Float,
     val overlayText: String,
     val audioVolume: Float,
     val selectedResolution: VideoExportResolution
