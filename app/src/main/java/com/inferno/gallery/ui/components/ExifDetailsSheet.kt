@@ -600,6 +600,33 @@ internal fun formatCameraDisplayName(maker: String?, model: String?): String {
     }
 }
 
+/**
+ * Makes invisible filename/path code points inspectable without changing the underlying value.
+ * The original path remains the value used for selection and clipboard operations.
+ */
+internal fun revealInvisiblePathCharacters(value: String): String {
+    val result = StringBuilder(value.length)
+    var offset = 0
+    while (offset < value.length) {
+        val codePoint = value.codePointAt(offset)
+        val type = Character.getType(codePoint)
+        val shouldReveal = Character.isISOControl(codePoint) ||
+            type == Character.FORMAT.toInt() ||
+            type == Character.LINE_SEPARATOR.toInt() ||
+            type == Character.PARAGRAPH_SEPARATOR.toInt() ||
+            codePoint == 0x00A0 || codePoint == 0x202F || codePoint == 0x2007
+        if (shouldReveal) {
+            result.append("<U+")
+                .append(codePoint.toString(16).uppercase(Locale.ROOT).padStart(4, '0'))
+                .append(">")
+        } else {
+            result.appendCodePoint(codePoint)
+        }
+        offset += Character.charCount(codePoint)
+    }
+    return result.toString()
+}
+
 private fun formatVideoDurationText(ms: Long): String {
     val totalSec = (ms / 1000L).coerceAtLeast(0L)
     val hrs = totalSec / 3600L
@@ -651,6 +678,7 @@ fun ExifDetailsSheet(
     var showStripConfirmDialog by remember { mutableStateOf(false) }
     var isStripping by remember { mutableStateOf(false) }
     var localExifData by remember(exifData) { mutableStateOf(exifData) }
+    var revealInvisiblePath by remember(galleryItem.path) { mutableStateOf(false) }
 
     val settingsRepo = remember { com.inferno.gallery.data.SettingsRepository.getInstance(context) }
     val stripActionPreference by settingsRepo.exifStripActionFlow.collectAsState(initial = ExifStripAction.ASK_EVERY_TIME)
@@ -1357,14 +1385,32 @@ fun ExifDetailsSheet(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Text(
-                                    text = stringResource(R.string.exif_section_storage, albumLabel),
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.exif_section_storage, albumLabel),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    androidx.compose.material3.TextButton(
+                                        onClick = { revealInvisiblePath = !revealInvisiblePath },
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(
+                                                if (revealInvisiblePath) R.string.exif_hide_invisible_chars
+                                                else R.string.exif_reveal_invisible_chars
+                                            ),
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    }
+                                }
                                 SelectionContainer {
                                     Text(
-                                        text = galleryItem.path,
+                                        text = if (revealInvisiblePath) revealInvisiblePathCharacters(galleryItem.path) else galleryItem.path,
                                         style = MaterialTheme.typography.bodySmall.copy(
                                             fontFamily = FontFamily.Monospace,
                                             lineHeight = 17.sp
