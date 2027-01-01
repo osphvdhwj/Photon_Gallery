@@ -415,8 +415,8 @@ fun DetailScreen(
     val viewerZoomMinimapEnabled by settingsRepo.viewerZoomMinimapEnabledFlow.collectAsState(initial = true)
     val viewerTextSelectionEnabled by settingsRepo.viewerTextSelectionEnabledFlow.collectAsState(initial = true)
     val viewerSubjectCutoutEnabled by settingsRepo.viewerSubjectCutoutEnabledFlow.collectAsState(initial = true)
+    val viewerFilmstripEnabled by settingsRepo.viewerFilmstripEnabledFlow.collectAsState(initial = false)
     val isOcrSupported = remember { com.inferno.gallery.data.ai.OcrEngine.isSupported() }
-    val viewerFilmstripEnabled = false // Feature backed up: re-bind to settingsRepo.viewerFilmstripEnabledFlow when requested
 
     // Overrides screen brightness to maximum in fullscreen and restores it when leaving
     androidx.compose.runtime.DisposableEffect(maxBrightnessEnabled) {
@@ -4008,6 +4008,23 @@ fun DetailScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                if (viewerFilmstripEnabled && galleryItems.size > 1 && !isFilmstripOverview) {
+                    ViewerFilmstripRow(
+                        galleryItems = galleryItems,
+                        currentPage = pagerState.currentPage,
+                        onThumbnailClick = { page ->
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(page)
+                            }
+                        },
+                        onScrollInProgress = { scrolling ->
+                            isFilmstripScrolling = scrolling
+                            if (scrolling) userInteractionTrigger++
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                }
+
                 if (activePhotoStack != null && activeStackMembers.size > 1 && currentItem != null && !currentItem.isVideo) {
                     val currentIdLong = currentItem.id.toLongOrNull() ?: -1L
                     com.inferno.gallery.ui.components.PhotoStackViewerStrip(
