@@ -1361,7 +1361,7 @@ fun VideoTrimmerScreen(
                                             onClick = { launchMontage() }
                                         )
                                         Text(
-                                            "Original clips · no transitions",
+                                            "Source clips only · current edits and transitions are not applied",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
