@@ -616,6 +616,8 @@ fun PlacesListScreen(
                     // ── Scrim-Free Frame-and-Caption Place Cards ──
                     if (visiblePlaces.isEmpty()) {
                         item(span = { GridItemSpan(placeColumns) }) {
+                            val isSearchingPlaces = placeSearchQuery.isNotBlank()
+                            val isScanningPlaces = gpsScanState is GalleryViewModel.GpsScanState.Scanning
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -624,23 +626,33 @@ fun PlacesListScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    stringResource(R.string.places_search_empty_title),
+                                    text = when {
+                                        isSearchingPlaces -> stringResource(R.string.places_search_empty_title)
+                                        isScanningPlaces -> stringResource(R.string.places_scanning_title)
+                                        else -> stringResource(R.string.places_empty_title)
+                                    },
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    stringResource(R.string.places_search_empty_subtitle),
+                                    text = when {
+                                        isSearchingPlaces -> stringResource(R.string.places_search_empty_subtitle)
+                                        isScanningPlaces -> stringResource(R.string.places_scanning_subtitle)
+                                        else -> stringResource(R.string.places_empty_subtitle)
+                                    },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
                                 )
-                                FilledTonalButton(
-                                    onClick = {
-                                        placeSearchQuery = ""
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                if (isSearchingPlaces) {
+                                    FilledTonalButton(
+                                        onClick = {
+                                            placeSearchQuery = ""
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                    ) {
+                                        Text(stringResource(R.string.action_clear))
                                     }
-                                ) {
-                                    Text(stringResource(R.string.action_clear))
                                 }
                             }
                         }
