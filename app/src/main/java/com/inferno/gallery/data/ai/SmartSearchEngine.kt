@@ -676,6 +676,9 @@ class SmartSearchEngine(private val context: Context) {
     }
 
     fun dotProduct(a: FloatArray, b: FloatArray): Float {
+        // Embeddings from different model revisions can have different dimensions. Never
+        // silently truncate or index past the shorter vector: that produces false rankings.
+        if (a.isEmpty() || a.size != b.size) return Float.NaN
         var sum = 0.0f
         val size = a.size
         val limit = size - 7
@@ -695,6 +698,6 @@ class SmartSearchEngine(private val context: Context) {
             sum += a[i] * b[i]
             i++
         }
-        return sum
+        return if (sum.isFinite()) sum else Float.NaN
     }
 }
