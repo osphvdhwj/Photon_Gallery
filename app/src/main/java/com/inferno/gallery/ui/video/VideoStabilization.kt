@@ -55,9 +55,17 @@ object VideoStabilizationAnalyzer {
             val sourceHeight = retriever.extractMetadata(
                 MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT
             )?.toIntOrNull() ?: 0
+            val rotation = retriever.extractMetadata(
+                MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION
+            )?.toIntOrNull() ?: 0
             if (sourceWidth <= 0 || sourceHeight <= 0) return@withContext null
+            val (displayWidth, displayHeight) = if (rotation == 90 || rotation == 270) {
+                sourceHeight to sourceWidth
+            } else {
+                sourceWidth to sourceHeight
+            }
 
-            val aspect = sourceWidth.toFloat() / sourceHeight.toFloat()
+            val aspect = displayWidth.toFloat() / displayHeight.toFloat()
             val sampleWidth: Int
             val sampleHeight: Int
             if (aspect >= 1f) {
@@ -90,11 +98,17 @@ object VideoStabilizationAnalyzer {
 
             for (timeMs in sampleTimes) {
                 coroutineContext.ensureActive()
+                val frameTimeUs = safeAdd(startMs, timeMs).coerceAtMost(Long.MAX_VALUE / 1_000L) * 1_000L
                 val frame = retriever.getFrameAtTime(
-                    safeAdd(startMs, timeMs) * 1_000L,
+                    frameTimeUs,
                     MediaMetadataRetriever.OPTION_CLOSEST
                 ) ?: continue
-                val scaled = Bitmap.createScaledBitmap(frame, sampleWidth, sampleHeight, true)
+                val scaled = try {
+                    Bitmap.createScaledBitmap(frame, sampleWidth, sampleHeight, true)
+                } catch (error: Throwable) {
+                    if (!frame.isRecycled) frame.recycle()
+                    throw error
+                }
                 if (scaled !== frame && !frame.isRecycled) frame.recycle()
                 val gray = try {
                     val pixels = IntArray(sampleWidth * sampleHeight)
