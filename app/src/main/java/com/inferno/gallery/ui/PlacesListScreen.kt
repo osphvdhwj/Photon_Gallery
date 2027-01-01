@@ -94,6 +94,7 @@ fun PlacesListScreen(
     viewModel: GalleryViewModel = viewModel()
 ) {
     val placesClusters by viewModel.placesClusters.collectAsState()
+    val placesClustersLoaded by viewModel.placesClustersLoaded.collectAsState()
     val gpsScanState by viewModel.gpsScanState.collectAsState()
     val haptic = LocalHapticFeedback.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -111,10 +112,20 @@ fun PlacesListScreen(
         }
     }
 
-    // Ensure geotagged data is loaded and scanned on entry so Places is never stuck empty
+    // Load map media on entry. Place clusters are observed independently from Room;
+    // wait for their first query result before deciding whether a GPS scan is needed.
     LaunchedEffect(Unit) {
         viewModel.loadGeotaggedMedia()
-        if (placesClusters.isEmpty() && gpsScanState is GalleryViewModel.GpsScanState.Idle) {
+    }
+    var hasAttemptedAutoGpsScan by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(placesClustersLoaded, placesClusters.isEmpty(), gpsScanState) {
+        if (
+            placesClustersLoaded &&
+            placesClusters.isEmpty() &&
+            gpsScanState is GalleryViewModel.GpsScanState.Idle &&
+            !hasAttemptedAutoGpsScan
+        ) {
+            hasAttemptedAutoGpsScan = true
             viewModel.scanGpsMetadata()
         }
     }
