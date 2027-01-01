@@ -19,6 +19,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -371,6 +373,9 @@ class NativeTimelineRepository(
                 val sizeCol = c.getColumnIndexOrThrow("size")
 
                 while (c.moveToNext()) {
+                    if ((result.size and 127) == 0) {
+                        currentCoroutineContext().ensureActive()
+                    }
                     result.add(
                         MediaStub(
                             id = c.getLong(idCol),
@@ -467,6 +472,9 @@ class NativeTimelineRepository(
                 val sizeCol = c.getColumnIndexOrThrow("size")
 
                 while (c.moveToNext()) {
+                    if ((timeline.size and 127) == 0) {
+                        currentCoroutineContext().ensureActive()
+                    }
                     val idLong = c.getLong(idCol)
                     val idStr = idLong.toString()
                     val dateAdded = c.getLong(dateAddedCol)
