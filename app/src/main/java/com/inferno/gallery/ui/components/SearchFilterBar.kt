@@ -70,6 +70,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -612,6 +615,10 @@ fun SearchFiltersSheet(
                                                             modifier = Modifier
                                                                 .width(66.dp)
                                                                 .clip(ShapeLarge)
+                                                                .semantics {
+                                                                    selected = isPicked
+                                                                    role = Role.Checkbox
+                                                                }
                                                                 .clickable {
                                                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                                     onUpdateFilters { state ->
@@ -1077,7 +1084,8 @@ private fun SelectableFilterPill(
         onClick = onClick,
         shape = ShapeFull,
         color = bg,
-        contentColor = fg
+        contentColor = fg,
+        modifier = Modifier.semantics { selected = selected }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
