@@ -291,6 +291,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     // UI State for Place Clusters
     private val _placesClusters = MutableStateFlow<List<com.inferno.gallery.data.db.BucketInfo>>(emptyList())
     val placesClusters: StateFlow<List<com.inferno.gallery.data.db.BucketInfo>> = _placesClusters.asStateFlow()
+    private val _placesClustersLoaded = MutableStateFlow(false)
+    val placesClustersLoaded: StateFlow<Boolean> = _placesClustersLoaded.asStateFlow()
 
     // Map of mediaId → placeName from geocoded_locations cache (used by PhotoMapScreen)
     val placeNameByMediaId: StateFlow<Map<Long, String>> = database.placesDao()
@@ -589,6 +591,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 }
                 .collect { clusters ->
                     _placesClusters.value = clusters
+                    _placesClustersLoaded.value = true
                 }
         }
 
