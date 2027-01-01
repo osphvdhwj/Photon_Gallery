@@ -126,10 +126,18 @@ object VideoMontageEngine {
         }
         // Media3 1.3 exposes constructors for EditedMediaItemSequence (not a Builder).
         val sequences = mutableListOf(EditedMediaItemSequence(editedItems))
-        if (externalAudioUri != null && totalOutputDurationMs > 0L) {
+        val externalAudioDurationMs = externalAudioUri?.let { uri ->
+            withContext(Dispatchers.IO) { readVideoInfo(context.applicationContext, uri).durationMs }
+        } ?: 0L
+        val externalAudioClipDurationMs = if (externalAudioDurationMs > 0L) {
+            minOf(totalOutputDurationMs, externalAudioDurationMs)
+        } else {
+            totalOutputDurationMs
+        }
+        if (externalAudioUri != null && externalAudioClipDurationMs > 0L) {
             val audioClipping = MediaItem.ClippingConfiguration.Builder()
                 .setStartPositionMs(0L)
-                .setEndPositionMs(totalOutputDurationMs)
+                .setEndPositionMs(externalAudioClipDurationMs)
                 .build()
             val audioItem = EditedMediaItem.Builder(
                 MediaItem.Builder()
