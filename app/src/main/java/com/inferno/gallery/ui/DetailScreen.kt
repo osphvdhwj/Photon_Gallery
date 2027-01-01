@@ -2117,7 +2117,7 @@ fun DetailScreen(
                                 // calculatePan() return 1/5 of the actual finger delta, causing
                                 // pan to be 5x slower than the finger. With pointerInput first
                                 // (outer), events arrive in screen/layout space — 1:1 with finger.
-                                .pointerInput(page) {
+                                .pointerInput(page, motionPhotoInfo?.isMotionPhoto) {
                                     detectTapGestures(
                                         onTap = { tapOffset ->
                                             if (isFilmstripOverview) {
@@ -2212,6 +2212,14 @@ fun DetailScreen(
                                                         handledByText = true
                                                     }
                                                 }
+                                            }
+                                            if (!handledByText && !isFilmstripOverview && motionPhotoInfo?.isMotionPhoto == true) {
+                                                // Motion photos take priority over subject cutout on long-press:
+                                                // this restores the familiar hold-to-play interaction.
+                                                isMotionLooping = false
+                                                isMotionPlaying = true
+                                                textOverlayHaptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                                handledByText = true
                                             }
                                             if (!handledByText && !isFilmstripOverview && viewerSubjectCutoutEnabled && !item.isVideo && item.localExists) {
                                                 isMotionPlaying = false
