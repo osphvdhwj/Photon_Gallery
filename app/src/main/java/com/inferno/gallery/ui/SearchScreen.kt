@@ -138,6 +138,19 @@ fun SearchScreen(
     val hasAnyResults = ftsResults.isNotEmpty() || smartResults.isNotEmpty() ||
         (!searchFilters.isActive && matchingAlbums.isNotEmpty()) ||
         (query.isNotBlank() && !searchFilters.isActive && matchingPeople.isNotEmpty())
+
+    // Keep the shared selection toolbar scoped to Search even while the screen
+    // is empty, loading, or showing a no-results state. Otherwise Select All can
+    // accidentally fall back to selecting the entire gallery.
+    LaunchedEffect(isQueryOrFilterActive, hasAnyResults) {
+        if (!isQueryOrFilterActive || !hasAnyResults) {
+            viewModel.setSearchSelectionScope(emptySet())
+        }
+    }
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.setSearchSelectionScope(null) }
+    }
+
     var filterSheetPage by remember {
         mutableStateOf<com.inferno.gallery.ui.components.SearchFilterSheetPage?>(null)
     }
