@@ -9,6 +9,22 @@ data class SearchQueryIntent(
     val requestedPersonCount: Int? = null,
     val isArtworkQuery: Boolean = false
 ) {
+    /**
+     * Soft local reranking: an exact indexed face count gets a small lift, while each
+     * additional/missing detected face applies a bounded penalty. Unknown counts are untouched.
+     * Artwork is deliberately excluded because face detectors are not reliable on illustrations.
+     */
+    fun adjustSemanticScore(baseScore: Float, detectedFaceCount: Int?): Float {
+        val requested = requestedPersonCount ?: return baseScore
+        if (isArtworkQuery || detectedFaceCount == null || detectedFaceCount < 0) return baseScore
+        val distance = kotlin.math.abs(detectedFaceCount - requested)
+        return baseScore + if (distance == 0) {
+            0.018f
+        } else {
+            -(distance * 0.012f).coerceAtMost(0.072f)
+        }
+    }
+
     companion object {
         private val PERSON_COUNT = Regex(
             """\b(\d{1,2})\s+(?:people|persons?|men|women|girls?|boys?|faces?)\b""",
