@@ -733,74 +733,98 @@ object VideoTrimEngine {
         externalAudioUri: Uri? = null,
         externalAudioVolume: Float = 1.0f,
         externalAudioStartMs: Long = 0L,
+        drawingOverlay: Bitmap? = null,
         originalDisplayName: String? = null,
         onProgress: (Float) -> Unit = {}
     ): Result<List<Uri>> {
         if (splitAtMs <= startMs + 500L || splitAtMs >= endMs - 500L) {
+            drawingOverlay?.takeIf { !it.isRecycled }?.recycle()
             return Result.failure(IllegalArgumentException("Choose a split point away from the trim edges"))
         }
         val baseName = originalDisplayName?.substringBeforeLast('.', originalDisplayName) ?: "PhotonVideo"
-        val first = trimVideo(
-            context = context,
-            sourceUri = sourceUri,
-            startMs = startMs,
-            endMs = splitAtMs,
-            muteAudio = muteAudio,
-            speed = speed,
-            rotationDegreesCw = rotationDegreesCw,
-            straightenDegrees = straightenDegrees,
-            flipHorizontal = flipHorizontal,
-            flipVertical = flipVertical,
-            resolution = resolution,
-            sourceWidth = sourceWidth,
-            sourceHeight = sourceHeight,
-            crop = crop,
-            colorAdjustments = colorAdjustments,
-            audioVolume = audioVolume,
-            overlayText = overlayText,
-            externalAudioUri = externalAudioUri,
-            externalAudioVolume = externalAudioVolume,
-            externalAudioStartMs = externalAudioStartMs,
-            overwrite = false,
-            originalDisplayName = "${baseName}_Part1.mp4",
-            onProgress = { onProgress(it * 0.5f) }
-        )
-        val firstUri = first.getOrElse {
-            return Result.failure(it)
+        var firstDrawingOverlay: Bitmap? = null
+        var secondDrawingOverlay: Bitmap? = null
+        try {
+            if (drawingOverlay != null && !drawingOverlay.isRecycled) {
+                firstDrawingOverlay = drawingOverlay.copy(Bitmap.Config.ARGB_8888, false)
+                    ?: throw IllegalStateException("Could not prepare drawing overlay for first split")
+                secondDrawingOverlay = drawingOverlay.copy(Bitmap.Config.ARGB_8888, false)
+                    ?: throw IllegalStateException("Could not prepare drawing overlay for second split")
+            }
+        } catch (error: Throwable) {
+            firstDrawingOverlay?.takeIf { !it.isRecycled }?.recycle()
+            secondDrawingOverlay?.takeIf { !it.isRecycled }?.recycle()
+            return Result.failure(error)
+        } finally {
+            drawingOverlay?.takeIf { !it.isRecycled }?.recycle()
         }
-        val second = trimVideo(
-            context = context,
-            sourceUri = sourceUri,
-            startMs = splitAtMs,
-            endMs = endMs,
-            muteAudio = muteAudio,
-            speed = speed,
-            rotationDegreesCw = rotationDegreesCw,
-            straightenDegrees = straightenDegrees,
-            flipHorizontal = flipHorizontal,
-            flipVertical = flipVertical,
-            resolution = resolution,
-            sourceWidth = sourceWidth,
-            sourceHeight = sourceHeight,
-            crop = crop,
-            colorAdjustments = colorAdjustments,
-            audioVolume = audioVolume,
-            overlayText = overlayText,
-            externalAudioUri = externalAudioUri,
-            externalAudioVolume = externalAudioVolume,
-            externalAudioStartMs = VideoTrimMath.safeAddDurationMs(
-                externalAudioStartMs,
-                VideoTrimMath.computeOutputDurationMs((splitAtMs - startMs).coerceAtLeast(0L), speed)
-            ),
-            overwrite = false,
-            originalDisplayName = "${baseName}_Part2.mp4",
-            onProgress = { onProgress(0.5f + it * 0.5f) }
-        )
-        val secondUri = second.getOrElse {
-            runCatching { context.contentResolver.delete(firstUri, null, null) }
-            return Result.failure(it)
+
+        try {
+            val first = trimVideo(
+                context = context,
+                sourceUri = sourceUri,
+                startMs = startMs,
+                endMs = splitAtMs,
+                muteAudio = muteAudio,
+                speed = speed,
+                rotationDegreesCw = rotationDegreesCw,
+                straightenDegrees = straightenDegrees,
+                flipHorizontal = flipHorizontal,
+                flipVertical = flipVertical,
+                resolution = resolution,
+                sourceWidth = sourceWidth,
+                sourceHeight = sourceHeight,
+                crop = crop,
+                colorAdjustments = colorAdjustments,
+                audioVolume = audioVolume,
+                overlayText = overlayText,
+                externalAudioUri = externalAudioUri,
+                externalAudioVolume = externalAudioVolume,
+                externalAudioStartMs = externalAudioStartMs,
+                drawingOverlay = firstDrawingOverlay,
+                overwrite = false,
+                originalDisplayName = "${baseName}_Part1.mp4",
+                onProgress = { onProgress(it * 0.5f) }
+            )
+            val firstUri = first.getOrElse { return Result.failure(it) }
+            val second = trimVideo(
+                context = context,
+                sourceUri = sourceUri,
+                startMs = splitAtMs,
+                endMs = endMs,
+                muteAudio = muteAudio,
+                speed = speed,
+                rotationDegreesCw = rotationDegreesCw,
+                straightenDegrees = straightenDegrees,
+                flipHorizontal = flipHorizontal,
+                flipVertical = flipVertical,
+                resolution = resolution,
+                sourceWidth = sourceWidth,
+                sourceHeight = sourceHeight,
+                crop = crop,
+                colorAdjustments = colorAdjustments,
+                audioVolume = audioVolume,
+                overlayText = overlayText,
+                externalAudioUri = externalAudioUri,
+                externalAudioVolume = externalAudioVolume,
+                externalAudioStartMs = VideoTrimMath.safeAddDurationMs(
+                    externalAudioStartMs,
+                    VideoTrimMath.computeOutputDurationMs((splitAtMs - startMs).coerceAtLeast(0L), speed)
+                ),
+                drawingOverlay = secondDrawingOverlay,
+                overwrite = false,
+                originalDisplayName = "${baseName}_Part2.mp4",
+                onProgress = { onProgress(0.5f + it * 0.5f) }
+            )
+            val secondUri = second.getOrElse {
+                runCatching { context.contentResolver.delete(firstUri, null, null) }
+                return Result.failure(it)
+            }
+            return Result.success(listOf(firstUri, secondUri))
+        } finally {
+            firstDrawingOverlay?.takeIf { !it.isRecycled }?.recycle()
+            secondDrawingOverlay?.takeIf { !it.isRecycled }?.recycle()
         }
-        return Result.success(listOf(firstUri, secondUri))
     }
 
     @OptIn(UnstableApi::class)
