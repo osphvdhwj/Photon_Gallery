@@ -177,6 +177,7 @@ dependencies {
     implementation(libs.coil.video)
     implementation(libs.coil.gif)
     implementation(libs.coil.svg)
+    implementation(libs.okhttp)
 
     // ── EXIF ──
     implementation(libs.androidx.exifinterface)
