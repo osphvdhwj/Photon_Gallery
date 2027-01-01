@@ -3398,12 +3398,21 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         geotaggedMediaLoadJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 val rows = database.mediaDao().getGeotaggedMediaRows()
-                // This StateFlow uses WhileSubscribed and may still hold its initial
-                // empty value when Places is the only active screen. Read DataStore
-                // directly so excluded albums are always respected here.
-                val excluded = settingsRepository.excludedFoldersFlow.first()
-                val items = rows
-                    .filter { !excluded.contains(it.bucketName) && it.bucketName != BucketNames.TRASH }
+                // Read both persisted exclusion sources directly: the public
+                // excludedFolders StateFlow is WhileSubscribed and may still hold its
+                // initial value when Places is the only active screen.
+                val (excluded, excludedPaths) = combine(
+                    settingsRepository.excludedFoldersFlow,
+                    settingsRepository.excludedPathRulesFlow
+                ) { folders, paths -> folders to paths }.first()
+                val items = rows.filter { row ->
+                    !excluded.contains(row.bucketName) &&
+                        row.bucketName != BucketNames.TRASH &&
+                        !com.inferno.gallery.data.ExcludedFolderMatcher.matchesFilePath(
+                            row.filePath,
+                            excludedPaths
+                        )
+                }
                     .map { row ->
                         val uri = Uri.parse(row.uriString)
                         GalleryItem(
