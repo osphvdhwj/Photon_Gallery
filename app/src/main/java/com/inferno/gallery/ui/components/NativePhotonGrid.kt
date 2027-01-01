@@ -1466,6 +1466,16 @@ private class MediaViewHolder(
             updateSpan(spanCount)
         }
 
+        val accessibleName = item.path.substringAfterLast('/').ifBlank {
+            itemView.context.getString(R.string.media_default_name)
+        }
+        itemView.contentDescription = itemView.context.getString(
+            if (item.isVideo) R.string.media_item_accessibility_video
+            else R.string.media_item_accessibility_photo,
+            accessibleName
+        )
+        itemView.isSelected = isSelected
+
         updateSelection(isSelected)
         updateFavorite(isFavorite)
         updateCloudBadge(cloudBadgeState)
