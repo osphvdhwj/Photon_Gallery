@@ -3794,7 +3794,12 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                android.util.Log.e("GalleryViewModel", "Metadata filter search failed: ${e.message}")
+                android.util.Log.e("GalleryViewModel", "Metadata filter search failed: ${e.message}", e)
+                if (query == _searchQuery.value && filters == _searchFilters.value) {
+                    searchMatchMap.clear()
+                    _ftsSearchResults.value = emptyList()
+                    _smartSearchResults.value = emptyList()
+                }
             } finally {
                 if (query == _searchQuery.value && filters == _searchFilters.value) {
                     _isSearching.value = false
@@ -4148,6 +4153,13 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             throw e
         } catch (e: Exception) {
             android.util.Log.e("GalleryViewModel", "Unified search failed: ${e.message}", e)
+            // Do not leave results from the previous query visible as if they matched
+            // the current one when the active pipeline fails.
+            if (query == _searchQuery.value && filters == _searchFilters.value) {
+                searchMatchMap.clear()
+                _ftsSearchResults.value = emptyList()
+                _smartSearchResults.value = emptyList()
+            }
         } finally {
             if (query == _searchQuery.value && filters == _searchFilters.value) {
                 _isSearching.value = false
