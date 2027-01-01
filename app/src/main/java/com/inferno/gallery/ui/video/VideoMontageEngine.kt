@@ -109,7 +109,6 @@ object VideoMontageEngine {
                 createEditedItem(
                     context = context.applicationContext,
                     uri = uri,
-                    dimensions = info.width to info.height,
                     outputSize = outputSize,
                     muteAudio = muteAudio,
                     speed = speed,
@@ -266,7 +265,6 @@ object VideoMontageEngine {
     private fun createEditedItem(
         context: Context,
         uri: Uri,
-        dimensions: Pair<Int, Int>,
         outputSize: Pair<Int, Int>?,
         muteAudio: Boolean,
         speed: Float,
