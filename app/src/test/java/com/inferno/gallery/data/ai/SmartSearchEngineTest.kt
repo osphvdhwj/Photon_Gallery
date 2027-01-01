@@ -183,4 +183,22 @@ class SmartSearchEngineTest {
         assertEquals(4, docPrompts.size)
         assertTrue(docPrompts.any { it.text.contains("clear image") })
     }
+    @Test
+    fun testArtworkQueriesUseIllustrationNativePromptTemplates() {
+        val query = "3 anime girls wearing white school uniforms"
+        val prompts = SmartSearchEngine.buildWeightedPrompts(query)
+
+        assertEquals(4, prompts.size)
+        assertTrue(prompts.any { it.text == query })
+        assertTrue(prompts.any { it.text == "an illustration of $query" })
+        assertTrue(prompts.any { it.text.contains("anime artwork showing") })
+        assertTrue("Artwork searches must not be rewritten as photographs", prompts.none { it.text.startsWith("a photo of") })
+    }
+
+    @Test
+    fun testNonArtworkQueriesKeepPhotoPromptTemplates() {
+        val prompts = SmartSearchEngine.buildWeightedPrompts("three people wearing white shirts")
+        assertTrue(prompts.any { it.text.startsWith("a photo of") })
+    }
+
 }
