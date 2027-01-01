@@ -3,6 +3,9 @@ package com.inferno.gallery.ui.video
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Color
 import android.text.Spannable
 import android.text.SpannableString
@@ -645,7 +648,7 @@ object VideoTrimEngine {
         externalAudioUri: Uri? = null,
         externalAudioVolume: Float = 1.0f,
         externalAudioStartMs: Long = 0L,
-        drawingOverlay: Bitmap? = null,
+        drawingStrokes: List<VideoDrawStroke> = emptyList(),
         overwrite: Boolean = false,
         originalDisplayName: String? = null,
         onProgress: (Float) -> Unit = {}
@@ -656,7 +659,13 @@ object VideoTrimEngine {
             trimmedDurationMs = (endMs - startMs).coerceAtLeast(0L),
             speed = speed
         )
+        var drawingOverlay: Bitmap? = null
         return try {
+            if (drawingStrokes.isNotEmpty() && sourceWidth > 0 && sourceHeight > 0) {
+                drawingOverlay = withContext(Dispatchers.Default) {
+                    createDrawingOverlayBitmap(drawingStrokes, sourceWidth, sourceHeight)
+                }
+            }
             // 1. Execute hardware-accelerated trim + effects via Media3 Transformer on Main Looper
             runTransformerOnMain(
                 context = appContext,
@@ -705,9 +714,7 @@ object VideoTrimEngine {
             try {
                 if (tempFile.exists()) tempFile.delete()
             } catch (_: Throwable) {}
-            if (drawingOverlay != null && !drawingOverlay.isRecycled) {
-                drawingOverlay.recycle()
-            }
+            drawingOverlay?.takeIf { !it.isRecycled }?.recycle()
         }
     }
 
@@ -733,97 +740,117 @@ object VideoTrimEngine {
         externalAudioUri: Uri? = null,
         externalAudioVolume: Float = 1.0f,
         externalAudioStartMs: Long = 0L,
-        drawingOverlay: Bitmap? = null,
+        drawingStrokes: List<VideoDrawStroke> = emptyList(),
         originalDisplayName: String? = null,
         onProgress: (Float) -> Unit = {}
     ): Result<List<Uri>> {
         if (splitAtMs <= startMs + 500L || splitAtMs >= endMs - 500L) {
-            drawingOverlay?.takeIf { !it.isRecycled }?.recycle()
             return Result.failure(IllegalArgumentException("Choose a split point away from the trim edges"))
         }
         val baseName = originalDisplayName?.substringBeforeLast('.', originalDisplayName) ?: "PhotonVideo"
-        var firstDrawingOverlay: Bitmap? = null
-        var secondDrawingOverlay: Bitmap? = null
-        try {
-            if (drawingOverlay != null && !drawingOverlay.isRecycled) {
-                firstDrawingOverlay = drawingOverlay.copy(Bitmap.Config.ARGB_8888, false)
-                    ?: throw IllegalStateException("Could not prepare drawing overlay for first split")
-                secondDrawingOverlay = drawingOverlay.copy(Bitmap.Config.ARGB_8888, false)
-                    ?: throw IllegalStateException("Could not prepare drawing overlay for second split")
-            }
-        } catch (error: Throwable) {
-            firstDrawingOverlay?.takeIf { !it.isRecycled }?.recycle()
-            secondDrawingOverlay?.takeIf { !it.isRecycled }?.recycle()
-            return Result.failure(error)
-        } finally {
-            drawingOverlay?.takeIf { !it.isRecycled }?.recycle()
+        val baseName = originalDisplayName?.substringBeforeLast('.', originalDisplayName) ?: "PhotonVideo"
+        val first = trimVideo(
+            context = context,
+            sourceUri = sourceUri,
+            startMs = startMs,
+            endMs = splitAtMs,
+            muteAudio = muteAudio,
+            speed = speed,
+            rotationDegreesCw = rotationDegreesCw,
+            straightenDegrees = straightenDegrees,
+            flipHorizontal = flipHorizontal,
+            flipVertical = flipVertical,
+            resolution = resolution,
+            sourceWidth = sourceWidth,
+            sourceHeight = sourceHeight,
+            crop = crop,
+            colorAdjustments = colorAdjustments,
+            audioVolume = audioVolume,
+            overlayText = overlayText,
+            externalAudioUri = externalAudioUri,
+            externalAudioVolume = externalAudioVolume,
+            externalAudioStartMs = externalAudioStartMs,
+            drawingStrokes = drawingStrokes,
+            overwrite = false,
+            originalDisplayName = "${baseName}_Part1.mp4",
+            onProgress = { onProgress(it * 0.5f) }
+        )
+        val firstUri = first.getOrElse { return Result.failure(it) }
+        val second = trimVideo(
+            context = context,
+            sourceUri = sourceUri,
+            startMs = splitAtMs,
+            endMs = endMs,
+            muteAudio = muteAudio,
+            speed = speed,
+            rotationDegreesCw = rotationDegreesCw,
+            straightenDegrees = straightenDegrees,
+            flipHorizontal = flipHorizontal,
+            flipVertical = flipVertical,
+            resolution = resolution,
+            sourceWidth = sourceWidth,
+            sourceHeight = sourceHeight,
+            crop = crop,
+            colorAdjustments = colorAdjustments,
+            audioVolume = audioVolume,
+            overlayText = overlayText,
+            externalAudioUri = externalAudioUri,
+            externalAudioVolume = externalAudioVolume,
+            externalAudioStartMs = VideoTrimMath.safeAddDurationMs(
+                externalAudioStartMs,
+                VideoTrimMath.computeOutputDurationMs((splitAtMs - startMs).coerceAtLeast(0L), speed)
+            ),
+            drawingStrokes = drawingStrokes,
+            overwrite = false,
+            originalDisplayName = "${baseName}_Part2.mp4",
+            onProgress = { onProgress(0.5f + it * 0.5f) }
+        )
+        val secondUri = second.getOrElse {
+            runCatching { context.contentResolver.delete(firstUri, null, null) }
+            return Result.failure(it)
         }
+        return Result.success(listOf(firstUri, secondUri))
+    }
 
+    private fun createDrawingOverlayBitmap(
+        strokes: List<VideoDrawStroke>,
+        width: Int,
+        height: Int
+    ): Bitmap {
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         try {
-            val first = trimVideo(
-                context = context,
-                sourceUri = sourceUri,
-                startMs = startMs,
-                endMs = splitAtMs,
-                muteAudio = muteAudio,
-                speed = speed,
-                rotationDegreesCw = rotationDegreesCw,
-                straightenDegrees = straightenDegrees,
-                flipHorizontal = flipHorizontal,
-                flipVertical = flipVertical,
-                resolution = resolution,
-                sourceWidth = sourceWidth,
-                sourceHeight = sourceHeight,
-                crop = crop,
-                colorAdjustments = colorAdjustments,
-                audioVolume = audioVolume,
-                overlayText = overlayText,
-                externalAudioUri = externalAudioUri,
-                externalAudioVolume = externalAudioVolume,
-                externalAudioStartMs = externalAudioStartMs,
-                drawingOverlay = firstDrawingOverlay,
-                overwrite = false,
-                originalDisplayName = "${baseName}_Part1.mp4",
-                onProgress = { onProgress(it * 0.5f) }
-            )
-            val firstUri = first.getOrElse { return Result.failure(it) }
-            val second = trimVideo(
-                context = context,
-                sourceUri = sourceUri,
-                startMs = splitAtMs,
-                endMs = endMs,
-                muteAudio = muteAudio,
-                speed = speed,
-                rotationDegreesCw = rotationDegreesCw,
-                straightenDegrees = straightenDegrees,
-                flipHorizontal = flipHorizontal,
-                flipVertical = flipVertical,
-                resolution = resolution,
-                sourceWidth = sourceWidth,
-                sourceHeight = sourceHeight,
-                crop = crop,
-                colorAdjustments = colorAdjustments,
-                audioVolume = audioVolume,
-                overlayText = overlayText,
-                externalAudioUri = externalAudioUri,
-                externalAudioVolume = externalAudioVolume,
-                externalAudioStartMs = VideoTrimMath.safeAddDurationMs(
-                    externalAudioStartMs,
-                    VideoTrimMath.computeOutputDurationMs((splitAtMs - startMs).coerceAtLeast(0L), speed)
-                ),
-                drawingOverlay = secondDrawingOverlay,
-                overwrite = false,
-                originalDisplayName = "${baseName}_Part2.mp4",
-                onProgress = { onProgress(0.5f + it * 0.5f) }
-            )
-            val secondUri = second.getOrElse {
-                runCatching { context.contentResolver.delete(firstUri, null, null) }
-                return Result.failure(it)
+            val canvas = Canvas(bitmap)
+            strokes.forEach { stroke ->
+                if (stroke.points.isEmpty()) return@forEach
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = stroke.colorArgb
+                    style = Paint.Style.STROKE
+                    strokeCap = Paint.Cap.ROUND
+                    strokeJoin = Paint.Join.ROUND
+                    strokeWidth = maxOf(4f, stroke.widthFraction * minOf(width, height))
+                }
+                if (stroke.points.size == 1) {
+                    canvas.drawCircle(
+                        stroke.points.first().x * width,
+                        stroke.points.first().y * height,
+                        paint.strokeWidth / 2f,
+                        paint
+                    )
+                } else {
+                    val path = Path().apply {
+                        val first = stroke.points.first()
+                        moveTo(first.x * width, first.y * height)
+                        stroke.points.drop(1).forEach { point ->
+                            lineTo(point.x * width, point.y * height)
+                        }
+                    }
+                    canvas.drawPath(path, paint)
+                }
             }
-            return Result.success(listOf(firstUri, secondUri))
-        } finally {
-            firstDrawingOverlay?.takeIf { !it.isRecycled }?.recycle()
-            secondDrawingOverlay?.takeIf { !it.isRecycled }?.recycle()
+            return bitmap
+        } catch (error: Throwable) {
+            if (!bitmap.isRecycled) bitmap.recycle()
+            throw error
         }
     }
 
