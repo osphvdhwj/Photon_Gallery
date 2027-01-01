@@ -203,6 +203,9 @@ class SmartSearchEngine(private val context: Context) {
             val expandedClean = normalizeQuery(rawClean)
             val wordCount = rawClean.split(' ').count { it.isNotBlank() }
             val isDocumentOrDigital = DOCUMENT_OR_DIGITAL_REGEX.containsMatchIn(rawClean)
+            val requestedArtworkCount = SearchQueryIntent.parse(rawClean)
+                .takeIf { it.isArtworkQuery }
+                ?.requestedPersonCount
 
             val rawCandidates = ArrayList<WeightedPrompt>(4)
             if (ARTWORK_STYLE_REGEX.containsMatchIn(rawClean)) {
@@ -210,7 +213,10 @@ class SmartSearchEngine(private val context: Context) {
                 rawCandidates += WeightedPrompt("an illustration of $expandedClean", 1.25f)
                 rawCandidates += WeightedPrompt("artwork depicting $expandedClean", 1.0f)
                 if (Regex("""\b(anime|manga)\b""", RegexOption.IGNORE_CASE).containsMatchIn(rawClean)) {
-                    rawCandidates += WeightedPrompt("anime artwork showing $expandedClean", 1.1f)
+                    val countAwareArtworkPrompt = requestedArtworkCount?.let { count ->
+                        "anime artwork showing exactly $count characters: $expandedClean"
+                    } ?: "anime artwork showing $expandedClean"
+                    rawCandidates += WeightedPrompt(countAwareArtworkPrompt, 1.1f)
                 }
                 if (!expandedClean.equals(rawClean, ignoreCase = true)) {
                     rawCandidates += WeightedPrompt(rawClean, 0.9f)
