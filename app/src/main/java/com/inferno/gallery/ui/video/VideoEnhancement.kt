@@ -20,6 +20,16 @@ enum class VideoFilterPreset(val title: String, val adjustments: VideoColorAdjus
     }
 }
 
+/** A normalized point in the video preview coordinate space. */
+data class VideoDrawPoint(val x: Float, val y: Float)
+
+/** A non-destructive freehand annotation exported as a transparent video overlay. */
+data class VideoDrawStroke(
+    val points: List<VideoDrawPoint>,
+    val colorArgb: Int = android.graphics.Color.RED,
+    val widthFraction: Float = 0.008f
+)
+
 /** Complete user-editable video state used by the editor's undo/redo history. */
 data class VideoEditSnapshot(
     val startMs: Long,
@@ -39,7 +49,8 @@ data class VideoEditSnapshot(
     val audioVolume: Float,
     val selectedResolution: VideoExportResolution,
     val externalAudioUri: android.net.Uri? = null,
-    val externalAudioVolume: Float = 1f
+    val externalAudioVolume: Float = 1f,
+    val drawingStrokes: List<VideoDrawStroke> = emptyList()
 )
 
 /**
