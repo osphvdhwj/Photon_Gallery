@@ -1363,7 +1363,7 @@ private fun PinnedAlbumOverlayCard(
                 .fillMaxSize()
                 .clip(RoundedCornerShape(cornerRadius))
                 .combinedClickable(
-                    onClick = { onAlbumClick(bucket.bucketName) },
+                    onClick = { onAlbumClick(bucket.routeKey) },
                     onLongClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         showCardMenu = true
