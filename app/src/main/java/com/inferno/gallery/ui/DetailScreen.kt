@@ -180,6 +180,9 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import com.inferno.gallery.ui.theme.ShapeFull
 import com.inferno.gallery.ui.theme.ShapeNone
 import com.inferno.gallery.ui.theme.SpacingTokens
+import com.inferno.gallery.data.ai.BarcodeLinkDetector
+import com.inferno.gallery.data.ai.DetectedBarcodeLink
+import com.inferno.gallery.data.PhotoSphereHelper
 import com.inferno.gallery.data.MotionPhotoHelper
 import com.inferno.gallery.data.MotionPhotoInfo
 import com.inferno.gallery.ui.components.MotionPhotoPlayerOverlay
@@ -1186,6 +1189,9 @@ fun DetailScreen(
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     var showCopySheet by remember { mutableStateOf(false) }
     var showMoveSheet by remember { mutableStateOf(false) }
+    var detectedBarcodeLinks by remember { mutableStateOf<List<DetectedBarcodeLink>>(emptyList()) }
+    var showBarcodeResults by remember { mutableStateOf(false) }
+    var isScanningBarcode by remember { mutableStateOf(false) }
     var isMotionPlaying by remember { mutableStateOf(false) }
     var isMotionLooping by remember { mutableStateOf(false) }
     var isVideoScrubbing by remember { mutableStateOf(false) }
@@ -1634,13 +1640,19 @@ fun DetailScreen(
     
     var motionPhotoInfo by remember { mutableStateOf<MotionPhotoInfo?>(null) }
     var extractedMotionVideo by remember { mutableStateOf<java.io.File?>(null) }
+    var isPhotoSphere by remember { mutableStateOf(false) }
 
     androidx.compose.runtime.LaunchedEffect(currentItem) {
         isMotionPlaying = false
         isMotionLooping = false
         extractedMotionVideo = null
         motionPhotoInfo = null
+        isPhotoSphere = false
         if (currentItem != null && !currentItem.isVideo) {
+            val sphereDetected = withContext(Dispatchers.IO) {
+                PhotoSphereHelper.isPhotoSphere(context, currentItem.path, currentItem.uri.toString())
+            }
+            isPhotoSphere = sphereDetected
             val info = MotionPhotoHelper.getMotionPhotoInfo(context, currentItem)
             motionPhotoInfo = info
             if (info.isMotionPhoto) {
@@ -3405,6 +3417,7 @@ fun DetailScreen(
                             isCurrentItemUltraHdr -> stringResource(R.string.badge_ultra_hdr)
                             !currentItem.isVideo && extUpper in setOf("DNG", "RAW", "CR2", "NEF", "ARW") -> "RAW"
                             motionPhotoInfo?.isMotionPhoto == true -> stringResource(R.string.badge_live_photo)
+                            isPhotoSphere -> "360° Photo"
                             else -> null
                         }
 
@@ -3789,6 +3802,38 @@ fun DetailScreen(
                                     }
                                 )
                             }
+                            if (currentItem != null && !currentItem.isVideo) {
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(if (isScanningBarcode) "Scanning codes…" else "Scan QR / barcode links") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = ImageVector.vectorResource(R.drawable.ic_ms_search),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    },
+                                    enabled = currentItem.localExists && !isScanningBarcode,
+                                    onClick = {
+                                        showMoreMenu = false
+                                        val itemToScan = currentItem
+                                        isScanningBarcode = true
+                                        coroutineScope.launch {
+                                            val links = BarcodeLinkDetector.detectLinks(
+                                                context = context,
+                                                uri = itemToScan.uri,
+                                                filePath = itemToScan.path
+                                            )
+                                            isScanningBarcode = false
+                                            if (links.isEmpty()) {
+                                                Toast.makeText(context, "No QR or barcode links found", Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                detectedBarcodeLinks = links
+                                                showBarcodeResults = true
+                                            }
+                                        }
+                                    }
+                                )
+                            }
                             if (currentItem != null) {
                                 androidx.compose.material3.DropdownMenuItem(
                                     text = { Text(stringResource(R.string.action_open_with)) },
@@ -4128,6 +4173,50 @@ fun DetailScreen(
                 )
             }
         }
+    }
+
+    if (showBarcodeResults) {
+        AlertDialog(
+            onDismissRequest = { showBarcodeResults = false },
+            shape = com.inferno.gallery.ui.theme.ShapeExtraLarge,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            title = { Text("Detected links", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Choose a detected link to open it in the relevant app.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    detectedBarcodeLinks.forEach { link ->
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                try {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.rawUrl)))
+                                    showBarcodeResults = false
+                                } catch (_: Exception) {
+                                    Toast.makeText(context, "No app can open this link", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                link.displayUrl,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Start,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showBarcodeResults = false }) {
+                    Text("Close")
+                }
+            }
+        )
     }
 
     pendingKeepBestConfirm?.let { (bestShotId, extras) ->
