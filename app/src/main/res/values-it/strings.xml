@@ -2207,4 +2207,5 @@ Non potrai più analizzare il testo delle nuove foto finché non li scarichi di 
     <string name="viewer_link_no_handler">Nessuna app può aprire questo link</string>
     <string name="viewer_current_item">%1$s, elemento corrente</string>
     <string name="badge_360_photo">Foto a 360°</string>
+    <string name="setting_viewer_filmstrip_title">Striscia di miniature del visualizzatore</string>
 </resources>
