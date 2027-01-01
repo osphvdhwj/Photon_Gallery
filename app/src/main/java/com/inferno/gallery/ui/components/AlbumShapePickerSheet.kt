@@ -48,6 +48,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -273,6 +276,10 @@ fun AlbumShapePickerSheet(
                             .aspectRatio(0.92f)
                             .pressScale(pressedScale = 0.94f)
                             .clip(ShapeMedium)
+                            .semantics {
+                                selected = isSelected
+                                role = Role.RadioButton
+                            }
                             .clickable {
                                 if (selectedShapeId != item.id) {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
