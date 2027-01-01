@@ -9,14 +9,14 @@
     <item>
         <shape android:shape="rectangle">
             <gradient android:type="radial" android:gradientRadius="74dp"
-                android:centerX="22%" android:centerY="15%"
+                android:centerX="0.22" android:centerY="0.15"
                 android:startColor="#9DFFFFFF" android:endColor="#00FFFFFF" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
             <gradient android:type="radial" android:gradientRadius="66dp"
-                android:centerX="86%" android:centerY="88%"
+                android:centerX="0.86" android:centerY="0.88"
                 android:startColor="#6656B6FF" android:endColor="#003E54CE" />
         </shape>
     </item>
