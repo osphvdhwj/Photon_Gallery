@@ -599,4 +599,14 @@ No podrás escanear ni agrupar rostros nuevos hasta que lo descargues de nuevo. 
     <string name="indexing_channel_name">Progreso de indexación</string>
     <string name="indexing_channel_desc">Muestra el progreso mientras se indexan las fotos</string>
     <string name="indexing_progress">Indexando contenido: %1$d / %2$d</string>
+    <string name="layout_filmstrip">Tira de miniaturas</string>
+    <string name="setting_viewer_filmstrip_sub">Muestra una tira de miniaturas en la parte inferior del visor para cambiar rápidamente entre fotos y vídeos.</string>
+    <string name="viewer_scan_codes">Escanear enlaces QR o de códigos de barras</string>
+    <string name="viewer_scanning_codes">Escaneando códigos…</string>
+    <string name="viewer_scan_failed">No se pudo analizar esta imagen</string>
+    <string name="viewer_scan_no_links">No se encontraron enlaces QR ni de códigos de barras</string>
+    <string name="viewer_detected_links_title">Enlaces detectados</string>
+    <string name="viewer_detected_links_description">Elige un enlace para abrirlo en la aplicación correspondiente.</string>
+    <string name="viewer_link_no_handler">Ninguna aplicación puede abrir este enlace</string>
+    <string name="viewer_current_item">%1$s, elemento actual</string>
 </resources>
