@@ -994,7 +994,7 @@ object VideoTrimEngine {
 
             val videoSequence = EditedMediaItemSequence(editedItem)
             val composition = if (externalAudioUri != null) {
-                val audioStart = externalAudioStartMs.coerceAtLeast(0L)
+                val audioStart = externalAudioStartMs.coerceIn(0L, Long.MAX_VALUE - 1L)
                 val audioEnd = VideoTrimMath.safeAddDurationMs(audioStart, outputDurationMs.coerceAtLeast(1L))
                 val audioClipping = MediaItem.ClippingConfiguration.Builder()
                     .setStartPositionMs(audioStart)
