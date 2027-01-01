@@ -173,6 +173,7 @@ import coil3.compose.SubcomposeAsyncImage
 import com.inferno.gallery.BuildConfig
 import com.inferno.gallery.R
 import com.inferno.gallery.ui.components.AboutScreenContent
+import com.inferno.gallery.ui.settings.ClipAestheticSettingsCard
 import com.inferno.gallery.ui.components.UpdateLogContent
 import com.inferno.gallery.ui.components.ExpressiveButton
 import com.inferno.gallery.ui.theme.ExpressiveShapes
@@ -3009,6 +3010,8 @@ fun SettingsScreen(
                                 val sumTot = activeEnginePairs.sumOf { it.second.toLong() }.coerceAtLeast(1L)
                                 ((sumIdx.toFloat() / sumTot.toFloat()) * 100f).toInt().coerceIn(0, 100)
                             } else 0
+
+                            ClipAestheticSettingsCard()
 
                             // ── Card 1: Unified Folders Scope & Library Coverage ──
                             val scopeSummarySubtitle = if (!aiIndexingConfig.hasAnyCustomRule() && aiIndexingConfig.respectGalleryExcluded) {
