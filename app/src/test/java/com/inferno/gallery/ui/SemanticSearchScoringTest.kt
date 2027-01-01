@@ -182,4 +182,24 @@ class SemanticSearchScoringTest {
         assertEquals(0f, result.topScore, 0f)
     }
 
+
+    @Test
+    fun equalScoreResultsPreserveInputOrder() {
+        val scored = listOf(
+            41L to 0.240f,
+            12L to 0.240f,
+            99L to 0.240f,
+            7L to 0.240f,
+            5L to 0.240f
+        )
+
+        val listResult = SemanticSearchScorer.filterMatches(scored, "portrait", maxResults = 5)
+        assertEquals(scored.map { it.first }, listResult.matches.map { it.mediaId })
+
+        val accumulator = SemanticSearchScorer.newAccumulator(maxResults = 5)
+        scored.forEach { (id, score) -> accumulator.add(id, score) }
+        val streamingResult = SemanticSearchScorer.filterMatches(accumulator, "portrait", maxResults = 5)
+        assertEquals(scored.map { it.first }, streamingResult.matches.map { it.mediaId })
+    }
+
 }
