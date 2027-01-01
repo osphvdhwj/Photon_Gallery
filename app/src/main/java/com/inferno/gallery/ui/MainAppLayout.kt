@@ -457,7 +457,7 @@ fun MainAppLayout(
             onContinueClick = {
                 onboardingFinishedLocally = true
                 viewModel.completeOnboarding()
-                viewModel.runFastInitialSync()
+                // triggerSync already schedules the fast import and unique background sync.
                 triggerSync()
             },
             settingsViewModel = settingsViewModel,
