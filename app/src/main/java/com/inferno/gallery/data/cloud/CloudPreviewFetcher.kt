@@ -73,7 +73,7 @@ class CloudPreviewFetcher(
             val settings = CloudSettingsRepository.getInstance(context).getSettings()
             val syncManager = CloudSyncManager.getInstance(context)
             val networkAllowed = !settings.wifiOnly || syncManager.isOnWifiOrUnmetered()
-            if (settings.enabled && settings.useCopypartyPreviews && settings.serverUrl.isNotBlank() && networkAllowed) {
+            if (settings.enabled && settings.providerType.supportsServerPreviews && settings.useCopypartyPreviews && settings.serverUrl.isNotBlank() && networkAllowed) {
                 val entity = db.cloudMediaDao().getByCloudId(cloudId)
                 if (entity != null) {
                     file = onDemandPreviewSemaphore.withPermit {
