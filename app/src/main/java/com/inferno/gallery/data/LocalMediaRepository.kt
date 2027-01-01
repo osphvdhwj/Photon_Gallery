@@ -92,10 +92,20 @@ class LocalMediaRepository(
          * When [folderName] is null (all-media sync), includes `IS_TRASHED = 1` rows even if
          * an OEM MediaProvider reset `MEDIA_TYPE` to `0`.
          */
+        private fun mediaTypeFallbackSelection(): String {
+            // OEM MediaProviders sometimes leave both MEDIA_TYPE and MIME_TYPE unset
+            // for downloaded media. Use known media filename suffixes as a final fallback.
+            val extensionClauses = (IMAGE_EXTENSIONS + VIDEO_EXTENSIONS).joinToString(" OR ") {
+                "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE '%.$it'"
+            }
+            return "(${MediaStore.Files.FileColumns.MEDIA_TYPE} IN (${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE}, ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO}) OR ${MediaStore.MediaColumns.MIME_TYPE} LIKE 'image/%' OR ${MediaStore.MediaColumns.MIME_TYPE} LIKE 'video/%' OR $extensionClauses)"
+        }
+
+        internal fun buildActiveMediaIdsSelection(): String =
+            "${mediaTypeFallbackSelection()} AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
+
         internal fun buildMediaSyncSelection(folderName: String?): String? {
-            // Some OEM MediaProviders leave MEDIA_TYPE at NONE for downloaded media
-            // while still exposing a reliable image/* or video/* MIME type.
-            val baseSelection = "(${MediaStore.Files.FileColumns.MEDIA_TYPE} IN (${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE}, ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO}) OR ${MediaStore.MediaColumns.MIME_TYPE} LIKE 'image/%' OR ${MediaStore.MediaColumns.MIME_TYPE} LIKE 'video/%')"
+            val baseSelection = mediaTypeFallbackSelection()
             return when {
                 folderName == "Trash" -> null // Don't filter by MEDIA_TYPE because trashed files often have MEDIA_TYPE reset to 0 in MediaStore.Files
                 folderName == BucketNames.FAVORITES || folderName == "Favorites" -> "$baseSelection AND ${MediaStore.MediaColumns.IS_FAVORITE} = 1"
@@ -436,7 +446,7 @@ class LocalMediaRepository(
     suspend fun getAllMediaIds(): Set<Long> = withContext(Dispatchers.IO) {
         val ids = mutableSetOf<Long>()
         val projection = arrayOf(MediaStore.Images.Media._ID)
-        val selection = "((${MediaStore.Files.FileColumns.MEDIA_TYPE} IN (${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE}, ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO})) OR ${MediaStore.MediaColumns.MIME_TYPE} LIKE 'image/%' OR ${MediaStore.MediaColumns.MIME_TYPE} LIKE 'video/%') AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
+        val selection = buildActiveMediaIdsSelection()
         
         val bundle = android.os.Bundle().apply {
             putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_EXCLUDE)
