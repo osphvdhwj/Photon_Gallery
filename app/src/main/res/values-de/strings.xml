@@ -587,4 +587,5 @@ Neue Gesichter können erst nach erneutem Download erkannt werden. Vorhandene Pe
     <string name="viewer_link_no_handler">Keine App kann diesen Link öffnen</string>
     <string name="viewer_current_item">%1$s, aktuelles Element</string>
     <string name="badge_360_photo">360°-Foto</string>
+    <string name="setting_viewer_filmstrip_title">Filmstreifen im Viewer</string>
 </resources>
