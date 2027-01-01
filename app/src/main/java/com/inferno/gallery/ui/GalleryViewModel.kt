@@ -4007,7 +4007,6 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                     val smartScoreMap = smartResults.associate { it.id to (it.searchScore ?: 0f) }
 
                     val cleanQ = query.trim()
-                    val queryTokens = cleanQ.split(Regex("[\\s_\\-\\.]+")).filter { it.isNotBlank() }
                     val filteredSmartResults = mutableListOf<GalleryItem>()
 
                     if (unclassifiedSmart.isNotEmpty() && cleanQ.isNotBlank()) {
@@ -4041,10 +4040,10 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                                         currentExcluded
                                     )
                                     val ocrText = if (isOcrAllowed) ocrMap[item.id] else null
-                                    val matchesOcr = if (!ocrText.isNullOrBlank()) {
-                                        ocrText.contains(cleanQ, ignoreCase = true) ||
-                                            (queryTokens.size > 1 && queryTokens.all { t -> ocrText.contains(t, ignoreCase = true) })
-                                    } else false
+                                    val matchesOcr = com.inferno.gallery.data.ai.OcrQueryMatcher.matches(
+                                        query = cleanQ,
+                                        extractedText = ocrText
+                                    )
 
                                     if (matchesOcr) {
                                         val snippet = DatabaseProvider.extractOcrSnippet(ocrText!!, cleanQ)
