@@ -3320,34 +3320,43 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
 
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val needsGps = database.mediaDao().getMediaNeedingGps()
-                val total = needsGps.size
+                val mediaDao = database.mediaDao()
+                val total = mediaDao.getMediaNeedingGpsCount()
+                val batchSize = 100
+                var processed = 0
+                var lastProcessedId = Long.MIN_VALUE
 
-                if (total > 0) {
-                    val batchSize = 100
-                    var processed = 0
+                while (true) {
+                    val batch = mediaDao.getMediaNeedingGpsPage(
+                        afterId = lastProcessedId,
+                        limit = batchSize
+                    )
+                    if (batch.isEmpty()) break
 
-                    for (batch in needsGps.chunked(batchSize)) {
-                        val updates = batch.mapNotNull { entity ->
-                            try {
-                                val file = if (entity.filePath.isNotEmpty()) java.io.File(entity.filePath) else null
-                                if (file != null && file.exists()) {
-                                    val exif = androidx.exifinterface.media.ExifInterface(entity.filePath)
-                                    val latLong = exif.latLong
+                    for (candidate in batch) {
+                        try {
+                            val path = candidate.filePath
+                            if (path.isNotEmpty()) {
+                                val file = java.io.File(path)
+                                if (file.exists()) {
+                                    val latLong = androidx.exifinterface.media.ExifInterface(path).latLong
                                     if (latLong != null) {
-                                        entity.copy(latitude = latLong[0], longitude = latLong[1])
-                                    } else null
-                                } else null
-                            } catch (_: Exception) { null }
+                                        mediaDao.updateGpsCoordinates(
+                                            mediaId = candidate.id,
+                                            latitude = latLong[0],
+                                            longitude = latLong[1]
+                                        )
+                                    }
+                                }
+                            }
+                        } catch (_: Exception) {
+                            // One unreadable or unsupported file must not abort the scan.
                         }
-
-                        if (updates.isNotEmpty()) {
-                            database.mediaDao().insertAll(updates)
-                        }
-
-                        processed += batch.size
-                        _gpsScanState.value = GpsScanState.Scanning(processed, total)
                     }
+
+                    processed += batch.size
+                    lastProcessedId = batch.last().id
+                    _gpsScanState.value = GpsScanState.Scanning(processed.coerceAtMost(total), total)
                 }
 
                 // Load geotagged results & trigger reverse geocoding to populate Places Carousel
