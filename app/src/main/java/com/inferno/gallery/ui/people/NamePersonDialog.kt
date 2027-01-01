@@ -93,6 +93,7 @@ fun NamePersonDialog(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onConfirm(nameText.trim())
                 },
+                enabled = nameText.isNotBlank(),
                 shape = ShapeFull,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
