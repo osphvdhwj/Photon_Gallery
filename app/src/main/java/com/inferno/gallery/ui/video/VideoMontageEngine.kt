@@ -111,30 +111,16 @@ object VideoMontageEngine {
             )
         }
         var drawingOverlayBitmap: Bitmap? = null
-        if (drawingStrokes.isNotEmpty() && outputSize != null) {
-            drawingOverlayBitmap = withContext(Dispatchers.Default) {
-                createDrawingOverlayBitmap(drawingStrokes, outputSize.first, outputSize.second)
-            }
-        }
-        val editedItems = try {
-            withContext(Dispatchers.IO) {
-                clipInfos.map { (uri, info) ->
-                    createEditedItem(
-                    context = context.applicationContext,
-                    uri = uri,
-                    outputSize = outputSize,
-                    muteAudio = muteAudio,
-                    speed = speed,
-                    rotationDegreesCw = rotationDegreesCw,
-                    straightenDegrees = straightenDegrees,
-                    flipHorizontal = flipHorizontal,
-                    flipVertical = flipVertical,
-                    crop = crop,
-                    colorAdjustments = colorAdjustments,
-                    audioVolume = audioVolume,
-                    drawingOverlayBitmap = drawingOverlayBitmap,
-                    overlayText = overlayText
-                )
+        try {
+            if (drawingStrokes.isNotEmpty() && outputSize != null) {
+                // Assign inside the dispatched block so cancellation cannot lose the bitmap
+                // reference before the cleanup path runs.
+                withContext(Dispatchers.Default) {
+                    drawingOverlayBitmap = createDrawingOverlayBitmap(
+                        drawingStrokes,
+                        outputSize.first,
+                        outputSize.second
+                    )
                 }
             }
         } catch (cancelled: CancellationException) {
@@ -144,43 +130,84 @@ object VideoMontageEngine {
             drawingOverlayBitmap?.takeIf { !it.isRecycled }?.recycle()
             return Result.failure(error)
         }
-        // Media3 1.3 exposes constructors for EditedMediaItemSequence (not a Builder).
-        val sequences = mutableListOf(EditedMediaItemSequence(editedItems))
-        val externalAudioDurationMs = externalAudioUri?.let { uri ->
-            withContext(Dispatchers.IO) { readVideoInfo(context.applicationContext, uri).durationMs }
-        } ?: 0L
-        val externalAudioClipDurationMs = if (externalAudioDurationMs > 0L) {
-            minOf(totalOutputDurationMs, externalAudioDurationMs)
-        } else {
-            totalOutputDurationMs
-        }
-        if (externalAudioUri != null && externalAudioClipDurationMs > 0L) {
-            val audioClipping = MediaItem.ClippingConfiguration.Builder()
-                .setStartPositionMs(0L)
-                .setEndPositionMs(externalAudioClipDurationMs)
-                .build()
-            val audioItem = EditedMediaItem.Builder(
-                MediaItem.Builder()
-                    .setUri(externalAudioUri)
-                    .setClippingConfiguration(audioClipping)
-                    .build()
-            )
-                .setRemoveVideo(true)
-                .setEffects(
-                    Effects(
-                        if (abs(externalAudioVolume - 1f) > 0.01f) {
-                            listOf(MontageVolumeAudioProcessor(externalAudioVolume.coerceIn(0f, 1.5f)))
-                        } else {
-                            emptyList()
-                        },
-                        emptyList()
+
+        val editedItems = try {
+            withContext(Dispatchers.IO) {
+                clipInfos.map { (uri, _) ->
+                    createEditedItem(
+                        context = context.applicationContext,
+                        uri = uri,
+                        outputSize = outputSize,
+                        muteAudio = muteAudio,
+                        speed = speed,
+                        rotationDegreesCw = rotationDegreesCw,
+                        straightenDegrees = straightenDegrees,
+                        flipHorizontal = flipHorizontal,
+                        flipVertical = flipVertical,
+                        crop = crop,
+                        colorAdjustments = colorAdjustments,
+                        audioVolume = audioVolume,
+                        drawingOverlayBitmap = drawingOverlayBitmap,
+                        overlayText = overlayText
                     )
-                )
-                .build()
-            sequences.add(EditedMediaItemSequence(audioItem))
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            drawingOverlayBitmap?.takeIf { !it.isRecycled }?.recycle()
+            throw cancelled
+        } catch (error: Throwable) {
+            drawingOverlayBitmap?.takeIf { !it.isRecycled }?.recycle()
+            return Result.failure(error)
         }
-        val composition = Composition.Builder(ImmutableList.copyOf(sequences)).build()
-        val tempFile = File.createTempFile("photon_montage_", ".mp4", context.cacheDir)
+
+        val exportSetup = try {
+            // Media3 1.3 exposes constructors for EditedMediaItemSequence (not a Builder).
+            val sequences = mutableListOf(EditedMediaItemSequence(editedItems))
+            val externalAudioDurationMs = externalAudioUri?.let { uri ->
+                withContext(Dispatchers.IO) { readVideoInfo(context.applicationContext, uri).durationMs }
+            } ?: 0L
+            val externalAudioClipDurationMs = if (externalAudioDurationMs > 0L) {
+                minOf(totalOutputDurationMs, externalAudioDurationMs)
+            } else {
+                totalOutputDurationMs
+            }
+            if (externalAudioUri != null && externalAudioClipDurationMs > 0L) {
+                val audioClipping = MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(0L)
+                    .setEndPositionMs(externalAudioClipDurationMs)
+                    .build()
+                val audioItem = EditedMediaItem.Builder(
+                    MediaItem.Builder()
+                        .setUri(externalAudioUri)
+                        .setClippingConfiguration(audioClipping)
+                        .build()
+                )
+                    .setRemoveVideo(true)
+                    .setEffects(
+                        Effects(
+                            if (abs(externalAudioVolume - 1f) > 0.01f) {
+                                listOf(MontageVolumeAudioProcessor(externalAudioVolume.coerceIn(0f, 1.5f)))
+                            } else {
+                                emptyList()
+                            },
+                            emptyList()
+                        )
+                    )
+                    .build()
+                sequences.add(EditedMediaItemSequence(audioItem))
+            }
+            val builtComposition = Composition.Builder(ImmutableList.copyOf(sequences)).build()
+            val builtTempFile = File.createTempFile("photon_montage_", ".mp4", context.cacheDir)
+            builtComposition to builtTempFile
+        } catch (cancelled: CancellationException) {
+            drawingOverlayBitmap?.takeIf { !it.isRecycled }?.recycle()
+            throw cancelled
+        } catch (error: Throwable) {
+            drawingOverlayBitmap?.takeIf { !it.isRecycled }?.recycle()
+            return Result.failure(error)
+        }
+        val composition = exportSetup.first
+        val tempFile = exportSetup.second
         val completion = CompletableDeferred<Result<File>>()
 
         var activeTransformer: Transformer? = null
