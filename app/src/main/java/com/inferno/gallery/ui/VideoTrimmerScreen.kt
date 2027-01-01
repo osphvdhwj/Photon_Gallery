@@ -1512,7 +1512,7 @@ fun VideoTrimmerScreen(
                                                 label = label,
                                                 selected = activeColorParam == param,
                                                 enabled = durationMs > 0L,
-                                                modifier = Modifier.weight(1f),
+                                                modifier = Modifier,
                                                 onClick = {
                                                     activeColorParam = param
                                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
