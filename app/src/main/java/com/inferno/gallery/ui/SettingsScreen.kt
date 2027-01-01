@@ -30,6 +30,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -155,6 +156,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.inferno.gallery.ui.components.LanguageSelectionDialog
@@ -5677,6 +5680,8 @@ fun SettingsRow(
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
+    toggleableValue: Boolean? = null,
+    onToggleChange: ((Boolean) -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
     Row(
@@ -5684,8 +5689,16 @@ fun SettingsRow(
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .then(
-                if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick)
-                else Modifier
+                when {
+                    toggleableValue != null && onToggleChange != null -> Modifier.toggleable(
+                        value = toggleableValue,
+                        enabled = enabled,
+                        role = Role.Switch,
+                        onValueChange = onToggleChange
+                    )
+                    onClick != null -> Modifier.clickable(enabled = enabled, onClick = onClick)
+                    else -> Modifier
+                }
             )
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -5737,12 +5750,14 @@ fun SwitchSettingItem(
         iconTint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         titleColor = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         enabled = enabled,
-        onClick = { onCheckedChange(!checked) },
+        toggleableValue = checked,
+        onToggleChange = onCheckedChange,
         trailing = {
             Switch(
                 checked = checked,
                 onCheckedChange = null,
                 enabled = enabled,
+                modifier = Modifier.clearAndSetSemantics { },
                 thumbContent = {
                     Icon(
                         imageVector = if (checked) ImageVector.vectorResource(R.drawable.ic_ms_check) else ImageVector.vectorResource(R.drawable.ic_ms_close),
