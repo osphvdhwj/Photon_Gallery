@@ -383,6 +383,7 @@ fun MainAppLayout(
     }
 
     var pendingTrashUris by remember { mutableStateOf<List<String>>(emptyList()) }
+    var pendingMovePath by remember { mutableStateOf<String?>(null) }
 
     val trashLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
@@ -415,6 +416,24 @@ fun MainAppLayout(
             viewModel.clearSelection()
         }
         pendingTrashUris = emptyList()
+    }
+
+    val moveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val targetPath = pendingMovePath
+        pendingMovePath = null
+        if (result.resultCode == android.app.Activity.RESULT_OK && targetPath != null) {
+            viewModel.moveSelectedMediaToPath(targetPath) { retryResult ->
+                when (retryResult) {
+                    is com.inferno.gallery.data.media.MediaOpResult.Failed ->
+                        android.widget.Toast.makeText(context, retryResult.message, android.widget.Toast.LENGTH_LONG).show()
+                    is com.inferno.gallery.data.media.MediaOpResult.NeedsConsent ->
+                        android.widget.Toast.makeText(context, "Android did not grant permission to move these photos", android.widget.Toast.LENGTH_LONG).show()
+                    else -> Unit
+                }
+            }
+        }
     }
 
     val hasRequiredPermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -2058,7 +2077,20 @@ fun MainAppLayout(
                                 ExpressiveButton(
                                     onClick = {
                                         showMoveSheet = false
-                                        viewModel.moveSelectedMediaToPath(currentBrowsingDirectory.absolutePath)
+                                        val targetPath = currentBrowsingDirectory.absolutePath
+                                        viewModel.moveSelectedMediaToPath(targetPath) { moveResult ->
+                                            when (moveResult) {
+                                                is com.inferno.gallery.data.media.MediaOpResult.NeedsConsent -> {
+                                                    pendingMovePath = targetPath
+                                                    moveLauncher.launch(
+                                                        androidx.activity.result.IntentSenderRequest.Builder(moveResult.intentSender).build()
+                                                    )
+                                                }
+                                                is com.inferno.gallery.data.media.MediaOpResult.Failed ->
+                                                    android.widget.Toast.makeText(context, moveResult.message, android.widget.Toast.LENGTH_LONG).show()
+                                                else -> Unit
+                                            }
+                                        }
                                     },
                                     modifier = Modifier.weight(1f),
                                     shape = ShapeMedium
