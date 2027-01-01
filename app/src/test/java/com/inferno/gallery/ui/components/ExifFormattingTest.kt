@@ -40,6 +40,14 @@ class ExifFormattingTest {
     }
 
     @Test
+    fun revealInvisiblePathCharacters_exposesInvisibleFilenameMarks() {
+        assertEquals(
+            "photo<U+200F>_2027.jpg",
+            revealInvisiblePathCharacters("photo\u200F_2027.jpg")
+        )
+    }
+
+    @Test
     fun formatCameraDisplayName_dedupesMakerAndParentheticalModel() {
         assertEquals("vivo I2214", formatCameraDisplayName("vivo", "I2214 (I2214)"))
         assertEquals("vivo I2214", formatCameraDisplayName("I2214 (I2214)", "vivo"))
