@@ -6277,7 +6277,7 @@ private fun PreviewSceneArtworkTile(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(cornerRadius.coerceAtLeast(0.dp))
-    val warmAccent = androidx.compose.ui.graphics.lerp(colorScheme.tertiary, Color(0xFFE4C58F), 0.55f)
+    val warmAccent = colorScheme.tertiary
 
     Box(
         modifier = modifier.clip(shape)
