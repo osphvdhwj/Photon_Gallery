@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 android {
@@ -93,6 +94,11 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    baselineProfile {
+        saveInSrc = true
+        dexLayoutOptimization = true
     }
 
     testOptions {
