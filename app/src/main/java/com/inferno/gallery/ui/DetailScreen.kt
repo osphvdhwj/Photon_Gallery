@@ -1200,6 +1200,8 @@ fun DetailScreen(
     var userInteractionTrigger by remember { mutableLongStateOf(0L) }
 
     val isAnyToolOrMenuOpen = showMoreMenu ||
+                              showBarcodeResults ||
+                              isScanningBarcode ||
                               showInfoCard ||
                               showRenameDialog ||
                               showDeleteConfirmDialog ||
