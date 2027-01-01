@@ -45,6 +45,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,7 +91,7 @@ fun PlacesListScreen(
     val gpsScanState by viewModel.gpsScanState.collectAsState()
     val haptic = LocalHapticFeedback.current
     val numberFormat = remember { NumberFormat.getIntegerInstance() }
-    var sortMode by remember { mutableStateOf(PlacesSortMode.MOST_PHOTOS) }
+    var sortMode by rememberSaveable { mutableStateOf(PlacesSortMode.MOST_PHOTOS) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
 
     // Ensure geotagged data is loaded and scanned on entry so Places is never stuck empty
