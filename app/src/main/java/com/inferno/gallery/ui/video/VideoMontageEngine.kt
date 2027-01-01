@@ -80,7 +80,7 @@ object VideoMontageEngine {
         externalAudioUri: Uri? = null,
         externalAudioVolume: Float = 1f,
         drawingStrokes: List<VideoDrawStroke> = emptyList(),
-        fadeDurationMs: Long = 0L,
+        crossfadeDurationMs: Long = 0L,
         onProgress: (Float) -> Unit = {}
     ): Result<Uri> {
         if (sourceUris.size < 2) {
@@ -108,7 +108,7 @@ object VideoMontageEngine {
         }
         val montageTimeline = MontageCrossfadeMath.buildTimeline(
             clipDurationsMs = outputDurationsMs,
-            requestedFadeDurationMs = fadeDurationMs
+            requestedFadeDurationMs = crossfadeDurationMs
         )
         val transitionDurationsMs = montageTimeline.transitionDurationsMs
         val clipStartOffsetsMs = montageTimeline.clipStartOffsetsMs
