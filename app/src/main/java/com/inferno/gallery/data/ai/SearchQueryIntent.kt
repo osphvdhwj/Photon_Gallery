@@ -27,7 +27,7 @@ data class SearchQueryIntent(
 
     companion object {
         private val PERSON_COUNT = Regex(
-            """\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:people|persons?|men|women|girls?|boys?|faces?)\b""",
+            """\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:(?:anime|manga|young|beautiful|cute|adult|female|male|school|college|teenage)\s+){0,3}(?:people|persons?|men|women|girls?|boys?|faces?|characters?)\b""",
             RegexOption.IGNORE_CASE
         )
         private val COUNT_WORDS = mapOf(
