@@ -52,6 +52,49 @@ class MontageCrossfadeMathTest {
     }
 
     @Test
+    fun audioEnvelopeFadesInAndOutAtTheClipBoundaries() {
+        assertEquals(
+            0f,
+            MontageCrossfadeMath.audioGainAt(0L, 4_000L, 350L, 350L, 1f),
+            0f
+        )
+        assertEquals(
+            0.5f,
+            MontageCrossfadeMath.audioGainAt(175L, 4_000L, 350L, 350L, 1f),
+            0.001f
+        )
+        assertEquals(
+            1f,
+            MontageCrossfadeMath.audioGainAt(2_000L, 4_000L, 350L, 350L, 1f),
+            0f
+        )
+        assertEquals(
+            0.5f,
+            MontageCrossfadeMath.audioGainAt(3_825L, 4_000L, 350L, 350L, 1f),
+            0.001f
+        )
+        assertEquals(
+            0f,
+            MontageCrossfadeMath.audioGainAt(4_000L, 4_000L, 350L, 350L, 1f),
+            0f
+        )
+    }
+
+    @Test
+    fun audioEnvelopeHonorsBaseVolumeAndNoTransitionMode() {
+        assertEquals(
+            0.65f,
+            MontageCrossfadeMath.audioGainAt(1_000L, 4_000L, 0L, 0L, 0.65f),
+            0f
+        )
+        assertEquals(
+            0f,
+            MontageCrossfadeMath.audioGainAt(0L, 0L, 350L, 350L, 1f),
+            0f
+        )
+    }
+
+    @Test
     fun timelineContainsOnlyNonNegativeDurations() {
         val timeline = MontageCrossfadeMath.buildTimeline(
             clipDurationsMs = listOf(1L, 1L, 1L),
