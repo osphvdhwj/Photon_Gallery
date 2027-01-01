@@ -905,7 +905,7 @@ fun PhotoMapScreen(
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 contentColor = MaterialTheme.colorScheme.primary,
                                 border = chipBorder,
-                                modifier = Modifier.height(42.dp)
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 12.dp),
