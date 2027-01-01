@@ -1,6 +1,6 @@
 package com.inferno.gallery.ui.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -109,10 +110,12 @@ private fun TrashOptionRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .clickable(
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
                 interactionSource = interactionSource,
                 indication = ripple(),
-                onClick = { onCheckedChange(!checked) }
+                onValueChange = onCheckedChange
             )
     ) {
         Row(
