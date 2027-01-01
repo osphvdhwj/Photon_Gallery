@@ -46,6 +46,9 @@ data class VideoEditSnapshot(
  */
 object VideoAutoEnhance {
     fun analyze(bitmap: android.graphics.Bitmap): VideoColorAdjustments {
+        if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) {
+            return VideoColorAdjustments()
+        }
         val stepX = (bitmap.width / 48).coerceAtLeast(1)
         val stepY = (bitmap.height / 48).coerceAtLeast(1)
         var count = 0
