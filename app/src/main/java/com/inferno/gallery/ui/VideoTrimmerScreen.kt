@@ -6,7 +6,6 @@
 package com.inferno.gallery.ui
 
 import android.app.Activity
-import android.content.Intent
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -216,12 +215,6 @@ fun VideoTrimmerScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { pickedUri ->
         if (pickedUri != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    pickedUri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-            }
             externalAudioUri = pickedUri
             externalAudioName = runCatching {
                 context.contentResolver.query(
