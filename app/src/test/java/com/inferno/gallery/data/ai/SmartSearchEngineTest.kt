@@ -159,6 +159,25 @@ class SmartSearchEngineTest {
     }
 
     @Test
+    fun testNormalizeColorAndSchoolUniformPhrasing() {
+        assertEquals(
+            "white school uniform outfit clothing",
+            SmartSearchEngine.normalizeQuery("white colour school uniform")
+        )
+    }
+
+    @Test
+    fun testAnimePromptKeepsColorAndClothingAttributesAfterNormalization() {
+        val prompts = SmartSearchEngine.buildWeightedPrompts(
+            "3 anime girls wearing white colour school uniforms"
+        )
+        assertTrue(prompts.any {
+            it.text == "an illustration of 3 anime girls wearing white school uniform outfit clothing"
+        })
+        assertTrue(prompts.none { it.text.startsWith("a photo of") })
+    }
+
+    @Test
     fun testBuildWeightedPromptsGeneralAndLongQueries() {
         assertTrue(SmartSearchEngine.buildWeightedPrompts("   ").isEmpty())
 
