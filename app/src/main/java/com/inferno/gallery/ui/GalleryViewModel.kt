@@ -4340,235 +4340,71 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun moveMedia(uris: List<Uri>, targetBucket: String, onComplete: ((Boolean) -> Unit)? = null) {
-        if (uris.isEmpty()) return
-
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val resolver = getApplication<android.app.Application>().contentResolver
-                var successCount = 0
-                val allMedia = database.mediaDao().getAllMedia().associateBy { it.uriString }
-                val existingDirPath = allAlbums.value
-                    .firstOrNull { it.bucketName.equals(targetBucket, ignoreCase = true) && it.directoryPath.isNotEmpty() }
-                    ?.directoryPath
-                    ?: database.mediaDao().getMediaByBucket(targetBucket)
-                        .firstOrNull { it.filePath.isNotBlank() }
-                        ?.let { java.io.File(it.filePath).parentFile?.absolutePath }
-                val targetDir = if (!existingDirPath.isNullOrBlank()) {
-                    java.io.File(existingDirPath)
-                } else {
-                    java.io.File(
-                        android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_PICTURES),
-                        targetBucket
-                    )
-                }
-                if (!targetDir.exists()) {
-                    targetDir.mkdirs()
-                }
-
-                val movedPaths = mutableListOf<String>()
-
-                for (uri in uris) {
-                    val uriString = uri.toString()
-                    val entity = allMedia[uriString]
-                    var movedSuccessfully = false
-
-                    // Direct file rename if path exists
-                    if (entity != null) {
-                        val srcFile = java.io.File(entity.filePath)
-                        if (srcFile.exists()) {
-                            val destFile = java.io.File(targetDir, srcFile.name)
-                            if (srcFile.renameTo(destFile)) {
-                                database.mediaDao().updatePathAndBucket(
-                                    id = entity.id,
-                                    newPath = destFile.absolutePath,
-                                    newBucket = targetBucket,
-                                    newName = destFile.name
-                                )
-                                movedPaths.add(srcFile.absolutePath)
-                                movedPaths.add(destFile.absolutePath)
-                                movedSuccessfully = true
-                                successCount++
-                            }
-                        }
-                    }
-
-                    // Fallback to MediaStore update
-                    if (!movedSuccessfully && uriString.startsWith("content://")) {
-                        val values = android.content.ContentValues().apply {
-                            put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/" + targetBucket)
-                        }
-                        try {
-                            val rows = resolver.update(uri, values, null, null)
-                            if (rows > 0) {
-                                database.mediaDao().updateBucketByUri(uriString, targetBucket)
-                                successCount++
-                            }
-                        } catch (e: Exception) {
-                            android.util.Log.e("GalleryViewModel", "Failed to move media via MediaStore: ${e.message}")
-                        }
-                    }
-                }
-
-                if (movedPaths.isNotEmpty()) {
-                    android.media.MediaScannerConnection.scanFile(
-                        getApplication(),
-                        movedPaths.toTypedArray(),
-                        null,
-                        null
-                    )
-                }
-
-                val syncWorkRequest = androidx.work.OneTimeWorkRequestBuilder<com.inferno.gallery.workers.MediaSyncWorker>().build()
-                androidx.work.WorkManager.getInstance(getApplication()).enqueueUniqueWork(
-                    "MediaSyncWorker",
-                    androidx.work.ExistingWorkPolicy.REPLACE,
-                    syncWorkRequest
-                )
-
-                withContext(Dispatchers.Main) {
-                    showToast(
-                        if (successCount == 1) getApplication<Application>().getString(R.string.toast_moved_items_to_album_one, targetBucket)
-                        else getApplication<Application>().getString(R.string.toast_moved_items_to_album_many, successCount, targetBucket)
-                    )
-                    onComplete?.invoke(successCount > 0)
-                }
-            } catch (e: Exception) {
-                android.util.Log.e("GalleryViewModel", "Error moving media: ${e.message}", e)
-                withContext(Dispatchers.Main) {
-                    showToast(
-                        getApplication<Application>().getString(
-                            R.string.toast_error_moving_media,
-                            e.message ?: getApplication<Application>().getString(R.string.err_unknown)
-                        )
-                    )
-                    onComplete?.invoke(false)
-                }
-            }
-        }
-    }
-
-    fun copyMediaToTreeUri(
+    fun moveMedia(
         uris: List<Uri>,
-        treeUri: Uri,
-        onComplete: ((Boolean) -> Unit)? = null
+        targetBucket: String,
+        onComplete: ((Boolean) -> Unit)? = null,
+        onResult: ((MediaOpResult) -> Unit)? = null
     ) {
-        if (uris.isEmpty()) { onComplete?.invoke(false); return }
+        if (uris.isEmpty()) {
+            onComplete?.invoke(false)
+            onResult?.invoke(MediaOpResult.NothingToDo())
+            return
+        }
         viewModelScope.launch(Dispatchers.IO) {
-            val app = getApplication<android.app.Application>()
-            val copied = runCatching {
-                ScopedStorageFolders.copyUrisToDocumentTree(app.contentResolver, uris, treeUri)
-            }.getOrDefault(emptyList())
-            if (copied.isNotEmpty()) {
-                runCatching { com.inferno.gallery.data.MediaSyncEngine.getInstance(app).syncDelta() }
+            val existingPath = allAlbums.value.firstOrNull {
+                it.bucketName.equals(targetBucket, ignoreCase = true) && it.directoryPath.isNotBlank()
+            }?.directoryPath
+            val targetPath = existingPath?.let(MediaOperationsController::toRelativePath)
+                ?: MediaOperationsController.albumRelativePath(targetBucket)
+            val result = mediaOps.move(uris, targetPath)
+            if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
+                runCatching {
+                    MediaSyncEngine.getInstance(getApplication<Application>()).syncDelta()
+                }
             }
-            withContext(Dispatchers.Main) { onComplete?.invoke(copied.isNotEmpty()) }
+            withContext(Dispatchers.Main) {
+                when (result) {
+                    is MediaOpResult.Completed -> showToast(getApplication<Application>().getString(R.string.toast_moved_to_album, targetBucket))
+                    is MediaOpResult.Failed -> showToast(result.message)
+                    is MediaOpResult.NeedsConsent -> Unit
+                    is MediaOpResult.NothingToDo -> Unit
+                }
+                onResult?.invoke(result)
+                onComplete?.invoke(result is MediaOpResult.Completed && result.affectedUris.isNotEmpty())
+            }
         }
     }
 
-    fun moveMediaToTreeUri(
+        fun moveMediaToPath(
         uris: List<Uri>,
-        treeUri: Uri,
-        onResult: (MediaOpResult) -> Unit
+        targetDirectoryPath: String,
+        onComplete: ((Boolean) -> Unit)? = null,
+        onResult: ((MediaOpResult) -> Unit)? = null
     ) {
-        if (uris.isEmpty()) { onResult(MediaOpResult.NothingToDo()); return }
+        if (uris.isEmpty()) {
+            onComplete?.invoke(false)
+            onResult?.invoke(MediaOpResult.NothingToDo())
+            return
+        }
         viewModelScope.launch(Dispatchers.IO) {
-            val app = getApplication<android.app.Application>()
-            val copied = runCatching {
-                ScopedStorageFolders.copyUrisToDocumentTree(app.contentResolver, uris, treeUri)
-            }.getOrElse { emptyList() }
-            val result = when {
-                copied.isEmpty() -> MediaOpResult.Failed("Could not copy media to the selected folder")
-                else -> mediaOps.deletePermanently(copied)
+            val result = runCatching {
+                mediaOps.move(uris, MediaOperationsController.toRelativePath(targetDirectoryPath))
+            }.getOrElse { MediaOpResult.Failed(it.message ?: "Move failed", it) }
+            if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
+                runCatching {
+                    MediaSyncEngine.getInstance(getApplication<Application>()).syncDelta()
+                }
             }
-            if (result is MediaOpResult.Completed) {
-                withContext(Dispatchers.Main) {
-                    copied.forEach { removeMediaOptimistically(it.toString()) }
-                }
-                runCatching { com.inferno.gallery.data.MediaSyncEngine.getInstance(app).syncDelta() }
-            }
-            withContext(Dispatchers.Main) { onResult(result) }
-        }
-    }
-
-    fun moveSelectedMedia(targetBucket: String) {
-        val selected = _selectedUris.value.toList()
-        if (selected.isEmpty()) return
-        moveMedia(selected.map { Uri.parse(it) }, targetBucket) {
-            clearSelection()
-        }
-    }
-
-    fun moveMediaToPath(uris: List<Uri>, targetDirectoryPath: String, onComplete: ((Boolean) -> Unit)? = null) {
-        if (uris.isEmpty()) return
-
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val context = getApplication<android.app.Application>()
-                val targetDir = java.io.File(targetDirectoryPath)
-                if (!targetDir.exists()) {
-                    targetDir.mkdirs()
-                }
-
-                val allMedia = database.mediaDao().getAllMedia().associateBy { it.uriString }
-                val movedPaths = mutableListOf<String>()
-
-                for (uri in uris) {
-                    val uriString = uri.toString()
-                    val entity = allMedia[uriString] ?: continue
-                    val srcFile = java.io.File(entity.filePath)
-                    if (srcFile.exists()) {
-                        val destFile = java.io.File(targetDir, srcFile.name)
-                        if (srcFile.renameTo(destFile)) {
-                            // Update Room DB immediately
-                            database.mediaDao().updatePathAndBucket(
-                                id = entity.id,
-                                newPath = destFile.absolutePath,
-                                newBucket = targetDir.name,
-                                newName = destFile.name
-                            )
-                            movedPaths.add(srcFile.absolutePath)
-                            movedPaths.add(destFile.absolutePath)
-                        }
-                    }
-                }
-
-                if (movedPaths.isNotEmpty()) {
-                    android.media.MediaScannerConnection.scanFile(
-                        context,
-                        movedPaths.toTypedArray(),
-                        null,
-                        null
-                    )
-                }
-
-                val syncWorkRequest = androidx.work.OneTimeWorkRequestBuilder<com.inferno.gallery.workers.MediaSyncWorker>().build()
-                androidx.work.WorkManager.getInstance(context).enqueueUniqueWork(
-                    "MediaSyncWorker",
-                    androidx.work.ExistingWorkPolicy.REPLACE,
-                    syncWorkRequest
-                )
-
-                withContext(Dispatchers.Main) {
-                    showToast(getApplication<Application>().getString(R.string.toast_moved_to_dir, targetDir.name))
-                    onComplete?.invoke(movedPaths.isNotEmpty())
-                }
-            } catch (e: Exception) {
-                android.util.Log.e("GalleryViewModel", "Error moving media to path: ${e.message}", e)
-                withContext(Dispatchers.Main) {
-                    showToast(
-                        getApplication<Application>().getString(
-                            R.string.toast_error_moving_media,
-                            e.message ?: getApplication<Application>().getString(R.string.err_unknown)
-                        )
-                    )
-                    onComplete?.invoke(false)
-                }
+            withContext(Dispatchers.Main) {
+                if (result is MediaOpResult.Failed) showToast(result.message)
+                onResult?.invoke(result)
+                onComplete?.invoke(result is MediaOpResult.Completed && result.affectedUris.isNotEmpty())
             }
         }
     }
 
-    fun renameAlbum(
+        fun renameAlbum(
         oldBucketName: String,
         newBucketName: String,
         onComplete: ((Boolean, String?) -> Unit)? = null
@@ -4855,187 +4691,71 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun copyMedia(uris: List<Uri>, targetBucket: String, onComplete: ((Boolean) -> Unit)? = null) {
-        if (uris.isEmpty()) return
-
-        val existingDirPath = allAlbums.value
-            .firstOrNull { it.bucketName.equals(targetBucket, ignoreCase = true) && it.directoryPath.isNotEmpty() }
-            ?.directoryPath
-        if (!existingDirPath.isNullOrBlank()) {
-            copyMediaToPath(uris, existingDirPath, onComplete)
+    fun copyMedia(
+        uris: List<Uri>,
+        targetBucket: String,
+        onComplete: ((Boolean) -> Unit)? = null,
+        onResult: ((MediaOpResult) -> Unit)? = null
+    ) {
+        if (uris.isEmpty()) {
+            onComplete?.invoke(false)
+            onResult?.invoke(MediaOpResult.NothingToDo())
             return
         }
-
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val resolver = getApplication<android.app.Application>().contentResolver
-                var successCount = 0
-                for (uri in uris) {
-                    val uriString = uri.toString()
-                    if (uriString.startsWith("content://")) {
-                        // 1. Get info about original file
-                        var displayName: String? = null
-                        var mimeType: String? = null
-                        resolver.query(uri, arrayOf(
-                            android.provider.MediaStore.MediaColumns.DISPLAY_NAME,
-                            android.provider.MediaStore.MediaColumns.MIME_TYPE
-                        ), null, null, null)?.use { cursor ->
-                            if (cursor.moveToFirst()) {
-                                displayName = cursor.getString(0)
-                                mimeType = cursor.getString(1)
-                            }
-                        }
-
-                        if (displayName == null) {
-                            displayName = "copied_media_${System.currentTimeMillis()}"
-                        }
-                        if (mimeType == null) {
-                            mimeType = "image/jpeg"
-                        }
-
-                        // 2. Insert copy entry in MediaStore
-                        val isVideo = mimeType.startsWith("video/")
-                        val baseUri = if (isVideo) {
-                            android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-                        } else {
-                            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-                        }
-
-                        val values = android.content.ContentValues().apply {
-                            put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, displayName)
-                            put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mimeType)
-                            put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/" + targetBucket)
-                            put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
-                        }
-
-                        val newUri = resolver.insert(baseUri, values)
-                        if (newUri != null) {
-                            try {
-                                // 3. Copy bytes
-                                resolver.openInputStream(uri)?.use { input ->
-                                    resolver.openOutputStream(newUri)?.use { output ->
-                                        input.copyTo(output)
-                                    }
-                                }
-
-                                // 4. Release pending status
-                                val updateValues = android.content.ContentValues().apply {
-                                    put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
-                                }
-                                resolver.update(newUri, updateValues, null, null)
-                                successCount++
-                            } catch (e: Exception) {
-                                android.util.Log.e("GalleryViewModel", "Failed copy stream: ${e.message}")
-                                resolver.delete(newUri, null, null)
-                            }
-                        }
-                    }
+            val existingPath = allAlbums.value.firstOrNull {
+                it.bucketName.equals(targetBucket, ignoreCase = true) && it.directoryPath.isNotBlank()
+            }?.directoryPath
+            val targetPath = existingPath?.let(MediaOperationsController::toRelativePath)
+                ?: MediaOperationsController.albumRelativePath(targetBucket)
+            val result = mediaOps.copy(uris, targetPath)
+            if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
+                runCatching {
+                    MediaSyncEngine.getInstance(getApplication<Application>()).syncDelta()
                 }
-
-                if (successCount > 0) {
-                    // Trigger MediaSyncWorker to update our database and grid UI
-                    val syncWorkRequest = androidx.work.OneTimeWorkRequestBuilder<com.inferno.gallery.workers.MediaSyncWorker>().build()
-                    androidx.work.WorkManager.getInstance(getApplication()).enqueueUniqueWork(
-                        "MediaSyncWorker",
-                        androidx.work.ExistingWorkPolicy.REPLACE,
-                        syncWorkRequest
-                    )
+            }
+            withContext(Dispatchers.Main) {
+                when (result) {
+                    is MediaOpResult.Completed -> if (result.affectedUris.isNotEmpty()) showToast(getApplication<Application>().getString(R.string.toast_copied_to_album, targetBucket))
+                    is MediaOpResult.Failed -> showToast(result.message)
+                    is MediaOpResult.NeedsConsent -> Unit
+                    is MediaOpResult.NothingToDo -> Unit
                 }
-
-                withContext(Dispatchers.Main) {
-                    showToast(
-                        if (successCount == 1) getApplication<Application>().getString(R.string.toast_copied_items_to_album_one, targetBucket)
-                        else getApplication<Application>().getString(R.string.toast_copied_items_to_album_many, successCount, targetBucket)
-                    )
-                    onComplete?.invoke(successCount > 0)
-                }
-            } catch (e: Exception) {
-                android.util.Log.e("GalleryViewModel", "Error copying media: ${e.message}", e)
-                withContext(Dispatchers.Main) {
-                    showToast(
-                        getApplication<Application>().getString(
-                            R.string.toast_error_copying_media,
-                            e.message ?: getApplication<Application>().getString(R.string.err_unknown)
-                        )
-                    )
-                    onComplete?.invoke(false)
-                }
+                onResult?.invoke(result)
+                onComplete?.invoke(result is MediaOpResult.Completed && result.affectedUris.isNotEmpty())
             }
         }
     }
 
-    fun copySelectedMedia(targetBucket: String) {
-        val selected = _selectedUris.value.toList()
-        if (selected.isEmpty()) return
-        copyMedia(selected.map { Uri.parse(it) }, targetBucket) {
-            clearSelection()
+        fun copyMediaToPath(
+        uris: List<Uri>,
+        targetDirectoryPath: String,
+        onComplete: ((Boolean) -> Unit)? = null,
+        onResult: ((MediaOpResult) -> Unit)? = null
+    ) {
+        if (uris.isEmpty()) {
+            onComplete?.invoke(false)
+            onResult?.invoke(MediaOpResult.NothingToDo())
+            return
         }
-    }
-
-    fun copyMediaToPath(uris: List<Uri>, targetDirectoryPath: String, onComplete: ((Boolean) -> Unit)? = null) {
-        if (uris.isEmpty()) return
-
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val context = getApplication<android.app.Application>()
-                val targetDir = java.io.File(targetDirectoryPath)
-                if (!targetDir.exists()) {
-                    targetDir.mkdirs()
+            val result = runCatching {
+                mediaOps.copy(uris, MediaOperationsController.toRelativePath(targetDirectoryPath))
+            }.getOrElse { MediaOpResult.Failed(it.message ?: "Copy failed", it) }
+            if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
+                runCatching {
+                    MediaSyncEngine.getInstance(getApplication<Application>()).syncDelta()
                 }
-
-                val allMedia = database.mediaDao().getAllMedia().associateBy { it.uriString }
-                val copiedPaths = mutableListOf<String>()
-
-                for (uri in uris) {
-                    val entity = allMedia[uri.toString()] ?: continue
-                    val srcFile = java.io.File(entity.filePath)
-                    if (srcFile.exists()) {
-                        val destFile = java.io.File(targetDir, srcFile.name)
-                        try {
-                            srcFile.copyTo(destFile, overwrite = true)
-                            copiedPaths.add(destFile.absolutePath)
-                        } catch (copyEx: Exception) {
-                            android.util.Log.e("GalleryViewModel", "Failed to copy physical file: ${copyEx.message}", copyEx)
-                        }
-                    }
-                }
-
-                if (copiedPaths.isNotEmpty()) {
-                    android.media.MediaScannerConnection.scanFile(
-                        context,
-                        copiedPaths.toTypedArray(),
-                        null,
-                        null
-                    )
-
-                    val syncWorkRequest = androidx.work.OneTimeWorkRequestBuilder<com.inferno.gallery.workers.MediaSyncWorker>().build()
-                    androidx.work.WorkManager.getInstance(context).enqueueUniqueWork(
-                        "MediaSyncWorker",
-                        androidx.work.ExistingWorkPolicy.REPLACE,
-                        syncWorkRequest
-                    )
-                }
-
-                withContext(Dispatchers.Main) {
-                    showToast(getApplication<Application>().getString(R.string.toast_copied_to_dir, targetDir.name))
-                    onComplete?.invoke(copiedPaths.isNotEmpty())
-                }
-            } catch (e: Exception) {
-                android.util.Log.e("GalleryViewModel", "Error copying media to path: ${e.message}", e)
-                withContext(Dispatchers.Main) {
-                    showToast(
-                        getApplication<Application>().getString(
-                            R.string.toast_error_copying_media,
-                            e.message ?: getApplication<Application>().getString(R.string.err_unknown)
-                        )
-                    )
-                    onComplete?.invoke(false)
-                }
+            }
+            withContext(Dispatchers.Main) {
+                if (result is MediaOpResult.Failed) showToast(result.message)
+                onResult?.invoke(result)
+                onComplete?.invoke(result is MediaOpResult.Completed && result.affectedUris.isNotEmpty())
             }
         }
     }
 
-    fun copySelectedMediaToPath(targetDirectoryPath: String) {
+        fun copySelectedMediaToPath(targetDirectoryPath: String) {
         val selected = _selectedUris.value.toList()
         if (selected.isEmpty()) return
         copyMediaToPath(selected.map { Uri.parse(it) }, targetDirectoryPath) {
