@@ -668,7 +668,7 @@ fun VideoTrimmerScreen(
                     overlayText = overlayText.takeIf { it.isNotBlank() },
                     externalAudioUri = externalAudioUri,
                     externalAudioVolume = externalAudioVolume,
-                    drawingOverlay = buildDrawingOverlayBitmap(),
+                    drawingStrokes = drawingStrokes.toList(),
                     originalDisplayName = originalName,
                     onProgress = { progress -> trimProgress = progress }
                 )
