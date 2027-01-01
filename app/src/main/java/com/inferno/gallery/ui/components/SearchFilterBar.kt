@@ -653,7 +653,7 @@ fun SearchFiltersSheet(
                                                                             .data(File(cropPath))
                                                                             .size(160)
                                                                             .build(),
-                                                                        contentDescription = person.name,
+                                                                        contentDescription = null,
                                                                         contentScale = ContentScale.Crop,
                                                                         modifier = Modifier.fillMaxSize()
                                                                     )
