@@ -4355,7 +4355,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             val existingPath = allAlbums.value.firstOrNull {
                 it.bucketName.equals(targetBucket, ignoreCase = true) && it.directoryPath.isNotBlank()
             }?.directoryPath
-            val targetPath = existingPath?.let(MediaOperationsController::toRelativePath)
+            val targetPath = existingPath?.let { MediaOperationsController.toRelativePath(it) }
                 ?: MediaOperationsController.albumRelativePath(targetBucket)
             val result = mediaOps.move(uris, targetPath)
             if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
@@ -4365,7 +4365,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             }
             withContext(Dispatchers.Main) {
                 when (result) {
-                    is MediaOpResult.Completed -> showToast(getApplication<Application>().getString(R.string.toast_moved_to_album, targetBucket))
+                    is MediaOpResult.Completed -> showToast(getApplication<Application>().getString(R.string.toast_moved_to_dir, targetBucket))
                     is MediaOpResult.Failed -> showToast(result.message)
                     is MediaOpResult.NeedsConsent -> Unit
                     is MediaOpResult.NothingToDo -> Unit
@@ -4716,7 +4716,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             }
             withContext(Dispatchers.Main) {
                 when (result) {
-                    is MediaOpResult.Completed -> if (result.affectedUris.isNotEmpty()) showToast(getApplication<Application>().getString(R.string.toast_copied_to_album, targetBucket))
+                    is MediaOpResult.Completed -> if (result.affectedUris.isNotEmpty()) showToast(getApplication<Application>().getString(R.string.toast_copied_to_dir, targetBucket))
                     is MediaOpResult.Failed -> showToast(result.message)
                     is MediaOpResult.NeedsConsent -> Unit
                     is MediaOpResult.NothingToDo -> Unit
