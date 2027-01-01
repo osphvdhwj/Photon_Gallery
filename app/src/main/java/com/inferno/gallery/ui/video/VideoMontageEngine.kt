@@ -60,7 +60,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 
-/** Sequential multi-clip export using Media3 Composition. No source files are modified. */
+/** Multi-clip Media3 export with optional audio/video crossfades. Source files are never modified. */
 object VideoMontageEngine {
     @OptIn(UnstableApi::class)
     suspend fun concatenate(
