@@ -1532,6 +1532,10 @@ You will not be able to scan new photos for text until you download them again. 
     <string name="places_search_hint">Search places</string>
     <string name="places_search_empty_title">No matching places</string>
     <string name="places_search_empty_subtitle">Try another place name.</string>
+    <string name="places_empty_title">No places yet</string>
+    <string name="places_empty_subtitle">Photos with location information will appear here.</string>
+    <string name="places_scanning_title">Finding places</string>
+    <string name="places_scanning_subtitle">Checking your photos for location information.</string>
     <string name="places_title">Places</string>
     <string name="map_photos_places_summary">%1$s · %2$s</string>
     <string name="map_place_count_one">1 place</string>
