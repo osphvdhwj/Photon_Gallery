@@ -3,6 +3,10 @@ package com.inferno.gallery.ui.video
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.MediaStore
@@ -13,6 +17,7 @@ import android.text.style.ForegroundColorSpan
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.effect.Brightness
+import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.Contrast
 import androidx.media3.effect.ConvolutionFunction1D
 import androidx.media3.effect.Crop
@@ -67,6 +72,7 @@ object VideoMontageEngine {
         overlayText: String? = null,
         externalAudioUri: Uri? = null,
         externalAudioVolume: Float = 1f,
+        drawingStrokes: List<VideoDrawStroke> = emptyList(),
         onProgress: (Float) -> Unit = {}
     ): Result<Uri> {
         if (sourceUris.size < 2) {
@@ -104,9 +110,16 @@ object VideoMontageEngine {
                 crop
             )
         }
-        val editedItems = withContext(Dispatchers.IO) {
-            clipInfos.map { (uri, info) ->
-                createEditedItem(
+        var drawingOverlayBitmap: Bitmap? = null
+        if (drawingStrokes.isNotEmpty() && outputSize != null) {
+            drawingOverlayBitmap = withContext(Dispatchers.Default) {
+                createDrawingOverlayBitmap(drawingStrokes, outputSize.first, outputSize.second)
+            }
+        }
+        val editedItems = try {
+            withContext(Dispatchers.IO) {
+                clipInfos.map { (uri, info) ->
+                    createEditedItem(
                     context = context.applicationContext,
                     uri = uri,
                     outputSize = outputSize,
@@ -119,9 +132,17 @@ object VideoMontageEngine {
                     crop = crop,
                     colorAdjustments = colorAdjustments,
                     audioVolume = audioVolume,
+                    drawingOverlayBitmap = drawingOverlayBitmap,
                     overlayText = overlayText
                 )
+                }
             }
+        } catch (cancelled: CancellationException) {
+            drawingOverlayBitmap?.takeIf { !it.isRecycled }?.recycle()
+            throw cancelled
+        } catch (error: Throwable) {
+            drawingOverlayBitmap?.takeIf { !it.isRecycled }?.recycle()
+            return Result.failure(error)
         }
         // Media3 1.3 exposes constructors for EditedMediaItemSequence (not a Builder).
         val sequences = mutableListOf(EditedMediaItemSequence(editedItems))
@@ -258,6 +279,47 @@ object VideoMontageEngine {
                 }
             }
             withContext(NonCancellable + Dispatchers.IO) { tempFile.delete() }
+            drawingOverlayBitmap?.takeIf { !it.isRecycled }?.recycle()
+        }
+    }
+
+    private fun createDrawingOverlayBitmap(
+        strokes: List<VideoDrawStroke>,
+        width: Int,
+        height: Int
+    ): Bitmap {
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        try {
+            val canvas = Canvas(bitmap)
+            strokes.forEach { stroke ->
+                if (stroke.points.isEmpty()) return@forEach
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = stroke.colorArgb
+                    style = Paint.Style.STROKE
+                    strokeCap = Paint.Cap.ROUND
+                    strokeJoin = Paint.Join.ROUND
+                    strokeWidth = maxOf(4f, stroke.widthFraction * minOf(width, height))
+                }
+                if (stroke.points.size == 1) {
+                    canvas.drawCircle(
+                        stroke.points.first().x * width,
+                        stroke.points.first().y * height,
+                        paint.strokeWidth / 2f,
+                        paint
+                    )
+                } else {
+                    val path = Path().apply {
+                        val first = stroke.points.first()
+                        moveTo(first.x * width, first.y * height)
+                        stroke.points.drop(1).forEach { point -> lineTo(point.x * width, point.y * height) }
+                    }
+                    canvas.drawPath(path, paint)
+                }
+            }
+            return bitmap
+        } catch (error: Throwable) {
+            if (!bitmap.isRecycled) bitmap.recycle()
+            throw error
         }
     }
 
@@ -275,6 +337,7 @@ object VideoMontageEngine {
         crop: VideoCropRect,
         colorAdjustments: VideoColorAdjustments,
         audioVolume: Float,
+        drawingOverlayBitmap: Bitmap?,
         overlayText: String?
     ): EditedMediaItem {
         val videoEffects = mutableListOf<Effect>()
@@ -331,6 +394,12 @@ object VideoMontageEngine {
                     outputSize.second,
                     Presentation.LAYOUT_SCALE_TO_FIT
                 )
+            )
+        }
+
+        drawingOverlayBitmap?.takeIf { !it.isRecycled }?.let { bitmap ->
+            videoEffects.add(
+                OverlayEffect(ImmutableList.of(BitmapOverlay.createStaticBitmapOverlay(bitmap)))
             )
         }
 
