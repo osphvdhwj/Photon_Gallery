@@ -949,7 +949,7 @@ fun CollageScreen(
                                     text = stringResource(R.string.collage_tap_to_swap),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
                                 )
-                                IconButton(onClick = { swapSourceIndex = -1 }, modifier = Modifier.size(48.dp)) {
+                                IconButton(modifier = Modifier.size(48.dp), onClick = { swapSourceIndex = -1 }, modifier = Modifier.size(48.dp)) {
                                     Icon(ImageVector.vectorResource(R.drawable.ic_ms_close), contentDescription = stringResource(R.string.action_cancel), modifier = Modifier.size(16.dp))
                                 }
                             }
@@ -979,7 +979,7 @@ fun CollageScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     item {
-                                        IconButton(onClick = {
+                                        IconButton(modifier = Modifier.size(48.dp), onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             pushUndo()
                                             val updated = slotStates.toMutableList()
@@ -990,7 +990,7 @@ fun CollageScreen(
                                         }
                                     }
                                     item {
-                                        IconButton(onClick = {
+                                        IconButton(modifier = Modifier.size(48.dp), onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             pushUndo()
                                             val updated = slotStates.toMutableList()
@@ -1001,7 +1001,7 @@ fun CollageScreen(
                                         }
                                     }
                                     item {
-                                        IconButton(onClick = {
+                                        IconButton(modifier = Modifier.size(48.dp), onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             pushUndo()
                                             val updated = slotStates.toMutableList()
@@ -1018,7 +1018,7 @@ fun CollageScreen(
                                     }
                                     if (slotStates.size > 1) {
                                         item {
-                                            IconButton(onClick = {
+                                            IconButton(modifier = Modifier.size(48.dp), onClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 swapSourceIndex = selectedSlotIndex
                                             }) {
@@ -1031,7 +1031,7 @@ fun CollageScreen(
                                         }
                                     }
                                     item {
-                                        IconButton(onClick = {
+                                        IconButton(modifier = Modifier.size(48.dp), onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             pushUndo()
                                             val updated = slotStates.toMutableList()
@@ -1042,7 +1042,7 @@ fun CollageScreen(
                                         }
                                     }
                                     item {
-                                        IconButton(onClick = {
+                                        IconButton(modifier = Modifier.size(48.dp), onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             chooserMode = ChooserMode.REPLACE_SLOT
                                         }) {
@@ -1051,7 +1051,7 @@ fun CollageScreen(
                                     }
                                     if (slotStates.size > 2) {
                                         item {
-                                            IconButton(onClick = {
+                                            IconButton(modifier = Modifier.size(48.dp), onClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 pushUndo()
                                                 val updated = slotStates.toMutableList()
@@ -1065,7 +1065,7 @@ fun CollageScreen(
                                         }
                                     }
                                     item {
-                                        IconButton(onClick = { selectedSlotIndex = -1 }) {
+                                        IconButton(modifier = Modifier.size(48.dp), onClick = { selectedSlotIndex = -1 }) {
                                             Icon(painter = painterResource(R.drawable.ic_ms_thin_close), contentDescription = stringResource(R.string.action_done), modifier = Modifier.size(18.dp))
                                         }
                                     }
