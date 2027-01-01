@@ -1103,7 +1103,7 @@ fun VideoTrimmerScreen(
                         Canvas(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .pointerInput(isDrawingMode) {
+                                .pointerInput(isDrawingMode, isTrimming) {
                                     if (isDrawingMode && !isTrimming) {
                                         detectDragGestures(
                                             onDragStart = { offset ->
@@ -1137,7 +1137,7 @@ fun VideoTrimmerScreen(
                                 }
                         ) {
                             val visibleStrokes = drawingStrokes.toList() +
-                                listOfNotNull(currentDrawPoints.takeIf { it.isNotEmpty() }?.let(::VideoDrawStroke))
+                                listOfNotNull(currentDrawPoints.takeIf { it.isNotEmpty() }?.let { VideoDrawStroke(it) })
                             visibleStrokes.forEach { stroke ->
                                 val points = stroke.points
                                 val strokeWidth = maxOf(4f, stroke.widthFraction * minOf(size.width, size.height))
