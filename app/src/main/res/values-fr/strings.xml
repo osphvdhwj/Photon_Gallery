@@ -588,4 +588,8 @@ Vous ne pourrez plus détecter de nouveaux visages sans le retélécharger. Les 
     <string name="viewer_current_item">%1$s, élément actuel</string>
     <string name="badge_360_photo">Photo à 360°</string>
     <string name="setting_viewer_filmstrip_title">Bande de miniatures du lecteur</string>
+    <string name="photo_sphere_open_viewer">Ouvrir la vue à 360°</string>
+    <string name="photo_sphere_viewer_title">Photo sphère à 360°</string>
+    <string name="photo_sphere_gesture_hint">Faites glisser pour regarder · Pincez pour zoomer</string>
+    <string name="photo_sphere_load_failed">Impossible de charger cette photo sphère. Rouvrez l’image originale.</string>
 </resources>
