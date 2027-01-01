@@ -801,10 +801,12 @@ class EmbeddingGemmaEngine private constructor(context: Context) {
     }
 
     fun dotProduct(a: FloatArray, b: FloatArray): Float {
-        val len = minOf(a.size, b.size)
+        // Gemma uses a 256-d MRL vector. A stale or corrupt row from another model
+        // revision must be rejected, not compared over the shared prefix.
+        if (a.isEmpty() || a.size != b.size) return Float.NaN
         var sum = 0f
-        for (i in 0 until len) sum += a[i] * b[i]
-        return sum
+        for (i in a.indices) sum += a[i] * b[i]
+        return if (sum.isFinite()) sum else Float.NaN
     }
 }
 
