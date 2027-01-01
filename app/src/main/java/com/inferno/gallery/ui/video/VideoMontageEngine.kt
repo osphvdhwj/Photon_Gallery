@@ -140,16 +140,22 @@ object VideoMontageEngine {
             )
         }
         val useCrossfade = crossfadeRequested
+        val stabilizationEnabled = stabilizationStrength > 0.01f
         val stabilizationPlans = try {
-            if (stabilizationStrength > 0.01f) {
-                clipInfos.map { (uri, info) ->
+            if (stabilizationEnabled) {
+                clipInfos.mapIndexed { index, (uri, info) ->
                     VideoStabilizationAnalyzer.analyze(
                         context = context.applicationContext,
                         sourceUri = uri,
                         startMs = 0L,
                         endMs = info.durationMs,
-                        strength = stabilizationStrength
-                    )
+                        strength = stabilizationStrength,
+                        onProgress = { progress ->
+                            onProgress(0.05f * (index + progress) / clipInfos.size.toFloat())
+                        }
+                    ).also {
+                        onProgress(0.05f * (index + 1) / clipInfos.size.toFloat())
+                    }
                 }
             } else {
                 List(clipInfos.size) { null }
@@ -337,7 +343,9 @@ object VideoMontageEngine {
                 }
                 if (progressState == Transformer.PROGRESS_STATE_AVAILABLE) {
                     withContext(Dispatchers.Main.immediate) {
-                        onProgress((progressHolder.progress / 100f).coerceIn(0f, 0.99f))
+                        val transformerProgress = (progressHolder.progress / 100f).coerceIn(0f, 0.99f)
+                        val analysisBase = if (stabilizationEnabled) 0.05f else 0f
+                        onProgress(analysisBase + transformerProgress * (1f - analysisBase))
                     }
                 }
                 delay(250L)
