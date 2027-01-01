@@ -3783,14 +3783,16 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             return
         }
 
-        val aiConfig = settingsRepository.aiIndexingFolderConfigFlow.first()
-        val ocrBucketFilter = com.inferno.gallery.data.ai.AiIndexingQueryBuilder.buildBucketInclusionCondition(
-            alias = "cm",
-            rule = aiConfig.ruleFor(com.inferno.gallery.data.ai.AiIndexingFeature.OCR_TEXT),
-            galleryExcluded = currentExcluded,
-            respectGalleryExcluded = aiConfig.respectGalleryExcluded
-        )
         try {
+            // Read configuration inside the guarded section so a DataStore failure
+            // cannot leave the search spinner permanently active.
+            val aiConfig = settingsRepository.aiIndexingFolderConfigFlow.first()
+            val ocrBucketFilter = com.inferno.gallery.data.ai.AiIndexingQueryBuilder.buildBucketInclusionCondition(
+                alias = "cm",
+                rule = aiConfig.ruleFor(com.inferno.gallery.data.ai.AiIndexingFeature.OCR_TEXT),
+                galleryExcluded = currentExcluded,
+                respectGalleryExcluded = aiConfig.respectGalleryExcluded
+            )
             kotlinx.coroutines.coroutineScope {
                     val ftsDeferred = async(Dispatchers.IO) {
                         try {
