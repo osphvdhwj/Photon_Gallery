@@ -1799,6 +1799,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
 
     private val _geotaggedMedia = MutableStateFlow<List<GalleryItem>>(emptyList())
     val geotaggedMedia: StateFlow<List<GalleryItem>> = _geotaggedMedia.asStateFlow()
+    private val geotaggedMediaLoadGeneration = java.util.concurrent.atomic.AtomicLong(0L)
 
     private val _isSearching = MutableStateFlow(false)
     val isSearching: StateFlow<Boolean> = _isSearching.asStateFlow()
@@ -3368,12 +3369,16 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun loadGeotaggedMedia() {
+        val generation = geotaggedMediaLoadGeneration.incrementAndGet()
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val excluded = excludedFolders.value
                 val entities = database.mediaDao().getGeotaggedMedia()
-                _geotaggedMedia.value = entities
-                    .filter { !excluded.contains(it.bucketName) && it.bucketName != "Trash" }
+                // This StateFlow uses WhileSubscribed and may still hold its initial
+                // empty value when Places is the only active screen. Read DataStore
+                // directly so excluded albums are always respected here.
+                val excluded = settingsRepository.excludedFoldersFlow.first()
+                val items = entities
+                    .filter { !excluded.contains(it.bucketName) && it.bucketName != BucketNames.TRASH }
                     .map { entity ->
                         val uri = Uri.parse(entity.uriString)
                         GalleryItem(
@@ -3393,8 +3398,14 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                             longitude = entity.longitude
                         )
                     }
+                // A slower earlier query must not overwrite a newer screen refresh.
+                if (generation == geotaggedMediaLoadGeneration.get()) {
+                    _geotaggedMedia.value = items
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Log.e("GalleryViewModel", "Failed to load geotagged media: ${e.message}")
+                Log.e("GalleryViewModel", "Failed to load geotagged media: ${e.message}", e)
             }
         }
     }
