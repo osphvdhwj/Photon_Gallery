@@ -1009,23 +1009,40 @@ fun VideoTrimmerScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     val liveColorEffect = remember(colorAdjustments) {
-                        if (colorAdjustments.isNeutral) {
+                        val hasPreviewAdjustments =
+                            abs(colorAdjustments.brightness) >= 0.01f ||
+                                abs(colorAdjustments.contrast) >= 0.01f ||
+                                abs(colorAdjustments.saturation) >= 0.01f ||
+                                abs(colorAdjustments.temperature) >= 0.01f ||
+                                abs(colorAdjustments.tint) >= 0.01f
+                        if (!hasPreviewAdjustments) {
                             null
                         } else {
                             val satMat = android.graphics.ColorMatrix().apply {
                                 setSaturation((1f + colorAdjustments.saturation).coerceIn(0f, 2f))
                             }
-                            val c = (1f + colorAdjustments.contrast).coerceIn(0.2f, 2f)
-                            val t = 128f * (1f - c) + colorAdjustments.brightness * 127f
+                            val contrast = (1f + colorAdjustments.contrast).coerceIn(0.2f, 2f)
+                            val offset = 128f * (1f - contrast) + colorAdjustments.brightness * 127f
                             val bcMat = android.graphics.ColorMatrix(
                                 floatArrayOf(
-                                    c, 0f, 0f, 0f, t,
-                                    0f, c, 0f, 0f, t,
-                                    0f, 0f, c, 0f, t,
+                                    contrast, 0f, 0f, 0f, offset,
+                                    0f, contrast, 0f, 0f, offset,
+                                    0f, 0f, contrast, 0f, offset,
+                                    0f, 0f, 0f, 1f, 0f
+                                )
+                            )
+                            val warmth = colorAdjustments.temperature.coerceIn(-0.5f, 0.5f)
+                            val tint = colorAdjustments.tint.coerceIn(-0.5f, 0.5f)
+                            val rgbMat = android.graphics.ColorMatrix(
+                                floatArrayOf(
+                                    1f + warmth * 0.22f + tint * 0.10f, 0f, 0f, 0f, 0f,
+                                    0f, 1f + warmth * 0.015f - tint * 0.16f, 0f, 0f, 0f,
+                                    0f, 0f, 1f - warmth * 0.22f + tint * 0.10f, 0f, 0f,
                                     0f, 0f, 0f, 1f, 0f
                                 )
                             )
                             satMat.postConcat(bcMat)
+                            satMat.postConcat(rgbMat)
                             android.graphics.RenderEffect.createColorFilterEffect(
                                 android.graphics.ColorMatrixColorFilter(satMat)
                             ).asComposeRenderEffect()
