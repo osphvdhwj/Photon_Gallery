@@ -576,4 +576,14 @@ Você não poderá detectar novos rostos até baixá-lo novamente. As pessoas e 
     <string name="indexing_channel_name">Progresso da indexação</string>
     <string name="indexing_channel_desc">Mostra o progresso enquanto as fotos são indexadas</string>
     <string name="indexing_progress">Indexando mídia: %1$d / %2$d</string>
+    <string name="layout_filmstrip">Tira de miniaturas</string>
+    <string name="setting_viewer_filmstrip_sub">Mostra uma faixa de miniaturas na parte inferior do visualizador para alternar rapidamente entre fotos e vídeos.</string>
+    <string name="viewer_scan_codes">Ler links de QR code ou código de barras</string>
+    <string name="viewer_scanning_codes">Lendo códigos…</string>
+    <string name="viewer_scan_failed">Não foi possível analisar esta imagem</string>
+    <string name="viewer_scan_no_links">Nenhum link de QR code ou código de barras encontrado</string>
+    <string name="viewer_detected_links_title">Links encontrados</string>
+    <string name="viewer_detected_links_description">Escolha um link para abri-lo no aplicativo correspondente.</string>
+    <string name="viewer_link_no_handler">Nenhum aplicativo pode abrir este link</string>
+    <string name="viewer_current_item">%1$s, item atual</string>
 </resources>
