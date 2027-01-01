@@ -2119,6 +2119,14 @@ fun DetailScreen(
                                 // (outer), events arrive in screen/layout space — 1:1 with finger.
                                 .pointerInput(page, motionPhotoInfo?.isMotionPhoto) {
                                     detectTapGestures(
+                                        onPress = {
+                                            val pressedMotionPhoto = motionPhotoInfo?.isMotionPhoto == true
+                                            tryAwaitRelease()
+                                            // Hold-to-play is press-and-hold, not a sticky toggle.
+                                            if (pressedMotionPhoto && !isMotionLooping) {
+                                                isMotionPlaying = false
+                                            }
+                                        },
                                         onTap = { tapOffset ->
                                             if (isFilmstripOverview) {
                                                 // Tap in overview: navigate to this page if not current, then exit overview
