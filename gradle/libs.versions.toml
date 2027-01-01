@@ -48,7 +48,7 @@ junitVersion = "1.3.0"
 espressoCore = "3.7.0"
 benchmarkMacro = "1.5.0"
 baselineProfile = "1.5.0"
-uiautomator = "2.4.1"
+uiautomator = "2.3.0"
 
 # ──────────────────────────────────────────────
 # Graphics — for shape morphing (RoundedPolygon, Morph)
