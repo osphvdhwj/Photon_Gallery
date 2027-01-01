@@ -167,6 +167,35 @@ class NativeTimelineRepository(
         }
     }
 
+    @Synchronized
+    private fun claimReloadGeneration(): Long = reloadGeneration.incrementAndGet()
+
+    @Synchronized
+    private fun beginReload(generation: Long): Boolean {
+        if (generation != reloadGeneration.get()) return false
+        _isLoading.value = true
+        return true
+    }
+
+    @Synchronized
+    private fun publishReload(
+        generation: Long,
+        bucket: String?,
+        items: List<NativeTimelineItem>
+    ) {
+        if (generation != reloadGeneration.get()) return
+        bucketCache[cacheKey(bucket)] = items
+        _timelineSnapshot.value = TimelineSnapshot(bucket = bucket, items = items, isLoaded = true)
+        _timelineItems.value = items
+    }
+
+    @Synchronized
+    private fun finishReload(generation: Long) {
+        if (generation != reloadGeneration.get()) return
+        _isLoading.value = false
+        _isInitialLoaded.value = true
+    }
+
     fun setFilter(bucket: String?) {
         setBucket(bucket)
     }
@@ -251,7 +280,7 @@ class NativeTimelineRepository(
     }
 
     suspend fun refresh() {
-        val generation = reloadGeneration.incrementAndGet()
+        val generation = claimReloadGeneration()
         withContext(ioDispatcher) {
             reload(generation)
         }
@@ -504,7 +533,8 @@ class NativeTimelineRepository(
     }
 
     private suspend fun reload(generation: Long) {
-        _isLoading.value = true
+        // A scheduled job may start after a newer refresh has already claimed ownership.
+        if (!beginReload(generation)) return
         try {
             val targetBucket = _currentBucket.value
             val items = fetchTimelineItemsDirect(
@@ -520,19 +550,11 @@ class NativeTimelineRepository(
                 groupBy = _groupBy.value,
                 excludedPaths = _excludedPathRules.value
             )
-            // A cancelled/older reload must never replace a newer bucket or filter snapshot.
-            if (generation == reloadGeneration.get()) {
-                bucketCache[cacheKey(targetBucket)] = items
-                _timelineSnapshot.value = TimelineSnapshot(bucket = targetBucket, items = items, isLoaded = true)
-                _timelineItems.value = items
-            }
+            // Publish only while this generation still owns the repository snapshot.
+            publishReload(generation, targetBucket, items)
         } finally {
-            // Older jobs can finish their finally block after a newer reload has started.
-            // Only the current generation owns the shared loading flags.
-            if (generation == reloadGeneration.get()) {
-                _isLoading.value = false
-                _isInitialLoaded.value = true
-            }
+            // Older jobs cannot clear the loading state owned by a newer reload.
+            finishReload(generation)
         }
     }
 
