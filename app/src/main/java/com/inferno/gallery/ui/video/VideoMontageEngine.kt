@@ -14,6 +14,7 @@ import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.google.common.collect.ImmutableList
 import com.inferno.gallery.data.MediaSyncEngine
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -113,6 +114,10 @@ object VideoMontageEngine {
             }
             onProgress(1f)
             Result.success(destination)
+        } catch (cancelled: CancellationException) {
+            // Cancellation is a control signal, not an export failure. Let the caller stop
+            // its progress UI and release its job normally; finally still cancels Transformer.
+            throw cancelled
         } catch (error: Throwable) {
             Result.failure(error)
         } finally {
