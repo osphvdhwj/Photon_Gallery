@@ -274,6 +274,7 @@ private class PhotoSphereGLView(context: Context, onRendererError: () -> Unit) :
 
 private class PhotoSphereRenderer(private val onRendererError: () -> Unit) : GLSurfaceView.Renderer {
     @Volatile var currentBitmap: Bitmap? = null
+    private var uploadedBitmap: Bitmap? = null
     private var textureId = 0
     private var program = 0
     private var vertexBuffer: FloatBuffer
@@ -314,6 +315,7 @@ private class PhotoSphereRenderer(private val onRendererError: () -> Unit) : GLS
         mvpHandle = GLES20.glGetUniformLocation(program, "uMvp")
         samplerHandle = GLES20.glGetUniformLocation(program, "uTexture")
         textureId = 0
+        uploadedBitmap = null
         uploadTexture()
     }
 
@@ -368,6 +370,7 @@ private class PhotoSphereRenderer(private val onRendererError: () -> Unit) : GLS
 
     fun uploadTexture() {
         val bitmap = currentBitmap ?: return
+        if (textureId != 0 && uploadedBitmap === bitmap) return
         if (textureId == 0) {
             val textures = IntArray(1)
             GLES20.glGenTextures(1, textures, 0)
@@ -380,9 +383,11 @@ private class PhotoSphereRenderer(private val onRendererError: () -> Unit) : GLS
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
         try {
             GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+            uploadedBitmap = bitmap
         } catch (_: RuntimeException) {
             GLES20.glDeleteTextures(1, intArrayOf(textureId), 0)
             textureId = 0
+            uploadedBitmap = null
             onRendererError()
         }
     }
