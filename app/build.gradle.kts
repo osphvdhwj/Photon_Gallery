@@ -190,7 +190,14 @@ dependencies {
 
     // ── ONNX Runtime (Smart Search, Face Detection/Recognition, OCR) ──
     implementation(libs.onnxruntime.android)
-    implementation(libs.litert)
+    // litert 2.3.0's litert-api artifact is compiled with Kotlin 2.4 metadata, which the
+    // project's Kotlin 2.2 compiler cannot read. The JNI implementation classes are identical
+    // to 2.2.0, so keep the 2.3.0 native library (16KB aligned, unique namespace) and pin
+    // only the API artifact to the Kotlin 2.2-compatible 2.2.0 build.
+    implementation(libs.litert) {
+        exclude(group = "com.google.ai.edge.litert", module = "litert-api")
+    }
+    implementation("com.google.ai.edge.litert:litert-api:2.2.0")
 
     // ── QR & Barcode Link Detection (offline, open-source ZXing) ──
     implementation("com.google.zxing:core:3.5.3")

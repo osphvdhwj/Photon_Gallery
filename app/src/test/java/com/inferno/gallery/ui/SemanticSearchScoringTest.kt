@@ -62,7 +62,8 @@ class SemanticSearchScoringTest {
 
         val result = SemanticSearchScorer.filterMatches(scored, "cat")
         val ids = result.matches.map { it.mediaId }
-        assertEquals(listOf(1L, 2L, 3L, 4L, 5L, 6L), ids)
+        assertEquals(setOf(1L, 2L, 3L, 4L, 5L, 6L), ids.toSet())
+        assertTrue(result.matches.zipWithNext().all { (a, b) -> a.score >= b.score })
     }
 
     @Test

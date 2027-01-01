@@ -20,6 +20,8 @@ import com.inferno.gallery.data.VaultAuthManager
 import com.inferno.gallery.data.BucketNames
 import com.inferno.gallery.data.AlbumLayoutMode
 import com.inferno.gallery.data.MediaQueryBuilder
+import com.inferno.gallery.data.MediaSyncEngine
+import com.inferno.gallery.data.MediaUriUtils
 import com.inferno.gallery.data.media.MediaOperationsController
 import com.inferno.gallery.data.media.MediaOpResult
 import com.inferno.gallery.data.media.ScopedStorageFolders
@@ -1842,7 +1844,11 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             nativeTimelineRepository.sortOrder.value == queryKey.order &&
             nativeTimelineRepository.albumMediaFilter.value == queryKey.albumMediaFilter &&
             nativeTimelineRepository.excludedFolders.value == queryKey.excluded &&
-            nativeTimelineRepository.excludedPathRules.value == queryKey.excludedPaths
+            nativeTimelineRepository.excludedPathRules.value == queryKey.excludedPaths &&
+            nativeTimelineRepository.favIds.value == favoriteIds.value &&
+            nativeTimelineRepository.ftsIds.value == _ftsSearchResults.value.map { it.id } &&
+            nativeTimelineRepository.smartIds.value == _smartSearchResults.value.map { it.id } &&
+            nativeTimelineRepository.homepageAlbums.value == homepageAlbums.value
 
         val timelineSource = when {
             snapshotExact -> snapshot.items
@@ -4631,6 +4637,69 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 onComplete?.invoke(true)
             }
         }
+    }
+
+    fun copyMediaToTreeUri(
+        uris: List<Uri>,
+        treeUri: Uri,
+        onComplete: ((Boolean) -> Unit)? = null
+    ) {
+        if (uris.isEmpty()) { onComplete?.invoke(false); return }
+        viewModelScope.launch(Dispatchers.IO) {
+            val app = getApplication<Application>()
+            val copied = runCatching {
+                ScopedStorageFolders.copyUrisToDocumentTree(app.contentResolver, uris, treeUri)
+            }.getOrDefault(emptyList())
+            if (copied.isNotEmpty()) {
+                runCatching { MediaSyncEngine.getInstance(app).syncDelta() }
+            }
+            withContext(Dispatchers.Main) { onComplete?.invoke(copied.isNotEmpty()) }
+        }
+    }
+
+    fun moveMediaToTreeUri(
+        uris: List<Uri>,
+        treeUri: Uri,
+        onResult: (MediaOpResult) -> Unit
+    ) {
+        if (uris.isEmpty()) { onResult(MediaOpResult.NothingToDo()); return }
+        viewModelScope.launch(Dispatchers.IO) {
+            val app = getApplication<Application>()
+            val copied = runCatching {
+                ScopedStorageFolders.copyUrisToDocumentTree(app.contentResolver, uris, treeUri)
+            }.getOrElse { emptyList() }
+            val result = when {
+                copied.isEmpty() -> MediaOpResult.Failed("Could not copy media to the selected folder")
+                else -> mediaOps.deletePermanently(copied)
+            }
+            if (result is MediaOpResult.Completed) {
+                withContext(Dispatchers.Main) {
+                    copied.forEach { removeMediaOptimistically(it.toString()) }
+                }
+                runCatching { MediaSyncEngine.getInstance(app).syncDelta() }
+            }
+            withContext(Dispatchers.Main) { onResult(result) }
+        }
+    }
+
+    fun moveSelectedMedia(targetBucket: String) {
+        val selected = _selectedUris.value.toList()
+        if (selected.isEmpty()) return
+        moveMedia(
+            selected.map { Uri.parse(it) },
+            targetBucket,
+            onComplete = { success -> if (success) clearSelection() }
+        )
+    }
+
+    fun copySelectedMedia(targetBucket: String) {
+        val selected = _selectedUris.value.toList()
+        if (selected.isEmpty()) return
+        copyMedia(
+            selected.map { Uri.parse(it) },
+            targetBucket,
+            onComplete = { success -> if (success) clearSelection() }
+        )
     }
 
     fun moveSelectedMediaToPath(

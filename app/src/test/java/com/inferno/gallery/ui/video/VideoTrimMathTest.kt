@@ -225,6 +225,24 @@ class VideoTrimMathTest {
                 audioVolume = 1.3f
             )
         )
+        assertFalse(
+            VideoTrimMath.isEditModified(
+                startMs = 0L, endMs = 10_000L, totalDurationMs = 10_000L, muteAudio = false,
+                stabilizationStrength = 0f
+            )
+        )
+        assertFalse(
+            VideoTrimMath.isEditModified(
+                startMs = 0L, endMs = 10_000L, totalDurationMs = 10_000L, muteAudio = false,
+                stabilizationStrength = 0.01f
+            )
+        )
+        assertTrue(
+            VideoTrimMath.isEditModified(
+                startMs = 0L, endMs = 10_000L, totalDurationMs = 10_000L, muteAudio = false,
+                stabilizationStrength = 0.5f
+            )
+        )
         assertTrue(
             VideoTrimMath.isEditModified(
                 startMs = 0L, endMs = 10_000L, totalDurationMs = 10_000L, muteAudio = false,

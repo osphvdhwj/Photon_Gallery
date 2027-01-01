@@ -483,7 +483,6 @@ fun MainAppLayout(
         PermissionOnboardingScreen(
             photosGranted = photosGranted,
             videosGranted = videosGranted,
-            allFilesGranted = allFilesGranted,
             initialStep = initialStep,
             onGrantMediaClick = {
                 val activity = context as? android.app.Activity
@@ -525,12 +524,6 @@ fun MainAppLayout(
                         )
                     }
                 }
-            },
-            onGrantAllFilesClick = {
-                val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-                    data = Uri.parse("package:${context.packageName}")
-                }
-                intentLauncher.launch(intent)
             },
             onContinueClick = {
                 onboardingFinishedLocally = true

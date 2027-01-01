@@ -295,7 +295,8 @@ class NativeTimelineRepository(
             _homepageAlbums.value == homepageAlbums) {
             return
         }
-        if (_filterIndex.value != filterIndex ||
+        if (_currentBucket.value != bucket ||
+            _filterIndex.value != filterIndex ||
             _sortOrder.value != sortOrder ||
             _viewMode.value != viewMode ||
             _groupBy.value != groupBy ||
@@ -608,7 +609,8 @@ class NativeTimelineRepository(
                 albumMediaFilter = _albumMediaFilter.value,
                 groupBy = _groupBy.value,
                 excludedPaths = _excludedPathRules.value,
-                throwOnError = true
+                throwOnError = true,
+                homepageAlbums = _homepageAlbums.value
             )
             // Publish only while this generation still owns the repository snapshot.
             publishReload(generation, targetBucket, items)

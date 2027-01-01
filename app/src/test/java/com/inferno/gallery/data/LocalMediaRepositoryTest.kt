@@ -96,7 +96,7 @@ class LocalMediaRepositoryTest {
     }
 
     @Test
-    fun `decideTrashedEntry rejects pending, hidden-dir, and zero-byte ghosts`() {
+    fun `decideTrashedEntry rejects pending, hidden-dir, dead-file, and unreadable ghosts`() {
         // 1. IS_PENDING = 1 is never admitted
         assertNull(
             LocalMediaRepository.decideTrashedEntry(
@@ -106,8 +106,13 @@ class LocalMediaRepositoryTest {
                 path = "/storage/emulated/0/DCIM/Camera/.trashed-1-IMG.jpg",
                 isPending = 1,
                 size = 2048L,
+                ownerPackage = "com.inferno.gallery",
+                appPackage = "com.inferno.gallery",
+                hasAllFilesAccess = true,
                 showHiddenAlbums = false,
-                isDirHidden = { false }
+                isDirHidden = { false },
+                fileExistsNonEmpty = { true },
+                uriReadable = { true }
             )
         )
 
@@ -120,41 +125,94 @@ class LocalMediaRepositoryTest {
                 path = "/storage/emulated/0/WhatsApp/Media/.Statuses/.trashed-1-status.jpg",
                 isPending = 0,
                 size = 2048L,
+                ownerPackage = "com.whatsapp",
+                appPackage = "com.inferno.gallery",
+                hasAllFilesAccess = true,
                 showHiddenAlbums = false,
-                isDirHidden = { true }
+                isDirHidden = { true },
+                fileExistsNonEmpty = { true },
+                uriReadable = { true }
             )
         )
 
-        // 3. 0-byte row is rejected
+        // 3. Another app's MEDIA_TYPE=0 trashed row without All-Files access or readable URI is rejected
+        assertNull(
+            LocalMediaRepository.decideTrashedEntry(
+                mediaType = MediaStore.Files.FileColumns.MEDIA_TYPE_NONE,
+                mimeType = "image/jpeg",
+                name = ".trashed-1-IMG.jpg",
+                path = "",
+                isPending = 0,
+                size = 2048L,
+                ownerPackage = "com.other.app",
+                appPackage = "com.inferno.gallery",
+                hasAllFilesAccess = false,
+                showHiddenAlbums = false,
+                isDirHidden = { false },
+                fileExistsNonEmpty = { false },
+                uriReadable = { false }
+            )
+        )
+
+        // 4. Dead/missing file on disk with All-Files access is rejected even when MEDIA_TYPE=1
         assertNull(
             LocalMediaRepository.decideTrashedEntry(
                 mediaType = MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE,
                 mimeType = "image/jpeg",
-                name = ".trashed-1-empty.jpg",
+                name = ".trashed-1-gone.jpg",
+                path = "/storage/emulated/0/DCIM/Camera/.trashed-1-gone.jpg",
+                isPending = 0,
+                size = 2048L,
+                ownerPackage = "com.inferno.gallery",
+                appPackage = "com.inferno.gallery",
+                hasAllFilesAccess = true,
+                showHiddenAlbums = false,
+                isDirHidden = { false },
+                fileExistsNonEmpty = { false },
+                uriReadable = { true }
+            )
+        )
+
+        // 5. Unreadable or zero-byte row is rejected
+        assertNull(
+            LocalMediaRepository.decideTrashedEntry(
+                mediaType = MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE,
+                mimeType = "image/jpeg",
+                name = ".trashed-1-unreadable.jpg",
                 path = "",
                 isPending = 0,
                 size = 0L,
+                ownerPackage = "com.other.app",
+                appPackage = "com.inferno.gallery",
+                hasAllFilesAccess = false,
                 showHiddenAlbums = false,
-                isDirHidden = { false }
+                isDirHidden = { false },
+                fileExistsNonEmpty = { false },
+                uriReadable = { false }
             )
         )
     }
 
     @Test
-    fun `decideTrashedEntry maps OEM type-0 and standard trashed rows to canonical IMAGE or VIDEO URIs`() {
-        val oemImage = LocalMediaRepository.decideTrashedEntry(
+    fun `decideTrashedEntry maps valid OEM type-0 trashed files to FILE URI and readable type-0 rows to canonical URIs`() {
+        val oemImageOnDisk = LocalMediaRepository.decideTrashedEntry(
             mediaType = MediaStore.Files.FileColumns.MEDIA_TYPE_NONE,
             mimeType = "image/jpeg",
             name = ".trashed-1-IMG.jpg",
             path = "/storage/emulated/0/DCIM/Camera/.trashed-1-IMG.jpg",
             isPending = 0,
             size = 4096L,
+            ownerPackage = "com.other.app",
+            appPackage = "com.inferno.gallery",
+            hasAllFilesAccess = true,
             showHiddenAlbums = false,
-            isDirHidden = { false }
+            isDirHidden = { false },
+            fileExistsNonEmpty = { true },
+            uriReadable = { false }
         )
         assertEquals(
-            LocalMediaRepository.TrashedDecision(isVideo = false, uriKind = LocalMediaRepository.TrashedUriKind.IMAGE),
-            oemImage
+            LocalMediaRepository.TrashedDecision(isVideo = false, uriKind = LocalMediaRepository.TrashedUriKind.FILE),
+            oemImageOnDisk
         )
 
         val standardVideo = LocalMediaRepository.decideTrashedEntry(
@@ -164,12 +222,58 @@ class LocalMediaRepositoryTest {
             path = "",
             isPending = 0,
             size = 8192L,
+            ownerPackage = "com.other.app",
+            appPackage = "com.inferno.gallery",
+            hasAllFilesAccess = false,
             showHiddenAlbums = false,
-            isDirHidden = { false }
+            isDirHidden = { false },
+            fileExistsNonEmpty = { false },
+            uriReadable = { it == LocalMediaRepository.TrashedUriKind.VIDEO }
         )
         assertEquals(
             LocalMediaRepository.TrashedDecision(isVideo = true, uriKind = LocalMediaRepository.TrashedUriKind.VIDEO),
             standardVideo
+        )
+
+        // OEM type-0 row without All-Files access but readable via images/media/<id> must remain visible in Trash.
+        val unownedReadableType0 = LocalMediaRepository.decideTrashedEntry(
+            mediaType = MediaStore.Files.FileColumns.MEDIA_TYPE_NONE,
+            mimeType = "image/jpeg",
+            name = ".trashed-1-IMG_001.jpg",
+            path = "",
+            isPending = 0,
+            size = 4096L,
+            ownerPackage = "com.motorola.camera3",
+            appPackage = "com.inferno.gallery",
+            hasAllFilesAccess = false,
+            showHiddenAlbums = false,
+            isDirHidden = { false },
+            fileExistsNonEmpty = { false },
+            uriReadable = { it == LocalMediaRepository.TrashedUriKind.IMAGE }
+        )
+        assertEquals(
+            LocalMediaRepository.TrashedDecision(isVideo = false, uriKind = LocalMediaRepository.TrashedUriKind.IMAGE),
+            unownedReadableType0
+        )
+
+        val unownedReadableType0Video = LocalMediaRepository.decideTrashedEntry(
+            mediaType = MediaStore.Files.FileColumns.MEDIA_TYPE_NONE,
+            mimeType = null,
+            name = ".trashed-1-clip.mp4",
+            path = "",
+            isPending = 0,
+            size = 4096L,
+            ownerPackage = "com.motorola.camera3",
+            appPackage = "com.inferno.gallery",
+            hasAllFilesAccess = false,
+            showHiddenAlbums = false,
+            isDirHidden = { false },
+            fileExistsNonEmpty = { false },
+            uriReadable = { it == LocalMediaRepository.TrashedUriKind.VIDEO }
+        )
+        assertEquals(
+            LocalMediaRepository.TrashedDecision(isVideo = true, uriKind = LocalMediaRepository.TrashedUriKind.VIDEO),
+            unownedReadableType0Video
         )
     }
 

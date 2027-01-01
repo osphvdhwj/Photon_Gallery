@@ -23,10 +23,11 @@ class MediaStoreThumbnailSizingTest {
 
     @Test
     fun computeProviderRequestDim_enforcesSharpMinimumAndBounds() {
-        assertEquals(512, MediaStoreThumbnailFetcher.computeProviderRequestDim(160))
-        assertEquals(512, MediaStoreThumbnailFetcher.computeProviderRequestDim(288))
-        assertEquals(576, MediaStoreThumbnailFetcher.computeProviderRequestDim(384))
-        assertEquals(768, MediaStoreThumbnailFetcher.computeProviderRequestDim(576))
+        assertEquals(256, MediaStoreThumbnailFetcher.computeProviderRequestDim(160))
+        assertEquals(288, MediaStoreThumbnailFetcher.computeProviderRequestDim(288))
+        assertEquals(384, MediaStoreThumbnailFetcher.computeProviderRequestDim(384))
+        assertEquals(576, MediaStoreThumbnailFetcher.computeProviderRequestDim(576))
+        assertEquals(576, MediaStoreThumbnailFetcher.computeProviderRequestDim(1024))
     }
 
     @Test

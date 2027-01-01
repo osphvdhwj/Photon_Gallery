@@ -30,6 +30,7 @@ import androidx.media3.effect.HslAdjustment
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextOverlay
+import androidx.media3.effect.TextureOverlay
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.RgbAdjustment
 import androidx.media3.effect.ConvolutionFunction1D
@@ -388,6 +389,7 @@ object VideoTrimMath {
     ): Boolean {
         if (isTrimModified(startMs, endMs, totalDurationMs, muteAudio)) return true
         if (abs(speed - 1.0f) > 0.01f) return true
+        if (stabilizationStrength > 0.01f) return true
         if (((rotationDegreesCw % 360) + 360) % 360 != 0) return true
         if (flipHorizontal || flipVertical) return true
         if (!crop.normalized().isUncropped) return true
@@ -967,7 +969,7 @@ object VideoTrimEngine {
             // rotation, crop and export sizing affect the annotation and video together.
             drawingOverlay?.takeIf { !it.isRecycled }?.let { bitmap ->
                 videoEffects.add(
-                    OverlayEffect(ImmutableList.of(BitmapOverlay.createStaticBitmapOverlay(bitmap)))
+                    OverlayEffect(ImmutableList.of<TextureOverlay>(BitmapOverlay.createStaticBitmapOverlay(bitmap)))
                 )
             }
 
@@ -1079,7 +1081,7 @@ object VideoTrimEngine {
                     .setScale(0.65f, 0.65f)
                     .build()
                 val textOverlay = TextOverlay.createStaticTextOverlay(styledText, overlaySettings)
-                videoEffects.add(OverlayEffect(ImmutableList.of(textOverlay)))
+                videoEffects.add(OverlayEffect(ImmutableList.of<TextureOverlay>(textOverlay)))
             }
 
             // 3. Playback speed (video timestamp scaling + pitch-preserved Sonic audio)
@@ -1173,7 +1175,7 @@ object VideoTrimEngine {
             throw IllegalStateException("Trimmed output file is empty")
         }
 
-        if (overwrite) {
+        return if (overwrite) {
             // Back up the original before opening it for truncating writes. If the export copy
             // fails or the provider disconnects, restore the original bytes before returning.
             val backupFile = File.createTempFile("photon_overwrite_backup_", ".mp4", context.cacheDir)

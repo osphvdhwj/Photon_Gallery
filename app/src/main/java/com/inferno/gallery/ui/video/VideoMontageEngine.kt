@@ -34,6 +34,7 @@ import androidx.media3.effect.SeparableConvolution
 import androidx.media3.effect.SpeedChangeEffect
 import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextOverlay
+import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Effects
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Size
@@ -314,7 +315,7 @@ object VideoMontageEngine {
         val completion = CompletableDeferred<Result<File>>()
 
         var activeTransformer: Transformer? = null
-        try {
+        return try {
             val transformer = withContext(Dispatchers.Main.immediate) {
                 Transformer.Builder(context.applicationContext)
                     .addListener(object : Transformer.Listener {
@@ -548,7 +549,7 @@ object VideoMontageEngine {
         drawingOverlayBitmap?.takeIf { !it.isRecycled }?.let { bitmap ->
             videoEffects.add(
                 OverlayEffect(
-                    ImmutableList.of(BitmapOverlay.createStaticBitmapOverlay(bitmap))
+                    ImmutableList.of<TextureOverlay>(BitmapOverlay.createStaticBitmapOverlay(bitmap))
                 )
             )
         }
@@ -564,7 +565,7 @@ object VideoMontageEngine {
                 .setBackgroundFrameAnchor(0f, -0.82f)
                 .setScale(0.65f, 0.65f)
                 .build()
-            videoEffects.add(OverlayEffect(ImmutableList.of(TextOverlay.createStaticTextOverlay(styledText, settings))))
+            videoEffects.add(OverlayEffect(ImmutableList.of<TextureOverlay>(TextOverlay.createStaticTextOverlay(styledText, settings))))
         }
 
         val safeSpeed = speed.coerceIn(0.25f, 4f)

@@ -833,13 +833,15 @@ internal class GemmaBpeTokenizer private constructor(
 
     companion object {
         fun fromFile(file: File, loadBpe: Boolean): GemmaBpeTokenizer {
-            val vocabMap = if (loadBpe) HashMap<String, Int>(262144) else emptyMap()
+            val vocabMap = if (loadBpe) HashMap<String, Int>(262144) else HashMap<String, Int>()
             val addedMap = HashMap<String, Int>(32)
-            val ranks = if (loadBpe) HashMap<Pair<String, String>, Int>(300000) else emptyMap()
+            val ranks = if (loadBpe) HashMap<Pair<String, String>, Int>(300000) else HashMap<Pair<String, String>, Int>()
 
+            var sawAnyField = false
             JsonReader(file.bufferedReader()).use { reader ->
                 reader.beginObject()
                 while (reader.hasNext()) {
+                    sawAnyField = true
                     when (reader.nextName()) {
                         "added_tokens" -> {
                             reader.beginArray()
@@ -910,7 +912,56 @@ internal class GemmaBpeTokenizer private constructor(
                 }
                 reader.endObject()
             }
+            // android.util.JsonReader is a no-op stub in local JVM unit tests. Fall back to
+            // org.json only when streaming saw no top-level fields at all, so Android keeps the
+            // low-memory path and never loads the full tokenizer when only added tokens are needed.
+            if (!sawAnyField && file.length() > 0L) {
+                runCatching { parseWithOrgJson(file, loadBpe, vocabMap, addedMap, ranks) }
+            }
             return GemmaBpeTokenizer(vocabMap, addedMap, ranks)
+        }
+
+        private fun parseWithOrgJson(
+            file: File,
+            loadBpe: Boolean,
+            vocabMap: HashMap<String, Int>,
+            addedMap: HashMap<String, Int>,
+            ranks: HashMap<Pair<String, String>, Int>
+        ) {
+            val root = org.json.JSONObject(file.readText())
+            root.optJSONArray("added_tokens")?.let { array ->
+                for (i in 0 until array.length()) {
+                    val item = array.optJSONObject(i) ?: continue
+                    if (item.has("content") && item.has("id")) {
+                        addedMap[item.getString("content")] = item.getInt("id")
+                    }
+                }
+            }
+            if (!loadBpe) return
+            val model = root.optJSONObject("model") ?: return
+            model.optJSONObject("vocab")?.let { vocab ->
+                val keys = vocab.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    vocabMap[key] = vocab.optInt(key, 0)
+                }
+            }
+            model.optJSONArray("merges")?.let { merges ->
+                for (idx in 0 until merges.length()) {
+                    val entry = merges.opt(idx)
+                    when (entry) {
+                        is org.json.JSONArray -> {
+                            val a = entry.optString(0)
+                            val b = entry.optString(1)
+                            if (a.isNotEmpty() && b.isNotEmpty()) ranks[a to b] = idx
+                        }
+                        is String -> {
+                            val sp = entry.indexOf(' ')
+                            if (sp > 0) ranks[entry.substring(0, sp) to entry.substring(sp + 1)] = idx
+                        }
+                    }
+                }
+            }
         }
     }
 

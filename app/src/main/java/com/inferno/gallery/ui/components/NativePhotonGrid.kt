@@ -1199,7 +1199,7 @@ private class NativePhotonAdapter(
                     item = item,
                     isSelected = selectedUris.contains(item.uriString),
                     isFavorite = favoriteIds.contains(item.id),
-                    cloudBadgeState = cloudBadges[item.id] ?: CloudBadgeState.NONE,
+                    cloudBadgeState = item.id.toLongOrNull()?.let { cloudBadges[it] } ?: CloudBadgeState.NONE,
                     spanCount = currentSpanCount,
                     thumbnailCornerRadius = thumbnailCornerRadius
                 )

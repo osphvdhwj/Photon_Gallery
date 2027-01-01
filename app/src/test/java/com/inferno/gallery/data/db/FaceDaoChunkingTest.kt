@@ -17,6 +17,8 @@ class FaceDaoChunkingTest {
         val getFacesByPersonBatchSizes = mutableListOf<Int>()
         val getFacesForMediaAndPersonBatchSizes = mutableListOf<Int>()
 
+        override suspend fun getFaceCountsForMediaIds(mediaIds: List<Long>): List<MediaFaceCount> = emptyList()
+
         override suspend fun deleteMergeSuggestionsForPersons(personIds: List<Long>) {
             deleteMergeSuggestionBatchSizes.add(personIds.size)
         }

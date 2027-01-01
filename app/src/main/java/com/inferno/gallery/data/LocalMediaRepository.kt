@@ -182,6 +182,7 @@ class LocalMediaRepository(
 
                 val fallbackKind = if (isVideo) TrashedUriKind.VIDEO else TrashedUriKind.IMAGE
                 val diskPresent = hasAllFilesAccess && path.isNotBlank() && fileExistsNonEmpty(path)
+                if (hasAllFilesAccess && path.isNotBlank() && !diskPresent) return null
                 val resolvedKind = if (diskPresent) {
                     uriKind
                 } else if (size > 0L && uriReadable(uriKind)) {

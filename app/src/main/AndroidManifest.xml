@@ -361,7 +361,4 @@
         </provider>
     </application>
 
-    <!-- Read video permission for API 33+ -->
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
-
 </manifest>

@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -263,6 +264,9 @@ class WebDavClient(
                 }
                 if (resp.code in 200..299 || resp.code == 405 || resp.code == 301 || resp.code == 302) {
                     VERIFIED_DIRS.add(segKey)
+                } else {
+                    // Do not cache or report success for an unconfirmed MKCOL (e.g. 409/5xx).
+                    return@withContext false
                 }
             }
         }
@@ -614,6 +618,8 @@ class WebDavClient(
                     }
                     return@withContext destFile
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 // Try next format or fall back to on-device preview generation
             }

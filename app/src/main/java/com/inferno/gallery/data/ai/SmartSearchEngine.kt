@@ -209,17 +209,26 @@ class SmartSearchEngine(private val context: Context) {
 
             val rawCandidates = ArrayList<WeightedPrompt>(4)
             if (ARTWORK_STYLE_REGEX.containsMatchIn(rawClean)) {
-                rawCandidates += WeightedPrompt(expandedClean, 1.6f)
-                rawCandidates += WeightedPrompt("an illustration of $expandedClean", 1.25f)
-                rawCandidates += WeightedPrompt("artwork depicting $expandedClean", 1.0f)
-                if (Regex("""\b(anime|manga)\b""", RegexOption.IGNORE_CASE).containsMatchIn(rawClean)) {
+                // Keep the user's original wording in the top templates so artwork queries
+                // are not silently rewritten by phrase normalization (e.g. school uniforms).
+                val isAnimeOrManga = Regex("""\b(anime|manga)\b""", RegexOption.IGNORE_CASE).containsMatchIn(rawClean)
+                val isExpanded = !expandedClean.equals(rawClean, ignoreCase = true)
+                // Add candidates in descending weight order so take(4) never drops a stronger
+                // template in favor of a weaker one.
+                rawCandidates += WeightedPrompt(rawClean, 1.6f)
+                rawCandidates += WeightedPrompt("an illustration of $rawClean", 1.25f)
+                if (isExpanded) {
+                    rawCandidates += WeightedPrompt("an illustration of $expandedClean", 1.2f)
+                }
+                if (isAnimeOrManga) {
                     val countAwareArtworkPrompt = requestedArtworkCount?.let { count ->
                         "anime artwork showing exactly $count characters: $expandedClean"
                     } ?: "anime artwork showing $expandedClean"
                     rawCandidates += WeightedPrompt(countAwareArtworkPrompt, 1.1f)
                 }
-                if (!expandedClean.equals(rawClean, ignoreCase = true)) {
-                    rawCandidates += WeightedPrompt(rawClean, 0.9f)
+                rawCandidates += WeightedPrompt("artwork depicting $rawClean", 1.0f)
+                if (isExpanded && !isAnimeOrManga) {
+                    rawCandidates += WeightedPrompt(expandedClean, 0.9f)
                 }
             } else if (!expandedClean.equals(rawClean, ignoreCase = true)) {
                 rawCandidates += WeightedPrompt("a photo of $expandedClean", 1.4f)

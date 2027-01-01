@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
-import androidx.work.getWorkInfosForUniqueWorkFlow
 import com.inferno.gallery.data.ai.ClipAestheticModelManager
 import com.inferno.gallery.data.ai.AestheticScoreEntity
 import com.inferno.gallery.data.db.DatabaseProvider
