@@ -224,7 +224,7 @@ fun AlbumPickerSheet(
                         ) {
                             AsyncImage(
                                 model = album.coverUri,
-                                contentDescription = album.bucketName,
+                                contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .size(40.dp)
