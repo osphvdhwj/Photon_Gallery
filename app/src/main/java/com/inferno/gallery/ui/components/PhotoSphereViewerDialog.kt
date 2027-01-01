@@ -68,6 +68,7 @@ fun PhotoSphereViewerDialog(
     val context = LocalContext.current
     var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
     var loadFailed by remember(uri) { mutableStateOf(false) }
+    var rendererFailed by remember(uri) { mutableStateOf(false) }
     var glView by remember(uri) { mutableStateOf<PhotoSphereGLView?>(null) }
 
     LaunchedEffect(uri) {
@@ -100,7 +101,7 @@ fun PhotoSphereViewerDialog(
                 val image = bitmap
                 if (image != null) {
                     AndroidView(
-                        factory = { viewContext -> PhotoSphereGLView(viewContext).also { view ->
+                        factory = { viewContext -> PhotoSphereGLView(viewContext) { rendererFailed = true }.also { view ->
                             glView = view
                             view.setBitmap(image)
                         } },
@@ -114,6 +115,13 @@ fun PhotoSphereViewerDialog(
                                 contentDescription = context.getString(R.string.photo_sphere_viewer_title)
                             }
                     )
+                    if (rendererFailed) {
+                        Text(
+                            text = stringResource(R.string.photo_sphere_load_failed),
+                            color = Color.White,
+                            modifier = Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = 0.72f), CircleShape).padding(20.dp)
+                        )
+                    }
                 } else if (!loadFailed) {
                     CircularProgressIndicator(
                         modifier = Modifier.align(Alignment.Center),
@@ -191,8 +199,8 @@ fun PhotoSphereViewerDialog(
     }
 }
 
-private class PhotoSphereGLView(context: Context) : GLSurfaceView(context) {
-    private val sphereRenderer = PhotoSphereRenderer()
+private class PhotoSphereGLView(context: Context, onRendererError: () -> Unit) : GLSurfaceView(context) {
+    private val sphereRenderer = PhotoSphereRenderer { post(onRendererError) }
     private var previousX = 0f
     private var previousY = 0f
     private var previousPinchDistance = 0f
@@ -259,7 +267,7 @@ private class PhotoSphereGLView(context: Context) : GLSurfaceView(context) {
     }
 }
 
-private class PhotoSphereRenderer : GLSurfaceView.Renderer {
+private class PhotoSphereRenderer(private val onRendererError: () -> Unit) : GLSurfaceView.Renderer {
     @Volatile var currentBitmap: Bitmap? = null
     private var textureId = 0
     private var program = 0
@@ -292,6 +300,10 @@ private class PhotoSphereRenderer : GLSurfaceView.Renderer {
         GLES20.glDisable(GLES20.GL_CULL_FACE)
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
         program = createProgram(VERTEX_SHADER, FRAGMENT_SHADER)
+        if (program == 0) {
+            onRendererError()
+            return
+        }
         positionHandle = GLES20.glGetAttribLocation(program, "aPosition")
         texCoordHandle = GLES20.glGetAttribLocation(program, "aTexCoord")
         mvpHandle = GLES20.glGetUniformLocation(program, "uMvp")
@@ -361,24 +373,50 @@ private class PhotoSphereRenderer : GLSurfaceView.Renderer {
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_REPEAT)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
-        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+        try {
+            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+        } catch (_: RuntimeException) {
+            GLES20.glDeleteTextures(1, intArrayOf(textureId), 0)
+            textureId = 0
+            onRendererError()
+        }
     }
 
     private fun createProgram(vertex: String, fragment: String): Int {
         val vertexId = compileShader(GLES20.GL_VERTEX_SHADER, vertex)
+        if (vertexId == 0) return 0
         val fragmentId = compileShader(GLES20.GL_FRAGMENT_SHADER, fragment)
-        return GLES20.glCreateProgram().also {
-            GLES20.glAttachShader(it, vertexId)
-            GLES20.glAttachShader(it, fragmentId)
-            GLES20.glLinkProgram(it)
+        if (fragmentId == 0) {
+            GLES20.glDeleteShader(vertexId)
+            return 0
         }
+        val candidate = GLES20.glCreateProgram()
+        GLES20.glAttachShader(candidate, vertexId)
+        GLES20.glAttachShader(candidate, fragmentId)
+        GLES20.glLinkProgram(candidate)
+        val status = IntArray(1)
+        GLES20.glGetProgramiv(candidate, GLES20.GL_LINK_STATUS, status, 0)
+        GLES20.glDeleteShader(vertexId)
+        GLES20.glDeleteShader(fragmentId)
+        if (status[0] == 0) {
+            GLES20.glDeleteProgram(candidate)
+            return 0
+        }
+        return candidate
     }
 
-    private fun compileShader(type: Int, source: String): Int =
-        GLES20.glCreateShader(type).also {
-            GLES20.glShaderSource(it, source)
-            GLES20.glCompileShader(it)
+    private fun compileShader(type: Int, source: String): Int {
+        val shader = GLES20.glCreateShader(type)
+        GLES20.glShaderSource(shader, source)
+        GLES20.glCompileShader(shader)
+        val status = IntArray(1)
+        GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0)
+        if (status[0] == 0) {
+            GLES20.glDeleteShader(shader)
+            return 0
         }
+        return shader
+    }
 
     private fun buildSphereMesh(slices: Int, stacks: Int): Triple<FloatArray, FloatArray, ShortArray> {
         val vertices = FloatArray((slices + 1) * (stacks + 1) * 3)
