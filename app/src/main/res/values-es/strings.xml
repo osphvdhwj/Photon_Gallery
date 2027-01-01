@@ -611,4 +611,8 @@ No podrás escanear ni agrupar rostros nuevos hasta que lo descargues de nuevo. 
     <string name="viewer_current_item">%1$s, elemento actual</string>
     <string name="badge_360_photo">Foto 360°</string>
     <string name="setting_viewer_filmstrip_title">Tira de miniaturas del visor</string>
+    <string name="photo_sphere_open_viewer">Abrir vista de 360°</string>
+    <string name="photo_sphere_viewer_title">Foto esfera de 360°</string>
+    <string name="photo_sphere_gesture_hint">Arrastra para mirar · Pellizca para ampliar</string>
+    <string name="photo_sphere_load_failed">No se pudo cargar esta foto esfera. Vuelve a abrir la imagen original.</string>
 </resources>
