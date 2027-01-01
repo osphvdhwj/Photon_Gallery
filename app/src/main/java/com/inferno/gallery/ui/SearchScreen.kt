@@ -227,7 +227,7 @@ fun SearchScreen(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             viewModel.updateSearchQuery("")
                         },
-                        modifier = Modifier.size(34.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = ImageVector.vectorResource(R.drawable.ic_ms_close),
@@ -275,7 +275,7 @@ fun SearchScreen(
                             keyboardController?.hide()
                             filterSheetPage = com.inferno.gallery.ui.components.SearchFilterSheetPage.MAIN
                         },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = ImageVector.vectorResource(R.drawable.ic_ms_tune),
@@ -571,7 +571,7 @@ private fun EmptySearchState(
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onRemoveRecentSearch(recentQuery)
                                     },
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(
                                         imageVector = ImageVector.vectorResource(R.drawable.ic_ms_close),
