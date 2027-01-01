@@ -193,7 +193,7 @@ fun PlacesListScreen(
                                         searchFocusRequester.requestFocus()
                                         keyboardController?.show()
                                     },
-                                    modifier = Modifier.size(40.dp),
+                                    modifier = Modifier.size(48.dp),
                                     shape = CircleShape,
                                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -249,7 +249,7 @@ fun PlacesListScreen(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 contentColor = MaterialTheme.colorScheme.onSurface
                             ),
-                            modifier = Modifier.padding(end = 8.dp).size(40.dp)
+                            modifier = Modifier.padding(end = 8.dp).size(48.dp)
                         ) {
                             Icon(
                                 imageVector = ImageVector.vectorResource(
@@ -283,7 +283,7 @@ fun PlacesListScreen(
                         ),
                         modifier = Modifier
                             .padding(end = 10.dp)
-                            .size(40.dp)
+                            .size(48.dp)
                     ) {
                         if (isScanning) {
                             CircularProgressIndicator(
