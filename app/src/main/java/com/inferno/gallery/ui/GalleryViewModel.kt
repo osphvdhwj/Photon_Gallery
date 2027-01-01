@@ -4683,12 +4683,18 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun moveSelectedMediaToPath(targetDirectoryPath: String) {
+    fun moveSelectedMediaToPath(
+        targetDirectoryPath: String,
+        onResult: ((MediaOpResult) -> Unit)? = null
+    ) {
         val selected = _selectedUris.value.toList()
         if (selected.isEmpty()) return
-        moveMediaToPath(selected.map { Uri.parse(it) }, targetDirectoryPath) {
-            clearSelection()
-        }
+        moveMediaToPath(
+            selected.map { Uri.parse(it) },
+            targetDirectoryPath,
+            onComplete = { success -> if (success) clearSelection() },
+            onResult = onResult
+        )
     }
 
     fun copyMedia(
@@ -4758,9 +4764,11 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     fun copySelectedMediaToPath(targetDirectoryPath: String) {
         val selected = _selectedUris.value.toList()
         if (selected.isEmpty()) return
-        copyMediaToPath(selected.map { Uri.parse(it) }, targetDirectoryPath) {
-            clearSelection()
-        }
+        copyMediaToPath(
+            selected.map { Uri.parse(it) },
+            targetDirectoryPath,
+            onComplete = { success -> if (success) clearSelection() }
+        )
     }
 
     fun trashSelectedMedia(uris: List<String>) {
