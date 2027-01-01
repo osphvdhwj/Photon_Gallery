@@ -3853,7 +3853,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                                         if (!searchEngine.isModelDownloaded()) return@async emptyList()
                                         searchEngine.loadTextModel()
                                         val queryVector = searchEngine.encodeText(cleanQuery)
-                                        val scored = ArrayList<Pair<Long, Float>>()
+                                        val scored = com.inferno.gallery.data.ai.SemanticSearchScorer.newAccumulator()
                                         var afterMediaId = Long.MIN_VALUE
                                         while (true) {
                                             val page = database.embeddingDao().getEmbeddingsPage(
@@ -3862,7 +3862,10 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                                             )
                                             if (page.isEmpty()) break
                                             page.forEach { record ->
-                                                scored += record.mediaId to searchEngine.dotProduct(queryVector, record.embedding)
+                                                scored.add(
+                                                    record.mediaId,
+                                                    searchEngine.dotProduct(queryVector, record.embedding)
+                                                )
                                             }
                                             searchedCount += page.size
                                             afterMediaId = page.last().mediaId
@@ -3870,7 +3873,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                                         }
                                         if (scored.isEmpty()) return@async emptyList()
                                         com.inferno.gallery.data.ai.SemanticSearchScorer.filterMatches(
-                                            scored = scored,
+                                            accumulator = scored,
                                             query = cleanQuery,
                                             profile = com.inferno.gallery.data.ai.SearchScorerProfile.CLIP
                                         )
@@ -3885,7 +3888,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                                             // the image encoder to avoid pinning its larger working set.
                                             gemmaEngine.releaseMediaEncoders()
                                         } ?: return@async emptyList()
-                                        val scored = ArrayList<Pair<Long, Float>>()
+                                        val scored = com.inferno.gallery.data.ai.SemanticSearchScorer.newAccumulator()
                                         var afterMediaId = Long.MIN_VALUE
                                         while (true) {
                                             val page = database.gemma2EmbeddingDao().getEmbeddingsPage(
@@ -3894,7 +3897,10 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                                             )
                                             if (page.isEmpty()) break
                                             page.forEach { record ->
-                                                scored += record.mediaId to gemmaEngine.dotProduct(queryVector, record.embedding)
+                                                scored.add(
+                                                    record.mediaId,
+                                                    gemmaEngine.dotProduct(queryVector, record.embedding)
+                                                )
                                             }
                                             searchedCount += page.size
                                             afterMediaId = page.last().mediaId
@@ -3902,7 +3908,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                                         }
                                         if (scored.isEmpty()) return@async emptyList()
                                         com.inferno.gallery.data.ai.SemanticSearchScorer.filterMatches(
-                                            scored = scored,
+                                            accumulator = scored,
                                             query = cleanQuery,
                                             profile = com.inferno.gallery.data.ai.SearchScorerProfile.GEMMA2
                                         )
