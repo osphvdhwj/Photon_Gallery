@@ -51,7 +51,7 @@ class SemanticSearchScoringTest {
         val scored = mutableListOf(
             1L to 0.295f,
             2L to 0.256f,
-            3L to 0.250f,
+            3L to 0.260f,
             4L to 0.242f,
             5L to 0.231f,
             6L to 0.222f
