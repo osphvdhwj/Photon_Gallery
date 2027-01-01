@@ -3383,30 +3383,30 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         val generation = geotaggedMediaLoadGeneration.incrementAndGet()
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val entities = database.mediaDao().getGeotaggedMedia()
+                val rows = database.mediaDao().getGeotaggedMediaRows()
                 // This StateFlow uses WhileSubscribed and may still hold its initial
                 // empty value when Places is the only active screen. Read DataStore
                 // directly so excluded albums are always respected here.
                 val excluded = settingsRepository.excludedFoldersFlow.first()
-                val items = entities
+                val items = rows
                     .filter { !excluded.contains(it.bucketName) && it.bucketName != BucketNames.TRASH }
-                    .map { entity ->
-                        val uri = Uri.parse(entity.uriString)
+                    .map { row ->
+                        val uri = Uri.parse(row.uriString)
                         GalleryItem(
-                            id = entity.id.toString(),
+                            id = row.id.toString(),
                             uri = uri,
-                            bucketName = entity.bucketName,
-                            dateAdded = entity.dateAdded,
-                            size = entity.size,
-                            name = entity.name,
-                            dateModified = entity.dateModified,
-                            path = entity.filePath,
-                            isVideo = entity.isVideo,
-                            durationMs = entity.durationMs,
+                            bucketName = row.bucketName,
+                            dateAdded = row.dateAdded,
+                            size = row.size,
+                            name = row.name,
+                            dateModified = row.dateModified,
+                            path = row.filePath,
+                            isVideo = row.isVideo,
+                            durationMs = row.durationMs,
                             localExists = true,
-                            resolvedUri = resolveFileUri(uri, entity.filePath, entity.bucketName),
-                            latitude = entity.latitude,
-                            longitude = entity.longitude
+                            resolvedUri = resolveFileUri(uri, row.filePath, row.bucketName),
+                            latitude = row.latitude,
+                            longitude = row.longitude
                         )
                     }
                 // A slower earlier query must not overwrite a newer screen refresh.
