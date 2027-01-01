@@ -1045,6 +1045,31 @@ private fun SearchResultsList(
         merged
     }
 
+    val visibleSearchSelectionUris = remember(
+        selectedFilter, unifiedResults, ocrItems, nameItems, formatItems,
+        allSemanticItems, albumMedia, locItems, dateItems
+    ) {
+        val visibleItems = when (selectedFilter) {
+            "ALL" -> unifiedResults
+            "OCR" -> ocrItems
+            "NAME" -> nameItems
+            "FORMAT" -> formatItems
+            "SEMANTIC" -> allSemanticItems
+            "ALBUM" -> albumMedia
+            "LOCATION" -> locItems
+            "DATE" -> dateItems
+            else -> emptyList()
+        }
+        visibleItems.map { it.uri.toString() }.toSet()
+    }
+
+    androidx.compose.runtime.LaunchedEffect(visibleSearchSelectionUris) {
+        viewModel.setSearchSelectionScope(visibleSearchSelectionUris)
+    }
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.setSearchSelectionScope(null) }
+    }
+
     val screenWidthDp = com.inferno.gallery.ui.utils.rememberScreenWidthDp()
     val searchCols = com.inferno.gallery.ui.utils.ResponsiveLayoutHelper.adaptiveMediaGridColumns(4, screenWidthDp)
     val searchSpacing = if (screenWidthDp >= 600) 5.dp else 2.dp
