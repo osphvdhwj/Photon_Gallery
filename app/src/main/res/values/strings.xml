@@ -2284,4 +2284,8 @@ You will not be able to scan new photos for text until you download them again. 
     <string name="indexing_progress">Indexing media: %1$d / %2$d</string>
     <string name="exif_reveal_invisible_chars">Reveal hidden characters</string>
     <string name="exif_hide_invisible_chars">Hide hidden characters</string>
+    <string name="photo_sphere_open_viewer">Open 360° view</string>
+    <string name="photo_sphere_viewer_title">360° Photo Sphere</string>
+    <string name="photo_sphere_gesture_hint">Drag to look around · Pinch to zoom</string>
+    <string name="photo_sphere_load_failed">Couldn’t load this Photo Sphere. Try opening the original image again.</string>
 </resources>
