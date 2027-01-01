@@ -196,7 +196,10 @@ object VideoMontageEngine {
                     val offsetMs = clipStartOffsetsMs[index]
                     if (offsetMs > 0L) {
                         EditedMediaItemSequence(
-                            listOf(createGapPlaceholderItem(placeholder, offsetMs), editedItems[index])
+                            listOf(
+                                createGapPlaceholderItem(placeholder, offsetMs, outputSize),
+                                editedItems[index]
+                            )
                         )
                     } else {
                         EditedMediaItemSequence(listOf(editedItems[index]))
@@ -676,13 +679,30 @@ private fun createBlackGapPlaceholder(cacheDir: File): File {
 }
 
 @OptIn(UnstableApi::class)
-private fun createGapPlaceholderItem(file: File, durationMs: Long): EditedMediaItem {
+private fun createGapPlaceholderItem(
+    file: File,
+    durationMs: Long,
+    outputSize: Pair<Int, Int>?
+): EditedMediaItem {
     val mediaItem = MediaItem.Builder()
         .setUri(Uri.fromFile(file))
         .setImageDurationMs(durationMs)
         .build()
+    val placeholderEffects = outputSize?.takeIf { it.first > 0 && it.second > 0 }?.let { size ->
+        Effects(
+            emptyList(),
+            listOf(
+                Presentation.createForWidthAndHeight(
+                    size.first,
+                    size.second,
+                    Presentation.LAYOUT_SCALE_TO_FIT
+                )
+            )
+        )
+    }
     return EditedMediaItem.Builder(mediaItem)
         .setRemoveAudio(true)
+        .apply { if (placeholderEffects != null) setEffects(placeholderEffects) }
         .build()
 }
 
