@@ -582,7 +582,7 @@ fun ToolSearchSheet(
                             enter = fadeIn(),
                             exit = fadeOut()
                         ) {
-                            IconButton(onClick = { searchQuery = "" }) {
+                            IconButton(onClick = { searchQuery = "" }, modifier = Modifier.size(48.dp)) {
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_ms_thin_close),
                                     contentDescription = stringResource(R.string.cd_clear_search),
