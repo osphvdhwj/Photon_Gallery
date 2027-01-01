@@ -747,7 +747,7 @@ fun VideoTrimmerScreen(
         crop = cropRect,
         colorAdjustments = colorAdjustments,
         audioVolume = audioVolume
-    ) || isAdjustChanged || abs(straightenDegrees) > 0.01f
+    ) || !colorAdjustments.isNeutral || selectedFilter != VideoFilterPreset.NONE || overlayText.isNotBlank() || abs(straightenDegrees) > 0.01f
 
     val flipHLabel = stringResource(R.string.video_trim_flip_h)
     val flipVLabel = stringResource(R.string.video_trim_flip_v)
