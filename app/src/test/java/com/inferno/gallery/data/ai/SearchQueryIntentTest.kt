@@ -17,7 +17,7 @@ class SearchQueryIntentTest {
 
     @Test
     fun ignoresUnsupportedOrAmbiguousCounts() {
-        assertEquals(null, SearchQueryIntent.parse("three people at a park").requestedPersonCount)
+        assertEquals(null, SearchQueryIntent.parse("several people at a park").requestedPersonCount)
         assertEquals(null, SearchQueryIntent.parse("show 25 people").requestedPersonCount)
         assertEquals(null, SearchQueryIntent.parse("3 cars").requestedPersonCount)
     }
