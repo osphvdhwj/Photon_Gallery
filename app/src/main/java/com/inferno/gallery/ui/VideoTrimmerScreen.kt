@@ -205,7 +205,7 @@ fun VideoTrimmerScreen(
     var externalAudioUri by remember(videoUri) { mutableStateOf<Uri?>(null) }
     var externalAudioName by remember(videoUri) { mutableStateOf<String?>(null) }
     var externalAudioVolume by remember { mutableFloatStateOf(1.0f) }
-    var montageFadeEnabled by remember(videoUri) { mutableStateOf(false) }
+    var montageCrossfadeEnabled by remember(videoUri) { mutableStateOf(false) }
     val drawingStrokes = remember(videoUri) { mutableStateListOf<VideoDrawStroke>() }
     var currentDrawPoints by remember(videoUri) { mutableStateOf<List<VideoDrawPoint>>(emptyList()) }
     var isDrawingMode by remember { mutableStateOf(false) }
@@ -735,7 +735,7 @@ fun VideoTrimmerScreen(
                     externalAudioUri = externalAudioUri,
                     externalAudioVolume = externalAudioVolume,
                     drawingStrokes = drawingStrokes.toList(),
-                    fadeDurationMs = if (montageFadeEnabled) 350L else 0L,
+                    fadeDurationMs = if (montageCrossfadeEnabled) 350L else 0L,
                     onProgress = { progress -> trimProgress = progress }
                 )
             } catch (ce: CancellationException) {
@@ -1543,9 +1543,9 @@ fun VideoTrimmerScreen(
                                             onClick = { launchMontage() }
                                         )
                                         CompactActionChip(
-                                            label = if (montageFadeEnabled) "Crossfade on" else "Crossfade off",
+                                            label = if (montageCrossfadeEnabled) "Crossfade on" else "Crossfade off",
                                             enabled = !isTrimming,
-                                            onClick = { montageFadeEnabled = !montageFadeEnabled }
+                                            onClick = { montageCrossfadeEnabled = !montageCrossfadeEnabled }
                                         )
                                         Text(
                                             "Current edits applied · smooth video and audio crossfades",
