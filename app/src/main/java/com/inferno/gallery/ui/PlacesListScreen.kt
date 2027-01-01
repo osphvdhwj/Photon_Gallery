@@ -49,6 +49,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -95,6 +97,14 @@ fun PlacesListScreen(
     val gpsScanState by viewModel.gpsScanState.collectAsState()
     val haptic = LocalHapticFeedback.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val searchFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(isPlaceSearchActive) {
+        if (isPlaceSearchActive) {
+            searchFocusRequester.requestFocus()
+            keyboardController?.show()
+        }
+    }
     val numberFormat = remember { NumberFormat.getIntegerInstance() }
     var sortMode by rememberSaveable { mutableStateOf(PlacesSortMode.MOST_PHOTOS) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
@@ -145,7 +155,7 @@ fun PlacesListScreen(
                             textStyle = MaterialTheme.typography.titleMedium.copy(
                                 color = MaterialTheme.colorScheme.onSurface
                             ),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().focusRequester(searchFocusRequester),
                             decorationBox = { innerTextField ->
                                 Box(contentAlignment = Alignment.CenterStart) {
                                     if (placeSearchQuery.isEmpty()) {
