@@ -1,5 +1,6 @@
 package com.inferno.gallery.workers
 
+import com.inferno.gallery.data.SmartSearchBackend
 import com.inferno.gallery.data.db.MediaEmbeddingEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,6 +10,15 @@ import java.io.FileNotFoundException
 import java.io.IOException
 
 class WorkerReliabilityTest {
+
+    @Test
+    fun smartSearchBackendFromId_restoresPersistedBackendAndFallsBackSafely() {
+        assertEquals(SmartSearchBackend.MOBILECLIP2, SmartSearchBackend.fromId(null))
+        assertEquals(SmartSearchBackend.MOBILECLIP2, SmartSearchBackend.fromId("unknown"))
+        assertEquals(SmartSearchBackend.MOBILECLIP2, SmartSearchBackend.fromId(" MOBILECLIP2 "))
+        assertEquals(SmartSearchBackend.EMBEDDING_GEMMA2, SmartSearchBackend.fromId("embedding_gemma2"))
+        assertEquals(SmartSearchBackend.EMBEDDING_GEMMA2, SmartSearchBackend.fromId("EMBEDDING_GEMMA2"))
+    }
 
     @Test
     fun ocrEmptyFtsRecovery_triggersAtMostOnceAndNeverLoopsOnTextlessGalleries() {
