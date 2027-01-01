@@ -14,7 +14,8 @@ class EmbeddingConverterTest {
     @Test
     fun roundTripsFloatVectorsUsingLittleEndianStorage() {
         val expected = floatArrayOf(0.25f, -0.5f, 1.0f, 0.0f)
-        assertArrayEquals(expected, converter.toFloatArray(converter.toByteArray(expected)), 0f)
+        val actual = converter.toFloatArray(converter.toByteArray(expected))!!
+        assertArrayEquals(expected, actual, 0f)
     }
 
     @Test
