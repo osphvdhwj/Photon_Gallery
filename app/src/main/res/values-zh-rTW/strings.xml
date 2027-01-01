@@ -2024,4 +2024,13 @@
     <string name="indexing_channel_name">索引進度</string>
     <string name="indexing_channel_desc">顯示相片索引的進度</string>
     <string name="indexing_progress">正在建立媒體索引：%1$d / %2$d</string>
+    <string name="setting_viewer_filmstrip_sub">在檢視器底部顯示縮圖列，方便快速切換照片和影片。</string>
+    <string name="viewer_scan_codes">掃描 QR Code 或條碼連結</string>
+    <string name="viewer_scanning_codes">正在掃描…</string>
+    <string name="viewer_scan_failed">無法掃描此圖片</string>
+    <string name="viewer_scan_no_links">找不到 QR Code 或條碼連結</string>
+    <string name="viewer_detected_links_title">偵測到的連結</string>
+    <string name="viewer_detected_links_description">選擇連結以在對應的應用程式中開啟。</string>
+    <string name="viewer_link_no_handler">沒有應用程式可以開啟此連結</string>
+    <string name="viewer_current_item">%1$s，目前項目</string>
 </resources>
