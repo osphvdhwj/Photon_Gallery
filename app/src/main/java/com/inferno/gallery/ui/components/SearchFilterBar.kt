@@ -260,6 +260,7 @@ fun ActiveSearchFilterStrip(
                         onClearAll()
                     },
                     shape = ShapeFull,
+                    modifier = Modifier.heightIn(min = 48.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                 ) {
@@ -1028,7 +1029,8 @@ private fun ActiveFilterPill(
         onClick = onClick,
         shape = ShapeFull,
         color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = Modifier.heightIn(min = 48.dp)
     ) {
         Row(
             modifier = Modifier.padding(start = 11.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
@@ -1048,7 +1050,7 @@ private fun ActiveFilterPill(
             )
             Box(
                 modifier = Modifier
-                    .size(20.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onClear),
                 contentAlignment = Alignment.Center
@@ -1086,7 +1088,9 @@ private fun SelectableFilterPill(
         shape = ShapeFull,
         color = bg,
         contentColor = fg,
-        modifier = Modifier.semantics { this.selected = selected }
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .semantics { this.selected = selected }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
