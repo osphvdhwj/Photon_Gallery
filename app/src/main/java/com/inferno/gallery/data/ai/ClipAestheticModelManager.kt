@@ -46,6 +46,9 @@ object ClipAestheticModelManager {
             val destination = modelFile(context)
             destination.parentFile?.mkdirs()
             val temporary = File(destination.parentFile, destination.name + ".part")
+            if (temporary.exists() && !temporary.delete()) {
+                throw IllegalStateException("Could not clear an incomplete previous model download")
+            }
             val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 20_000
                 readTimeout = 90_000
@@ -90,6 +93,7 @@ object ClipAestheticModelManager {
                 destination
             } finally {
                 connection.disconnect()
+                if (temporary.exists()) temporary.delete()
             }
         }
     }
@@ -117,25 +121,31 @@ class ClipAestheticScorer internal constructor(
     }
 
     fun score(bitmap: Bitmap): Float {
+        require(!bitmap.isRecycled) { "Cannot score a recycled bitmap" }
+        require(bitmap.width > 0 && bitmap.height > 0) { "Cannot score an empty bitmap" }
         val resized = if (bitmap.width == 224 && bitmap.height == 224) {
             bitmap
         } else {
             Bitmap.createScaledBitmap(bitmap, 224, 224, true)
         }
-        val input = ByteBuffer.allocateDirect(224 * 224 * 3 * 4).order(ByteOrder.nativeOrder())
-        for (y in 0 until 224) {
-            for (x in 0 until 224) {
-                val pixel = resized.getPixel(x, y)
-                input.putFloat(((pixel shr 16) and 0xFF) / 255f)
-                input.putFloat(((pixel shr 8) and 0xFF) / 255f)
-                input.putFloat((pixel and 0xFF) / 255f)
+        try {
+            val input = ByteBuffer.allocateDirect(224 * 224 * 3 * 4).order(ByteOrder.nativeOrder())
+            for (y in 0 until 224) {
+                for (x in 0 until 224) {
+                    val pixel = resized.getPixel(x, y)
+                    input.putFloat(((pixel shr 16) and 0xFF) / 255f)
+                    input.putFloat(((pixel shr 8) and 0xFF) / 255f)
+                    input.putFloat((pixel and 0xFF) / 255f)
+                }
             }
+            input.rewind()
+            val output = Array(1) { FloatArray(1) }
+            interpreter.run(input, output)
+            return output[0][0].takeIf { it.isFinite() }?.coerceIn(1f, 10f)
+                ?: throw IllegalStateException("Aesthetic model returned a non-finite score")
+        } finally {
+            if (resized !== bitmap && !resized.isRecycled) resized.recycle()
         }
-        input.rewind()
-        val output = Array(1) { FloatArray(1) }
-        interpreter.run(input, output)
-        if (resized !== bitmap) resized.recycle()
-        return output[0][0].coerceIn(1f, 10f)
     }
 
     private fun decodeCenterCrop(uri: Uri): Bitmap {
