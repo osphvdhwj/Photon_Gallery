@@ -2,8 +2,33 @@ package com.inferno.gallery.ui.video
 
 import android.content.ContentValues
 import android.content.Context
+import android.graphics.Color
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.MediaStore
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.SonicAudioProcessor
+import androidx.media3.effect.Brightness
+import androidx.media3.effect.Contrast
+import androidx.media3.effect.ConvolutionFunction1D
+import androidx.media3.effect.Crop
+import androidx.media3.effect.Effect
+import androidx.media3.effect.HslAdjustment
+import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.Presentation
+import androidx.media3.effect.RgbAdjustment
+import androidx.media3.effect.ScaleAndRotateTransformation
+import androidx.media3.effect.SeparableConvolution
+import androidx.media3.effect.SpeedChangeEffect
+import androidx.media3.effect.StaticOverlaySettings
+import androidx.media3.effect.TextOverlay
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.Transformer
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.MediaItem
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
@@ -14,6 +39,8 @@ import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.google.common.collect.ImmutableList
 import com.inferno.gallery.data.MediaSyncEngine
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CompletableDeferred
@@ -28,6 +55,17 @@ object VideoMontageEngine {
     suspend fun concatenate(
         context: Context,
         sourceUris: List<Uri>,
+        muteAudio: Boolean = false,
+        speed: Float = 1f,
+        rotationDegreesCw: Int = 0,
+        straightenDegrees: Float = 0f,
+        flipHorizontal: Boolean = false,
+        flipVertical: Boolean = false,
+        crop: VideoCropRect = VideoCropRect(),
+        colorAdjustments: VideoColorAdjustments = VideoColorAdjustments(),
+        audioVolume: Float = 1f,
+        resolution: VideoExportResolution = VideoExportResolution.ORIGINAL,
+        overlayText: String? = null,
         onProgress: (Float) -> Unit = {}
     ): Result<Uri> {
         if (sourceUris.size < 2) {
@@ -35,9 +73,25 @@ object VideoMontageEngine {
         }
 
         val resolver = context.contentResolver
-        val tempFile = File(context.cacheDir, "photon_montage_${System.currentTimeMillis()}.mp4")
-        val editedItems = sourceUris.distinct().map { uri ->
-            EditedMediaItem.Builder(MediaItem.fromUri(uri)).build()
+        val tempFile = File.createTempFile("photon_montage_", ".mp4", context.cacheDir)
+        val editedItems = withContext(Dispatchers.IO) {
+            sourceUris.distinct().map { uri ->
+                createEditedItem(
+                    context = context.applicationContext,
+                    uri = uri,
+                    muteAudio = muteAudio,
+                    speed = speed,
+                    rotationDegreesCw = rotationDegreesCw,
+                    straightenDegrees = straightenDegrees,
+                    flipHorizontal = flipHorizontal,
+                    flipVertical = flipVertical,
+                    crop = crop,
+                    colorAdjustments = colorAdjustments,
+                    audioVolume = audioVolume,
+                    resolution = resolution,
+                    overlayText = overlayText
+                )
+            }
         }
         if (editedItems.size < 2) {
             return Result.failure(IllegalArgumentException("Select at least two different videos"))
@@ -137,5 +191,180 @@ object VideoMontageEngine {
             }
             withContext(NonCancellable + Dispatchers.IO) { tempFile.delete() }
         }
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun createEditedItem(
+        context: Context,
+        uri: Uri,
+        muteAudio: Boolean,
+        speed: Float,
+        rotationDegreesCw: Int,
+        straightenDegrees: Float,
+        flipHorizontal: Boolean,
+        flipVertical: Boolean,
+        crop: VideoCropRect,
+        colorAdjustments: VideoColorAdjustments,
+        audioVolume: Float,
+        resolution: VideoExportResolution,
+        overlayText: String?
+    ): EditedMediaItem {
+        val videoEffects = mutableListOf<Effect>()
+        val audioProcessors = mutableListOf<AudioProcessor>()
+        val normalizedRotation = ((rotationDegreesCw % 360) + 360) % 360
+        val safeStraighten = straightenDegrees.coerceIn(-15f, 15f)
+
+        val dimensions = readDisplayDimensions(context, uri)
+        if (normalizedRotation != 0 || abs(safeStraighten) > 0.01f || flipHorizontal || flipVertical) {
+            val scaleX = if (flipHorizontal) -1f else 1f
+            val scaleY = if (flipVertical) -1f else 1f
+            val straightenScale = (1.0 / cos(kotlin.math.abs(Math.toRadians(safeStraighten.toDouble()))))
+                .toFloat().coerceIn(1f, 1.12f)
+            videoEffects.add(
+                ScaleAndRotateTransformation.Builder()
+                    .setScale(scaleX * straightenScale, scaleY * straightenScale)
+                    .setRotationDegrees(VideoTrimMath.toMedia3RotationCcw(normalizedRotation) - safeStraighten)
+                    .build()
+            )
+        }
+
+        val safeCrop = crop.normalized()
+        if (!safeCrop.isUncropped) {
+            val ndc = VideoTrimMath.toMedia3CropNdc(safeCrop)
+            videoEffects.add(Crop(ndc[0], ndc[1], ndc[2], ndc[3]))
+        }
+
+        val brightness = colorAdjustments.brightness.coerceIn(-0.8f, 0.8f)
+        val contrast = colorAdjustments.contrast.coerceIn(-0.8f, 0.8f)
+        val saturation = colorAdjustments.saturation.coerceIn(-1f, 1f)
+        if (abs(brightness) >= 0.01f) videoEffects.add(Brightness(brightness * 0.5f))
+        if (abs(contrast) >= 0.01f) videoEffects.add(Contrast(contrast))
+        if (abs(saturation) >= 0.01f) {
+            videoEffects.add(HslAdjustment.Builder().adjustSaturation(saturation * 100f).build())
+        }
+
+        val warmth = colorAdjustments.temperature.coerceIn(-0.5f, 0.5f)
+        val tint = colorAdjustments.tint.coerceIn(-0.5f, 0.5f)
+        if (abs(warmth) >= 0.01f || abs(tint) >= 0.01f) {
+            videoEffects.add(
+                RgbAdjustment.Builder()
+                    .setRedScale((1f + warmth * 0.22f + tint * 0.10f).coerceAtLeast(0.1f))
+                    .setGreenScale((1f + warmth * 0.015f - tint * 0.16f).coerceAtLeast(0.1f))
+                    .setBlueScale((1f - warmth * 0.22f + tint * 0.10f).coerceAtLeast(0.1f))
+                    .build()
+            )
+        }
+        val sharpness = colorAdjustments.sharpness.coerceIn(0f, 1f)
+        if (sharpness >= 0.01f) videoEffects.add(MontageSharpenConvolution(sharpness))
+
+        val targetResolution = VideoTrimMath.computeTargetResolution(
+            sourceWidth = dimensions.first,
+            sourceHeight = dimensions.second,
+            rotationDegreesCw = normalizedRotation,
+            preset = resolution,
+            crop = safeCrop
+        )
+        if (targetResolution != null) {
+            videoEffects.add(
+                Presentation.createForWidthAndHeight(
+                    targetResolution.first,
+                    targetResolution.second,
+                    Presentation.LAYOUT_SCALE_TO_FIT
+                )
+            )
+        }
+
+        val safeText = overlayText?.trim()?.take(80)
+        if (!safeText.isNullOrEmpty()) {
+            val styledText = SpannableString(safeText).apply {
+                setSpan(ForegroundColorSpan(Color.WHITE), 0, length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(BackgroundColorSpan(Color.argb(150, 0, 0, 0)), 0, length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            val settings = StaticOverlaySettings.Builder()
+                .setOverlayFrameAnchor(0f, -0.82f)
+                .setBackgroundFrameAnchor(0f, -0.82f)
+                .setScale(0.65f, 0.65f)
+                .build()
+            videoEffects.add(OverlayEffect(ImmutableList.of(TextOverlay.createStaticTextOverlay(styledText, settings))))
+        }
+
+        val safeSpeed = speed.coerceIn(0.25f, 4f)
+        if (abs(safeSpeed - 1f) > 0.01f) {
+            videoEffects.add(SpeedChangeEffect(safeSpeed))
+            if (!muteAudio) {
+                audioProcessors.add(SonicAudioProcessor().apply {
+                    setSpeed(safeSpeed)
+                    setPitch(1f)
+                })
+            }
+        }
+        val safeGain = audioVolume.coerceIn(0f, 1.5f)
+        if (!muteAudio && abs(safeGain - 1f) > 0.01f) {
+            audioProcessors.add(MontageVolumeAudioProcessor(safeGain))
+        }
+
+        val effects = if (videoEffects.isEmpty() && audioProcessors.isEmpty()) {
+            Effects.EMPTY
+        } else {
+            Effects(audioProcessors, videoEffects)
+        }
+        return EditedMediaItem.Builder(MediaItem.fromUri(uri))
+            .setRemoveAudio(muteAudio)
+            .setEffects(effects)
+            .build()
+    }
+
+    private fun readDisplayDimensions(context: Context, uri: Uri): Pair<Int, Int> {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(context, uri)
+            val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+            val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+            val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            if (rotation == 90 || rotation == 270) height to width else width to height
+        } catch (_: Throwable) {
+            0 to 0
+        } finally {
+            try { retriever.release() } catch (_: Throwable) {}
+        }
+    }
+}
+
+@OptIn(UnstableApi::class)
+@androidx.annotation.RequiresApi(26)
+private class MontageSharpenConvolution(private val amount: Float) : SeparableConvolution() {
+    override fun getConvolution(presentationTimeUs: Long): ConvolutionFunction1D {
+        val edge = amount.coerceIn(0f, 1f) * 0.075f
+        val center = 1f + 2f * edge
+        return object : ConvolutionFunction1D {
+            override fun domainStart() = -1.5f
+            override fun domainEnd() = 1.5f
+            override fun value(samplePosition: Float) = when {
+                kotlin.math.abs(samplePosition) < 0.5f -> center
+                kotlin.math.abs(samplePosition) < 1.5f -> -edge
+                else -> 0f
+            }
+        }
+    }
+}
+
+@OptIn(UnstableApi::class)
+private class MontageVolumeAudioProcessor(private val gain: Float) : androidx.media3.common.audio.BaseAudioProcessor() {
+    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat =
+        if (inputAudioFormat.encoding == androidx.media3.common.C.ENCODING_PCM_16BIT) {
+            inputAudioFormat
+        } else {
+            AudioProcessor.AudioFormat.NOT_SET
+        }
+
+    override fun queueInput(inputBuffer: java.nio.ByteBuffer) {
+        val remaining = inputBuffer.remaining()
+        if (remaining == 0) return
+        val output = replaceOutputBuffer(remaining)
+        while (inputBuffer.remaining() >= 2) {
+            val sample = inputBuffer.getShort().toInt()
+            output.putShort((sample * gain).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
+        }
+        output.flip()
     }
 }
