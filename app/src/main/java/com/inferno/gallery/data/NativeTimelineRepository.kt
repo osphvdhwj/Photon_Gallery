@@ -143,10 +143,7 @@ class NativeTimelineRepository(
 
     private val invalidationObserver = object : InvalidationTracker.Observer("core_media", "vault_media") {
         override fun onInvalidated(tables: Set<String>) {
-            reloadJob?.cancel()
-            reloadJob = scope.launch(ioDispatcher) {
-                reload()
-            }
+            scheduleReload()
         }
     }
 
@@ -156,8 +153,17 @@ class NativeTimelineRepository(
         } catch (_: Exception) {
             // Allows test environments with fake/mock databases
         }
+        scheduleReload()
+    }
+
+    @Synchronized
+    private fun scheduleReload() {
+        // Advance ownership before cancelling the old job so it cannot publish stale
+        // results even if its blocking SQLite query returns before the replacement starts.
+        val generation = reloadGeneration.incrementAndGet()
+        reloadJob?.cancel()
         reloadJob = scope.launch(ioDispatcher) {
-            reload()
+            reload(generation)
         }
     }
 
@@ -168,10 +174,7 @@ class NativeTimelineRepository(
     fun setBucket(bucket: String?) {
         if (_currentBucket.value != bucket) {
             _currentBucket.value = bucket
-            reloadJob?.cancel()
-            reloadJob = scope.launch(ioDispatcher) {
-                reload()
-            }
+            scheduleReload()
         }
     }
 
@@ -179,10 +182,7 @@ class NativeTimelineRepository(
         if (_sortOrder.value != order) {
             bucketCache.clear()
             _sortOrder.value = order
-            reloadJob?.cancel()
-            reloadJob = scope.launch(ioDispatcher) {
-                reload()
-            }
+            scheduleReload()
         }
     }
 
@@ -193,10 +193,7 @@ class NativeTimelineRepository(
             }
             _currentBucket.value = bucket
             _sortOrder.value = order
-            reloadJob?.cancel()
-            reloadJob = scope.launch(ioDispatcher) {
-                reload()
-            }
+            scheduleReload()
         }
     }
 
@@ -256,8 +253,11 @@ class NativeTimelineRepository(
         }
     }
 
-    suspend fun refresh() = withContext(ioDispatcher) {
-        reload()
+    suspend fun refresh() {
+        val generation = reloadGeneration.incrementAndGet()
+        withContext(ioDispatcher) {
+            reload(generation)
+        }
     }
 
     /**
@@ -506,8 +506,7 @@ class NativeTimelineRepository(
         fetchTimelineItemsDirect(bucket, sortOrder, filterIndex, viewMode, excluded, favIds, ftsIds, smartIds)
     }
 
-    private suspend fun reload() {
-        val generation = reloadGeneration.incrementAndGet()
+    private suspend fun reload(generation: Long) {
         _isLoading.value = true
         try {
             val targetBucket = _currentBucket.value
