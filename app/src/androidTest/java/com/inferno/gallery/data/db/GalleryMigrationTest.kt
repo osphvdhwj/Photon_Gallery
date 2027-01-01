@@ -358,6 +358,27 @@ class GalleryMigrationTest {
         }
     }
 
+    @Test
+    fun everyExportedSchemaVersionMigratesTo35AndValidates() {
+        // Version 15 has no exported Room schema asset. Exercise every other
+        // checked-in historical schema so migration paths cannot silently rot.
+        val exportedVersions = (8..14).toList() + (16..35).toList()
+        exportedVersions.forEach { startVersion ->
+            val databaseName = "gallery-migration-${startVersion}-to-35.db"
+            helper.createDatabase(databaseName, startVersion).use { }
+            helper.runMigrationsAndValidate(
+                databaseName,
+                35,
+                true,
+                *DatabaseProvider.allMigrations()
+            ).use { db ->
+                assertTableExists(db, "aesthetic_scores")
+                assertTableExists(db, "cloud_media")
+                assertTableExists(db, "cloud_transfer_queue")
+            }
+        }
+    }
+
     private fun columnNames(db: SupportSQLiteDatabase, table: String): Set<String> {
         val names = mutableSetOf<String>()
         db.query("PRAGMA table_info(`$table`)").use { cursor ->
