@@ -93,7 +93,9 @@ class LocalMediaRepository(
          * an OEM MediaProvider reset `MEDIA_TYPE` to `0`.
          */
         internal fun buildMediaSyncSelection(folderName: String?): String? {
-            val baseSelection = "${MediaStore.Files.FileColumns.MEDIA_TYPE} IN (${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE}, ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO})"
+            // Some OEM MediaProviders leave MEDIA_TYPE at NONE for downloaded media
+            // while still exposing a reliable image/* or video/* MIME type.
+            val baseSelection = "(${MediaStore.Files.FileColumns.MEDIA_TYPE} IN (${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE}, ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO}) OR ${MediaStore.MediaColumns.MIME_TYPE} LIKE 'image/%' OR ${MediaStore.MediaColumns.MIME_TYPE} LIKE 'video/%')"
             return when {
                 folderName == "Trash" -> null // Don't filter by MEDIA_TYPE because trashed files often have MEDIA_TYPE reset to 0 in MediaStore.Files
                 folderName == BucketNames.FAVORITES || folderName == "Favorites" -> "$baseSelection AND ${MediaStore.MediaColumns.IS_FAVORITE} = 1"
@@ -386,7 +388,9 @@ class LocalMediaRepository(
                         isVideo = decision.isVideo
                         uriKind = decision.uriKind
                     } else {
-                        isVideo = mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
+                        // Do not assume every OEM populated MEDIA_TYPE correctly for
+                        // downloaded files. Fall back to MIME type and known media suffixes.
+                        isVideo = classifyTrashedMedia(mediaType, mimeType, name, path) ?: continue
                         uriKind = if (isVideo) TrashedUriKind.VIDEO else TrashedUriKind.IMAGE
                     }
 
