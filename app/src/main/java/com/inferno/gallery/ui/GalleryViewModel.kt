@@ -3915,8 +3915,33 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
 
                                 val matched = scoringResult.matches
                                 if (matched.isNotEmpty()) {
-                                    val matchMap = matched.associateBy { it.mediaId }
-                                    val matchedIds = matched.map { it.mediaId }
+                                    val queryIntent = com.inferno.gallery.data.ai.SearchQueryIntent.parse(cleanQuery)
+                                    val rankedMatches = if (
+                                        queryIntent.requestedPersonCount != null && !queryIntent.isArtworkQuery
+                                    ) {
+                                        // Face rows are local, opt-in index metadata. Missing face rows are
+                                        // treated as unknown rather than as zero people, so partial indexing
+                                        // never silently removes otherwise valid semantic matches.
+                                        val faceCounts = withContext(Dispatchers.IO) {
+                                            database.faceDao()
+                                                .getFaceCountsForMediaIdsChunked(matched.map { it.mediaId })
+                                                .associate { it.mediaId to it.faceCount }
+                                        }
+                                        matched.map { match ->
+                                            val detected = faceCounts[match.mediaId]
+                                            val adjusted = if (detected == null) {
+                                                match.score
+                                            } else {
+                                                val distance = kotlin.math.abs(detected - queryIntent.requestedPersonCount)
+                                                match.score + if (distance == 0) 0.018f else -(distance * 0.012f).coerceAtMost(0.072f)
+                                            }
+                                            match.copy(score = adjusted)
+                                        }.sortedByDescending { it.score }
+                                    } else {
+                                        matched
+                                    }
+                                    val matchMap = rankedMatches.associateBy { it.mediaId }
+                                    val matchedIds = rankedMatches.map { it.mediaId }
                                     withContext(Dispatchers.IO) {
                                         val entitiesMap = database.mediaDao().getMediaByIdsListChunked(matchedIds).associateBy { it.id }
                                         val orderedEntities = matchedIds.mapNotNull { entitiesMap[it] }
