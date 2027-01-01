@@ -120,7 +120,10 @@ object PhotoSphereHelper {
 
         val isEquirectangular = headerText.contains("GPano:ProjectionType=\"equirectangular\"", ignoreCase = true) ||
                                 headerText.contains("GPano:ProjectionType>equirectangular<", ignoreCase = true)
+        val isCylindrical = headerText.contains("GPano:ProjectionType=\"cylindrical\"", ignoreCase = true) ||
+                            headerText.contains("GPano:ProjectionType>cylindrical<", ignoreCase = true)
 
-        return hasViewer || isEquirectangular
+        // An explicit cylindrical projection must win over the generic viewer flag.
+        return !isCylindrical && (hasViewer || isEquirectangular)
     }
 }
