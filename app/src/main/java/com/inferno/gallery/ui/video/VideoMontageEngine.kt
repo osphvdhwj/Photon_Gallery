@@ -41,7 +41,8 @@ object VideoMontageEngine {
         if (editedItems.size < 2) {
             return Result.failure(IllegalArgumentException("Select at least two different videos"))
         }
-        val sequence = EditedMediaItemSequence.Builder(editedItems).build()
+        // Media3 1.3 exposes constructors for EditedMediaItemSequence (not a Builder).
+        val sequence = EditedMediaItemSequence(editedItems)
         val composition = Composition.Builder(ImmutableList.of(sequence)).build()
         val completion = CompletableDeferred<Result<File>>()
 
