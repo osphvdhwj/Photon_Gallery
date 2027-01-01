@@ -21,8 +21,25 @@ data class MediaFaceQuality(
     val maxQuality: Float
 )
 
+data class MediaFaceCount(
+    val mediaId: Long,
+    val faceCount: Int
+)
+
 @Dao
 interface FaceDao {
+
+    @Query("SELECT mediaId, COUNT(*) AS faceCount FROM faces WHERE mediaId IN (:mediaIds) GROUP BY mediaId")
+    suspend fun getFaceCountsForMediaIds(mediaIds: List<Long>): List<MediaFaceCount>
+
+    @Transaction
+    suspend fun getFaceCountsForMediaIdsChunked(mediaIds: List<Long>): List<MediaFaceCount> {
+        if (mediaIds.isEmpty()) return emptyList()
+        return mediaIds.distinct().chunked(500).flatMap { chunk ->
+            getFaceCountsForMediaIds(chunk)
+        }
+    }
+
 
     // ── Person Operations ──
 
