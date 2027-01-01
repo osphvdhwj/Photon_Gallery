@@ -678,12 +678,13 @@ interface OcrLayoutDao {
         Gemma2EmbeddingEntity::class,
         com.inferno.gallery.data.cloud.CloudMediaEntity::class,
         com.inferno.gallery.data.cloud.CloudTransferEntity::class,
-        com.inferno.gallery.data.cloud.CloudAlbumRuleEntity::class
+        com.inferno.gallery.data.cloud.CloudAlbumRuleEntity::class,
+        com.inferno.gallery.data.ai.AestheticScoreEntity::class
         // ImageFtsEntity is intentionally excluded: @Fts5 has a KSP 2.2.x incompatibility.
         // The FTS5 virtual table is instead created manually in DatabaseProvider's
         // RoomDatabase.Callback onCreate hook using raw CREATE VIRTUAL TABLE SQL.
     ],
-    version = 34,
+    version = 35,
     exportSchema = true
 )
 @androidx.room.TypeConverters(EmbeddingConverter::class)
@@ -699,5 +700,6 @@ abstract class GalleryDatabase : RoomDatabase() {
     abstract fun cloudMediaDao(): com.inferno.gallery.data.cloud.CloudMediaDao
     abstract fun cloudTransferDao(): com.inferno.gallery.data.cloud.CloudTransferDao
     abstract fun cloudAlbumRuleDao(): com.inferno.gallery.data.cloud.CloudAlbumRuleDao
+    abstract fun aestheticScoreDao(): com.inferno.gallery.data.ai.AestheticScoreDao
 }
 
