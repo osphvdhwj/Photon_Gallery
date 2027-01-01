@@ -39,7 +39,8 @@ object VideoStabilizationAnalyzer {
         sourceUri: Uri,
         startMs: Long,
         endMs: Long,
-        strength: Float
+        strength: Float,
+        onProgress: (Float) -> Unit = {}
     ): VideoStabilizationPlan? = withContext(Dispatchers.IO) {
         val safeStrength = strength.coerceIn(0f, 1f)
         val durationMs = (endMs - startMs).coerceAtLeast(0L)
@@ -89,7 +90,8 @@ object VideoStabilizationAnalyzer {
             var cumulativeX = 0f
             var cumulativeY = 0f
 
-            for (timeMs in sampleTimes) {
+            val progressStride = (sampleTimes.size / 20).coerceAtLeast(1)
+            for ((sampleIndex, timeMs) in sampleTimes.withIndex()) {
                 coroutineContext.ensureActive()
                 val frameTimeUs = safeAdd(startMs, timeMs).coerceAtMost(Long.MAX_VALUE / 1_000L) * 1_000L
                 val frame = retriever.getScaledFrameAtTime(
@@ -126,6 +128,10 @@ object VideoStabilizationAnalyzer {
                 pathY.add(cumulativeY)
                 previousTimes.add(timeMs)
                 previousGray = gray
+                if (sampleIndex % progressStride == 0 || sampleIndex == sampleTimes.lastIndex) {
+                    val progress = (sampleIndex + 1).toFloat() / sampleTimes.size.toFloat()
+                    withContext(Dispatchers.Main.immediate) { onProgress(progress) }
+                }
             }
 
             if (previousTimes.size < 3) return@withContext null
