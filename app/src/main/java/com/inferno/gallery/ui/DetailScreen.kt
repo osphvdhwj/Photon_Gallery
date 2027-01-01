@@ -3807,7 +3807,7 @@ fun DetailScreen(
                                     text = { Text(if (isScanningBarcode) "Scanning codes…" else "Scan QR / barcode links") },
                                     leadingIcon = {
                                         Icon(
-                                            imageVector = ImageVector.vectorResource(R.drawable.ic_ms_qr_code_scanner),
+                                            imageVector = ImageVector.vectorResource(R.drawable.ic_ms_search),
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
