@@ -203,7 +203,7 @@ fun PhotoMapScreen(
 
             // Theme-aware default map style (0=Standard, 1=Terrain, 2=Dark)
             val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-            var mapStyle by rememberSaveable(isDarkSurface) { mutableIntStateOf(if (isDarkSurface) 2 else 0) }
+            var mapStyle by rememberSaveable { mutableIntStateOf(if (isDarkSurface) 2 else 0) }
             var isMapStyleMenuExpanded by remember { mutableStateOf(false) }
             val darkTileSource = remember {
                 org.osmdroid.tileprovider.tilesource.XYTileSource(
