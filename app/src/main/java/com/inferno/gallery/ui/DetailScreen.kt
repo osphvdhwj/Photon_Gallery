@@ -1266,6 +1266,25 @@ fun DetailScreen(
         pendingTreeMoveUris = emptyList()
     }
 
+    var pendingAlbumMove by remember { mutableStateOf<Pair<List<Uri>, String>?>(null) }
+    val albumMoveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val pending = pendingAlbumMove
+        pendingAlbumMove = null
+        if (result.resultCode == android.app.Activity.RESULT_OK && pending != null) {
+            viewModel.moveMedia(pending.first, pending.second, onResult = { retryResult ->
+                when (retryResult) {
+                    is com.inferno.gallery.data.media.MediaOpResult.Failed ->
+                        Toast.makeText(context, retryResult.message, Toast.LENGTH_SHORT).show()
+                    is com.inferno.gallery.data.media.MediaOpResult.NeedsConsent ->
+                        Toast.makeText(context, "Android did not grant permission to move these photos", Toast.LENGTH_LONG).show()
+                    else -> Unit
+                }
+            })
+        }
+    }
+
     val restoreLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
@@ -1516,7 +1535,18 @@ fun DetailScreen(
             onDismissRequest = { showMoveSheet = false },
             onSelectAlbum = { bucket ->
                 showMoveSheet = false
-                viewModel.moveMedia(listOf(currentItem.uri), bucket)
+                val moveUris = listOf(currentItem.uri)
+                viewModel.moveMedia(moveUris, bucket, onResult = { result ->
+                    when (result) {
+                        is com.inferno.gallery.data.media.MediaOpResult.NeedsConsent -> {
+                            pendingAlbumMove = moveUris to bucket
+                            albumMoveLauncher.launch(IntentSenderRequest.Builder(result.intentSender).build())
+                        }
+                        is com.inferno.gallery.data.media.MediaOpResult.Failed ->
+                            Toast.makeText(context, result.message, Toast.LENGTH_SHORT).show()
+                        else -> Unit
+                    }
+                })
             },
             onSelectTreeUri = { treeUri ->
                 showMoveSheet = false
