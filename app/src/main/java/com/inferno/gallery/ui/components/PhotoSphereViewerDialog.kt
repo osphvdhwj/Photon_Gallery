@@ -36,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -104,7 +106,11 @@ fun PhotoSphereViewerDialog(
                             glView = view
                             view.setBitmap(image)
                         },
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .semantics {
+                                contentDescription = context.getString(R.string.photo_sphere_viewer_title)
+                            }
                     )
                 } else if (!loadFailed) {
                     CircularProgressIndicator(
