@@ -3820,14 +3820,23 @@ fun DetailScreen(
                                         val itemToScan = currentItem
                                         isScanningBarcode = true
                                         coroutineScope.launch {
-                                            val links = BarcodeLinkDetector.detectLinks(
-                                                context = context,
-                                                uri = itemToScan.uri,
-                                                filePath = itemToScan.path
-                                            )
-                                            isScanningBarcode = false
+                                            val links = try {
+                                                BarcodeLinkDetector.detectLinks(
+                                                    context = context,
+                                                    uri = itemToScan.uri,
+                                                    filePath = itemToScan.path
+                                                )
+                                            } catch (cancelled: CancellationException) {
+                                                throw cancelled
+                                            } catch (_: Exception) {
+                                                Toast.makeText(context, "Unable to scan this image", Toast.LENGTH_SHORT).show()
+                                                emptyList()
+                                            } finally {
+                                                isScanningBarcode = false
+                                            }
                                             if (links.isEmpty()) {
-                                                Toast.makeText(context, "No QR or barcode links found", Toast.LENGTH_SHORT).show()
+                                                // A scan failure already displayed its own message.
+                                                // Empty successful scans use the normal no-code feedback.
                                             } else {
                                                 detectedBarcodeLinks = links
                                                 showBarcodeResults = true
