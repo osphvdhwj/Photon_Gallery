@@ -140,7 +140,6 @@ import com.inferno.gallery.ui.video.VideoAutoEnhance
 import com.inferno.gallery.ui.video.VideoMontageEngine
 import com.inferno.gallery.ui.video.VideoFilterPreset
 import com.inferno.gallery.ui.video.VideoEditSnapshot
-import com.inferno.gallery.ui.video.VideoAutoEnhance
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
