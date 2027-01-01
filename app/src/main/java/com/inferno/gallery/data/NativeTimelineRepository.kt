@@ -142,6 +142,7 @@ class NativeTimelineRepository(
 
     private var reloadJob: Job? = null
     private val reloadGeneration = java.util.concurrent.atomic.AtomicLong(0L)
+    @Volatile private var isClosed = false
 
     private val invalidationObserver = object : InvalidationTracker.Observer("core_media", "vault_media") {
         override fun onInvalidated(tables: Set<String>) {
@@ -160,6 +161,7 @@ class NativeTimelineRepository(
 
     @Synchronized
     private fun scheduleReload() {
+        if (isClosed) return
         // Advance ownership before cancelling the old job so it cannot publish stale
         // results even if its blocking SQLite query returns before the replacement starts.
         val generation = reloadGeneration.incrementAndGet()
@@ -592,8 +594,9 @@ class NativeTimelineRepository(
 
     @Synchronized
     fun close() {
-        // Invalidate in-flight work before detaching the observer so a late query
-        // cannot publish into a repository whose owner has already been cleared.
+        // Stop any observer callback already queued for delivery before invalidating
+        // in-flight work and detaching the observer.
+        isClosed = true
         reloadGeneration.incrementAndGet()
         reloadJob?.cancel()
         reloadJob = null
