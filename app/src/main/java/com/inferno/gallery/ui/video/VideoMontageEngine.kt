@@ -24,6 +24,7 @@ import androidx.media3.effect.Crop
 import androidx.media3.effect.Effect
 import androidx.media3.effect.HslAdjustment
 import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.OverlaySettings
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.RgbAdjustment
 import androidx.media3.effect.ScaleAndRotateTransformation
@@ -45,6 +46,7 @@ import com.google.common.collect.ImmutableList
 import com.inferno.gallery.data.MediaSyncEngine
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CompletableDeferred
@@ -73,6 +75,7 @@ object VideoMontageEngine {
         externalAudioUri: Uri? = null,
         externalAudioVolume: Float = 1f,
         drawingStrokes: List<VideoDrawStroke> = emptyList(),
+        fadeDurationMs: Long = 0L,
         onProgress: (Float) -> Unit = {}
     ): Result<Uri> {
         if (sourceUris.size < 2) {
@@ -111,6 +114,7 @@ object VideoMontageEngine {
             )
         }
         var drawingOverlayBitmap: Bitmap? = null
+        val fadeOverlays = mutableListOf<MontageFadeOverlay>()
         try {
             if (drawingStrokes.isNotEmpty() && outputSize != null) {
                 // Assign inside the dispatched block so cancellation cannot lose the bitmap
@@ -145,15 +149,20 @@ object VideoMontageEngine {
                         colorAdjustments = colorAdjustments,
                         audioVolume = audioVolume,
                         drawingOverlayBitmap = drawingOverlayBitmap,
+                        outputDurationMs = VideoTrimMath.computeOutputDurationMs(info.durationMs, speed),
+                        fadeDurationMs = fadeDurationMs,
+                        fadeOverlays = fadeOverlays,
                         overlayText = overlayText
                     )
                 }
             }
         } catch (cancelled: CancellationException) {
             drawingOverlayBitmap?.takeIf { !it.isRecycled }?.recycle()
+            fadeOverlays.forEach { it.recycle() }
             throw cancelled
         } catch (error: Throwable) {
             drawingOverlayBitmap?.takeIf { !it.isRecycled }?.recycle()
+            fadeOverlays.forEach { it.recycle() }
             return Result.failure(error)
         }
 
@@ -198,9 +207,11 @@ object VideoMontageEngine {
             builtComposition to builtTempFile
         } catch (cancelled: CancellationException) {
             drawingOverlayBitmap?.takeIf { !it.isRecycled }?.recycle()
+            fadeOverlays.forEach { it.recycle() }
             throw cancelled
         } catch (error: Throwable) {
             drawingOverlayBitmap?.takeIf { !it.isRecycled }?.recycle()
+            fadeOverlays.forEach { it.recycle() }
             return Result.failure(error)
         }
         val composition = exportSetup.first
@@ -308,6 +319,7 @@ object VideoMontageEngine {
             }
             withContext(NonCancellable + Dispatchers.IO) { tempFile.delete() }
             drawingOverlayBitmap?.takeIf { !it.isRecycled }?.recycle()
+            fadeOverlays.forEach { it.recycle() }
         }
     }
 
@@ -367,6 +379,9 @@ object VideoMontageEngine {
         colorAdjustments: VideoColorAdjustments,
         audioVolume: Float,
         drawingOverlayBitmap: Bitmap?,
+        outputDurationMs: Long,
+        fadeDurationMs: Long,
+        fadeOverlays: MutableList<MontageFadeOverlay>,
         overlayText: String?
     ): EditedMediaItem {
         val videoEffects = mutableListOf<Effect>()
@@ -463,6 +478,16 @@ object VideoMontageEngine {
                 })
             }
         }
+        if (fadeDurationMs > 0L && outputDurationMs > 0L) {
+            val fade = MontageFadeOverlay(
+                width = outputSize?.first?.takeIf { it > 0 } ?: dimensions.first.coerceAtLeast(1),
+                height = outputSize?.second?.takeIf { it > 0 } ?: dimensions.second.coerceAtLeast(1),
+                durationMs = outputDurationMs,
+                fadeDurationMs = fadeDurationMs
+            )
+            fadeOverlays.add(fade)
+            videoEffects.add(OverlayEffect(ImmutableList.of(fade)))
+        }
         val safeGain = audioVolume.coerceIn(0f, 1.5f)
         if (!muteAudio && abs(safeGain - 1f) > 0.01f) {
             audioProcessors.add(MontageVolumeAudioProcessor(safeGain))
@@ -500,6 +525,40 @@ object VideoMontageEngine {
         } finally {
             try { retriever.release() } catch (_: Throwable) {}
         }
+    }
+}
+
+@OptIn(UnstableApi::class)
+private class MontageFadeOverlay(
+    width: Int,
+    height: Int,
+    private val durationMs: Long,
+    private val fadeDurationMs: Long
+) : BitmapOverlay() {
+    private val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+    private val settings = StaticOverlaySettings.Builder()
+        .setScale(width.toFloat(), height.toFloat())
+        .build()
+
+    override fun getBitmap(presentationTimeUs: Long): Bitmap {
+        val timeMs = (presentationTimeUs / 1_000L).coerceAtLeast(0L)
+        val fadeMs = minOf(fadeDurationMs.coerceAtLeast(0L), durationMs / 2L)
+        val fadeInAlpha = if (fadeMs > 0L && timeMs < fadeMs) {
+            1f - timeMs.toFloat() / fadeMs.toFloat()
+        } else 0f
+        val fadeOutStart = (durationMs - fadeMs).coerceAtLeast(0L)
+        val fadeOutAlpha = if (fadeMs > 0L && timeMs > fadeOutStart) {
+            (timeMs - fadeOutStart).toFloat() / fadeMs.toFloat()
+        } else 0f
+        val alpha = (maxOf(fadeInAlpha, fadeOutAlpha).coerceIn(0f, 1f) * 255f).roundToInt()
+        bitmap.eraseColor(Color.argb(alpha, 0, 0, 0))
+        return bitmap
+    }
+
+    override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings = settings
+
+    fun recycle() {
+        if (!bitmap.isRecycled) bitmap.recycle()
     }
 }
 
