@@ -48,6 +48,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.inferno.gallery.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
@@ -73,7 +74,7 @@ fun PhotoSphereViewerDialog(
 
     LaunchedEffect(uri) {
         val decoded = withContext(Dispatchers.IO) {
-            runCatching {
+            try {
                 val source = ImageDecoder.createSource(context.contentResolver, uri)
                 ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
                     val maxDimension = maxOf(info.size.width, info.size.height)
@@ -82,7 +83,11 @@ fun PhotoSphereViewerDialog(
                     decoder.isMutableRequired = false
                     decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                 }
-            }.getOrNull()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
         }
         bitmap = decoded
         loadFailed = decoded == null
