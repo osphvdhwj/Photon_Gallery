@@ -74,6 +74,7 @@ import coil3.request.crossfade
 import coil3.size.Precision
 import com.inferno.gallery.R
 import com.inferno.gallery.data.NativeTimelineItem
+import com.inferno.gallery.data.cloud.CloudBadgeState
 import com.inferno.gallery.data.ThumbnailScrollThrottle
 import com.inferno.gallery.ui.GalleryItem
 import com.inferno.gallery.ui.GalleryListItem
@@ -175,6 +176,7 @@ fun NativePhotonGrid(
     isSelectionMode: Boolean = false,
     selectedUris: Set<String> = emptySet(),
     favoriteIds: Set<String> = emptySet(),
+    cloudBadges: Map<Long, CloudBadgeState> = emptyMap(),
     onMediaClick: (GalleryItem) -> Unit = {},
     onToggleSelection: ((NativeTimelineItem.Media) -> Unit)? = null,
     onToggleDateGroup: ((List<String>) -> Unit)? = null,
@@ -350,6 +352,7 @@ fun NativePhotonGrid(
                         isSelectionMode = isSelectionMode,
                         initialSelectedUris = selectedUris,
                         initialFavoriteIds = favoriteIds,
+                        initialCloudBadges = cloudBadges,
                         onMediaClick = { media ->
                             val lm = gridLayoutManager
                             val firstPos = lm.findFirstVisibleItemPosition()
@@ -658,6 +661,7 @@ fun NativePhotonGrid(
                 adapter.updateSelectionMode(isSelectionMode)
                 adapter.updateSelection(selectedUris)
                 adapter.updateFavorites(favoriteIds)
+                adapter.updateCloudBadges(cloudBadges)
 
                 val isKeyChanged = (lastSubmittedKey != scrollToTopKey)
                 if (isKeyChanged) {
@@ -810,6 +814,7 @@ fun NativePhotonGrid(
     isSelectionMode = isSelectionMode,
     selectedUris = selectedUris.uris,
     favoriteIds = favoriteIds,
+    cloudBadges = cloudBadges,
     onMediaClick = onMediaClick,
     onToggleSelection = onToggleSelection,
     onToggleDateGroup = onToggleDateGroup,
@@ -858,6 +863,7 @@ private class NativePhotonAdapter(
     var isSelectionMode: Boolean,
     initialSelectedUris: Set<String>,
     initialFavoriteIds: Set<String>,
+    initialCloudBadges: Map<Long, CloudBadgeState>,
     val onMediaClick: (NativeTimelineItem.Media) -> Unit,
     val onToggleSelection: (NativeTimelineItem.Media) -> Unit,
     val onToggleDateGroup: (List<String>) -> Unit = {},
@@ -867,6 +873,9 @@ private class NativePhotonAdapter(
     var selectedUris: Set<String> = initialSelectedUris
         private set
     var favoriteIds: Set<String> = initialFavoriteIds
+        private set
+
+    var cloudBadges: Map<Long, CloudBadgeState> = initialCloudBadges
         private set
 
     var headerContent: (@Composable () -> Unit)? = null
@@ -1048,6 +1057,16 @@ private class NativePhotonAdapter(
         }
     }
 
+    fun updateCloudBadges(newBadges: Map<Long, CloudBadgeState>) {
+        if (cloudBadges == newBadges) return
+        cloudBadges = newBadges
+        val list = activeItems
+        if (list.isNotEmpty()) {
+            val start = if (hasHeader) 1 else 0
+            notifyItemRangeChanged(start, list.size)
+        }
+    }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         return when (viewType) {
             VIEW_TYPE_COMPOSE_HEADER -> {
@@ -1174,6 +1193,7 @@ private class NativePhotonAdapter(
                     item = item,
                     isSelected = selectedUris.contains(item.uriString),
                     isFavorite = favoriteIds.contains(item.id),
+                    cloudBadgeState = cloudBadges[item.id] ?: CloudBadgeState.NONE,
                     spanCount = currentSpanCount,
                     thumbnailCornerRadius = thumbnailCornerRadius
                 )
@@ -1423,6 +1443,7 @@ private class MediaViewHolder(
         item: NativeTimelineItem.Media,
         isSelected: Boolean,
         isFavorite: Boolean,
+        cloudBadgeState: CloudBadgeState,
         spanCount: Int,
         thumbnailCornerRadius: Float
     ) {
@@ -1443,6 +1464,7 @@ private class MediaViewHolder(
 
         updateSelection(isSelected)
         updateFavorite(isFavorite)
+        updateCloudBadge(cloudBadgeState)
         updateStackBadge(item.stackCount, isSelected)
 
         if (item.isVideo) {
@@ -1688,6 +1710,31 @@ private class MediaViewHolder(
         }
     }
 
+    private fun updateCloudBadge(state: CloudBadgeState) {
+        val label = when (state) {
+            CloudBadgeState.NONE -> ""
+            CloudBadgeState.LOCAL_ONLY -> "↑"
+            CloudBadgeState.SYNCING -> "…"
+            CloudBadgeState.SYNCED -> "✓"
+            CloudBadgeState.REMOTE_ONLY -> "☁"
+            CloudBadgeState.CACHED -> "◉"
+            CloudBadgeState.PINNED -> "★"
+            CloudBadgeState.ERROR -> "!"
+        }
+        components.cloudBadgeText.text = label
+        components.cloudBadgeText.contentDescription = when (state) {
+            CloudBadgeState.NONE -> null
+            CloudBadgeState.LOCAL_ONLY -> "Waiting to upload"
+            CloudBadgeState.SYNCING -> "Syncing"
+            CloudBadgeState.SYNCED -> "Synced"
+            CloudBadgeState.REMOTE_ONLY -> "Cloud only"
+            CloudBadgeState.CACHED -> "Cached from cloud"
+            CloudBadgeState.PINNED -> "Pinned offline"
+            CloudBadgeState.ERROR -> "Sync error"
+        }
+        components.cloudBadgeContainer.visibility = if (state == CloudBadgeState.NONE) View.GONE else View.VISIBLE
+    }
+
     fun bindThumbnail(item: NativeTimelineItem.Media, spanCount: Int) {
         val targetPx = thumbnailTargetPx(spanCount)
         val cacheKey = thumbnailMemoryKey(item.id, targetPx, item.dateModified)
@@ -1795,7 +1842,9 @@ private data class MediaViewComponents(
     val motionPhotoIcon: ImageView,
     val stackBadgeContainer: LinearLayout,
     val stackIcon: ImageView,
-    val stackCountText: TextView
+    val stackCountText: TextView,
+    val cloudBadgeContainer: FrameLayout,
+    val cloudBadgeText: TextView
 )
 
 private fun createMediaViewComponents(context: Context): MediaViewComponents {
@@ -2000,6 +2049,36 @@ private fun createMediaViewComponents(context: Context): MediaViewComponents {
     stackBadgeContainer.addView(stackCountText)
     container.addView(stackBadgeContainer)
 
+    // Cloud status badge (Top-Start), independent from selection and stack badges.
+    val cloudBadgeContainer = FrameLayout(context).apply {
+        val size = (19 * density).toInt()
+        val margin = (4 * density).toInt()
+        layoutParams = FrameLayout.LayoutParams(size, size).apply {
+            gravity = Gravity.TOP or Gravity.START
+            setMargins(margin, margin, 0, 0)
+        }
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(0xC9000000.toInt())
+        }
+        visibility = View.GONE
+        isClickable = false
+        isFocusable = false
+    }
+    val cloudBadgeText = TextView(context).apply {
+        layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        gravity = Gravity.CENTER
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        setTextColor(Color.WHITE)
+        includeFontPadding = false
+    }
+    cloudBadgeContainer.addView(cloudBadgeText)
+    container.addView(cloudBadgeContainer)
+
     return MediaViewComponents(
         container = container,
         thumbnailView = thumbnailView,
@@ -2015,7 +2094,9 @@ private fun createMediaViewComponents(context: Context): MediaViewComponents {
         motionPhotoIcon = motionPhotoIcon,
         stackBadgeContainer = stackBadgeContainer,
         stackIcon = stackIcon,
-        stackCountText = stackCountText
+        stackCountText = stackCountText,
+        cloudBadgeContainer = cloudBadgeContainer,
+        cloudBadgeText = cloudBadgeText
     )
 }
 
