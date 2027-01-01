@@ -5,41 +5,48 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.annotation.StyleRes
 import com.inferno.gallery.R
 
 enum class AppIconOption(
     val aliasClassName: String,
     @StringRes val labelRes: Int,
+    @StyleRes val splashThemeRes: Int,
     @DrawableRes val bgRes: Int,
     @DrawableRes val fgRes: Int
 ) {
     DEFAULT(
         aliasClassName = "com.inferno.gallery.MainActivityDefault",
         labelRes = R.string.app_icon_default,
+        splashThemeRes = R.style.Theme_App_Starting,
         bgRes = R.drawable.ic_launcher_background,
         fgRes = R.drawable.ic_launcher_foreground
     ),
     CLASSIC_FRAME(
         aliasClassName = "com.inferno.gallery.MainActivityClassicFrame",
         labelRes = R.string.app_icon_classic_frame,
+        splashThemeRes = R.style.Theme_App_Starting_ClassicFrame,
         bgRes = R.drawable.ic_launcher_bg_classic_frame,
         fgRes = R.drawable.ic_launcher_fg_classic_frame
     ),
     COOKIE12(
         aliasClassName = "com.inferno.gallery.MainActivityCookie12",
         labelRes = R.string.app_icon_cookie12,
+        splashThemeRes = R.style.Theme_App_Starting_Cookie12,
         bgRes = R.drawable.ic_launcher_bg_cookie12,
         fgRes = R.drawable.ic_launcher_fg_cookie12
     ),
     IRIS(
         aliasClassName = "com.inferno.gallery.MainActivityIris",
         labelRes = R.string.app_icon_iris,
+        splashThemeRes = R.style.Theme_App_Starting_Iris,
         bgRes = R.drawable.ic_launcher_bg_iris,
         fgRes = R.drawable.ic_launcher_fg_iris
     ),
     RINGS(
         aliasClassName = "com.inferno.gallery.MainActivityRings",
         labelRes = R.string.app_icon_rings,
+        splashThemeRes = R.style.Theme_App_Starting_Rings,
         bgRes = R.drawable.ic_launcher_bg_rings,
         fgRes = R.drawable.ic_launcher_fg_rings
     )
