@@ -124,6 +124,10 @@ class SmartSearchEngine(private val context: Context) {
         data class WeightedPrompt(val text: String, val weight: Float)
 
         private val WHITESPACE_REGEX = Regex("\\s+")
+        private val COLOR_COLOUR_REGEX = Regex(
+            """\b(white|black|red|blue|green|yellow|purple|pink|orange|brown|grey|gray)\s+colou?r\b""",
+            RegexOption.IGNORE_CASE
+        )
 
         private val DOCUMENT_OR_DIGITAL_REGEX = Regex(
             """\b(screenshot|screenshots|screen\s*shot|receipt|bill|invoice|document|certificate|menu|ticket|card|id|license|licence|aadhaar|aadhar|pan|passport|qr|barcode|note|notes|chat|message)\b""",
@@ -157,6 +161,7 @@ class SmartSearchEngine(private val context: Context) {
             Regex("""\b(notebook\s*pc|laptop)\b""", RegexOption.IGNORE_CASE) to "laptop computer keyboard",
             Regex("""\b(earphones|earbuds|airpods|headset)\b""", RegexOption.IGNORE_CASE) to "headphones earbuds audio device",
             Regex("""\b(data\s*cable|charger|adapter)\b""", RegexOption.IGNORE_CASE) to "phone charger power adapter cable",
+            Regex("""\b(school\s+uniforms?)\b""", RegexOption.IGNORE_CASE) to "school uniform outfit clothing",
             Regex("""\b(selfie|selfies)\b""", RegexOption.IGNORE_CASE) to "selfie portrait front camera photo",
             Regex("""\b(baby|infant|toddler)\b""", RegexOption.IGNORE_CASE) to "cute baby infant child",
             Regex("""\b(biryani|biriyani)\b""", RegexOption.IGNORE_CASE) to "spiced rice biryani dish food",
@@ -171,7 +176,7 @@ class SmartSearchEngine(private val context: Context) {
 
             // Single-pass placeholder substitution avoids recursive expansion when one replacement
             // happens to contain keywords matched by a later expansion rule (e.g. "pan card").
-            var working = trimmed
+            var working = COLOR_COLOUR_REGEX.replace(trimmed) { it.groupValues[1] }
             val replacements = ArrayList<String>(4)
             for ((regex, replacement) in PHRASE_EXPANSIONS) {
                 working = regex.replace(working) {
@@ -201,11 +206,14 @@ class SmartSearchEngine(private val context: Context) {
 
             val rawCandidates = ArrayList<WeightedPrompt>(4)
             if (ARTWORK_STYLE_REGEX.containsMatchIn(rawClean)) {
-                rawCandidates += WeightedPrompt(rawClean, 1.6f)
-                rawCandidates += WeightedPrompt("an illustration of $rawClean", 1.25f)
-                rawCandidates += WeightedPrompt("artwork depicting $rawClean", 1.0f)
+                rawCandidates += WeightedPrompt(expandedClean, 1.6f)
+                rawCandidates += WeightedPrompt("an illustration of $expandedClean", 1.25f)
+                rawCandidates += WeightedPrompt("artwork depicting $expandedClean", 1.0f)
                 if (Regex("""\b(anime|manga)\b""", RegexOption.IGNORE_CASE).containsMatchIn(rawClean)) {
-                    rawCandidates += WeightedPrompt("anime artwork showing $rawClean", 1.1f)
+                    rawCandidates += WeightedPrompt("anime artwork showing $expandedClean", 1.1f)
+                }
+                if (!expandedClean.equals(rawClean, ignoreCase = true)) {
+                    rawCandidates += WeightedPrompt(rawClean, 0.9f)
                 }
             } else if (!expandedClean.equals(rawClean, ignoreCase = true)) {
                 rawCandidates += WeightedPrompt("a photo of $expandedClean", 1.4f)
