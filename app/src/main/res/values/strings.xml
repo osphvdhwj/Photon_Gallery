@@ -2259,4 +2259,6 @@ You will not be able to scan new photos for text until you download them again. 
     <string name="indexing_channel_name">Indexing progress</string>
     <string name="indexing_channel_desc">Shows progress while photos are being indexed</string>
     <string name="indexing_progress">Indexing media: %1$d / %2$d</string>
+    <string name="exif_reveal_invisible_chars">Reveal hidden characters</string>
+    <string name="exif_hide_invisible_chars">Hide hidden characters</string>
 </resources>
