@@ -4444,7 +4444,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
 
     fun deleteAlbum(
         bucketName: String,
-        onComplete: ((Boolean) -> Unit)? = null
+        onComplete: ((Boolean) -> Unit)? = null,
+        onResult: ((MediaOpResult) -> Unit)? = null
     ) {
         if (!com.inferno.gallery.data.BucketNames.isRenameableAlbum(bucketName)) {
             showToast(getApplication<Application>().getString(R.string.toast_album_cannot_delete))
@@ -4453,96 +4454,68 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         }
 
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val context = getApplication<android.app.Application>()
-                val resolver = context.contentResolver
-                val entities = database.mediaDao().getMediaByBucket(bucketName)
+            val entities = database.mediaDao().getMediaByBucket(bucketName)
+            val uris = entities.mapNotNull { entity ->
+                entity.uriString.takeIf { it.startsWith("content://") }?.let(Uri::parse)
+            }.distinct()
 
-                val candidateDirs = linkedSetOf<java.io.File>()
-                val deletedUris = mutableListOf<String>()
+            if (uris.isEmpty()) {
+                completeAlbumDeletion(bucketName, emptyList(), onComplete)
+                withContext(Dispatchers.Main) { onResult?.invoke(MediaOpResult.NothingToDo()) }
+                return@launch
+            }
 
-                for (entity in entities) {
-                    val file = java.io.File(entity.filePath)
-                    file.parentFile?.let { candidateDirs.add(it) }
-
-                    var deletedOnDisk = false
-                    if (file.exists()) {
-                        deletedOnDisk = runCatching { file.delete() }.getOrDefault(false)
-                    }
-                    val deletedInStore = runCatching {
-                        resolver.delete(android.net.Uri.parse(entity.uriString), null, null) > 0
-                    }.getOrDefault(false)
-
-                    if (deletedOnDisk || deletedInStore || !file.exists()) {
-                        deletedUris.add(entity.uriString)
-                        com.inferno.gallery.data.MediaUriUtils.normalizeUriString(entity.uriString)
-                            .takeIf { it != entity.uriString }
-                            ?.let { deletedUris.add(it) }
-                    }
+            val result = mediaOps.deletePermanently(uris)
+            when (result) {
+                is MediaOpResult.Completed -> {
+                    completeAlbumDeletion(bucketName, result.affectedUris, onComplete)
+                    withContext(Dispatchers.Main) { onResult?.invoke(result) }
                 }
-
-                // Also check Pictures/<bucketName> in case it was an empty album folder
-                val picturesDir = android.os.Environment.getExternalStoragePublicDirectory(
-                    android.os.Environment.DIRECTORY_PICTURES
-                )
-                val emptyAlbumDir = java.io.File(picturesDir, bucketName)
-                if (emptyAlbumDir.exists() && emptyAlbumDir.isDirectory) {
-                    candidateDirs.add(emptyAlbumDir)
-                }
-
-                // Remove emptied directories (including any .nomedia file inside)
-                for (dir in candidateDirs) {
-                    if (dir.exists() && dir.isDirectory) {
-                        val children = dir.listFiles() ?: emptyArray()
-                        if (children.isEmpty() || children.all { it.name == ".nomedia" }) {
-                            children.forEach { runCatching { it.delete() } }
-                            runCatching { dir.delete() }
-                        }
-                    }
-                }
-
-                if (deletedUris.isNotEmpty()) {
-                    database.mediaDao().deleteByUrisChunked(deletedUris.distinct())
-                }
-
-                // Clean up album metadata & preferences
-                if (albumCustomShapes.value.containsKey(bucketName)) {
-                    removeAlbumCustomShape(bucketName)
-                }
-                if (albumCustomCovers.value.containsKey(bucketName)) {
-                    removeAlbumCustomCover(bucketName)
-                }
-                if (userPinnedAlbums.value.any { it.bucketName == bucketName }) {
-                    settingsRepository.togglePinnedFolder(bucketName)
-                }
-
-                refreshEmptyAlbums()
-                if (_currentBucket.value == bucketName) {
-                    _currentBucket.value = null
-                }
-
-                val syncWorkRequest = androidx.work.OneTimeWorkRequestBuilder<com.inferno.gallery.workers.MediaSyncWorker>().build()
-                androidx.work.WorkManager.getInstance(context).enqueueUniqueWork(
-                    "MediaSyncWorker",
-                    androidx.work.ExistingWorkPolicy.REPLACE,
-                    syncWorkRequest
-                )
-
-                withContext(Dispatchers.Main) {
-                    showToast(getApplication<Application>().getString(R.string.toast_album_deleted, bucketName))
-                    onComplete?.invoke(true)
-                }
-            } catch (e: Exception) {
-                android.util.Log.e("GalleryViewModel", "Error deleting album: ${e.message}", e)
-                withContext(Dispatchers.Main) {
-                    showToast(
-                        getApplication<Application>().getString(
-                            R.string.toast_error_deleting_album,
-                            e.message ?: getApplication<Application>().getString(R.string.err_unknown)
-                        )
-                    )
+                is MediaOpResult.NeedsConsent -> withContext(Dispatchers.Main) {
+                    onResult?.invoke(result)
                     onComplete?.invoke(false)
                 }
+                is MediaOpResult.Failed -> withContext(Dispatchers.Main) {
+                    showToast(result.message)
+                    onResult?.invoke(result)
+                    onComplete?.invoke(false)
+                }
+                is MediaOpResult.NothingToDo -> withContext(Dispatchers.Main) {
+                    onResult?.invoke(result)
+                    onComplete?.invoke(false)
+                }
+            }
+        }
+    }
+
+    /** Finalize Room and album metadata after MediaStore delete consent has been granted. */
+    fun completeAlbumDeletion(
+        bucketName: String,
+        deletedUris: List<Uri>,
+        onComplete: ((Boolean) -> Unit)? = null
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val uriStrings = deletedUris.flatMap { uri ->
+                listOf(uri.toString(), MediaUriUtils.normalizeUriString(uri.toString()))
+            }.distinct()
+            if (uriStrings.isNotEmpty()) {
+                database.mediaDao().deleteByUrisChunked(uriStrings)
+            }
+            runCatching { MediaSyncEngine.getInstance(getApplication<Application>()).syncDelta() }
+            runCatching { settingsRepository.togglePinnedFolder(bucketName) }
+            withContext(Dispatchers.Main) {
+                if (albumCustomShapes.value.containsKey(bucketName)) removeAlbumCustomShape(bucketName)
+                if (albumCustomCovers.value.containsKey(bucketName)) removeAlbumCustomCover(bucketName)
+                if (userPinnedAlbums.value.any { it.bucketName == bucketName }) {
+                    // The preference toggle above may already have removed the pin.
+                    if (userPinnedAlbums.value.any { it.bucketName == bucketName }) {
+                        settingsRepository.togglePinnedFolder(bucketName)
+                    }
+                }
+                refreshEmptyAlbums()
+                if (_currentBucket.value == bucketName) _currentBucket.value = null
+                showToast(getApplication<Application>().getString(R.string.toast_album_deleted, bucketName))
+                onComplete?.invoke(true)
             }
         }
     }
