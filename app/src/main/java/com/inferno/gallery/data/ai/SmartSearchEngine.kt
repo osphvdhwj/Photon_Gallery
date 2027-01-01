@@ -499,7 +499,9 @@ class SmartSearchEngine(private val context: Context) {
         val cacheKey = cleanQuery.lowercase(Locale.ROOT)
         synchronized(queryVectorCache) {
             val cached = queryVectorCache.get(cacheKey)
-            if (cached != null) return cached
+            // Never expose the cache's backing array: callers may reuse or mutate their query
+            // vectors while scoring pages, which would otherwise corrupt later searches.
+            if (cached != null) return cached.copyOf()
         }
 
         val prompts = buildWeightedPrompts(cleanQuery)
@@ -520,9 +522,9 @@ class SmartSearchEngine(private val context: Context) {
         }
 
         synchronized(queryVectorCache) {
-            queryVectorCache.put(cacheKey, normalized)
+            queryVectorCache.put(cacheKey, normalized.copyOf())
         }
-        return normalized
+        return normalized.copyOf()
     }
 
     private fun extractEmbeddingOutput(result: OrtSession.Result): FloatArray {
@@ -684,17 +686,24 @@ class SmartSearchEngine(private val context: Context) {
     }
 
     private fun l2Normalize(vector: FloatArray): FloatArray {
-        var sumOfSquares = 0.0f
-        for (v in vector) {
-            sumOfSquares += v * v
+        if (vector.isEmpty()) return FloatArray(0)
+
+        // Accumulate in Double so large intermediate values cannot overflow a Float norm.
+        // Invalid model output is represented as a zero vector; it must never poison the
+        // query-vector cache or turn an entire search page into NaN scores.
+        var sumOfSquares = 0.0
+        for (value in vector) {
+            if (!value.isFinite()) return FloatArray(vector.size)
+            sumOfSquares += value.toDouble() * value.toDouble()
         }
+        if (!sumOfSquares.isFinite() || sumOfSquares <= 0.0) {
+            return FloatArray(vector.size)
+        }
+
         val norm = sqrt(sumOfSquares)
-        if (norm == 0.0f) return vector
-        val result = FloatArray(vector.size)
-        for (i in vector.indices) {
-            result[i] = vector[i] / norm
+        return FloatArray(vector.size) { index ->
+            (vector[index].toDouble() / norm).toFloat()
         }
-        return result
     }
 
     fun dotProduct(a: FloatArray, b: FloatArray): Float {
