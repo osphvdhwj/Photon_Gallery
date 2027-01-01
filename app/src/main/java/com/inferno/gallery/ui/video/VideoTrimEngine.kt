@@ -756,6 +756,7 @@ object VideoTrimEngine {
         speed: Float = 1.0f,
         rotationDegreesCw: Int = 0,
         straightenDegrees: Float = 0f,
+        stabilizationStrength: Float = 0f,
         flipHorizontal: Boolean = false,
         flipVertical: Boolean = false,
         resolution: VideoExportResolution = VideoExportResolution.ORIGINAL,
