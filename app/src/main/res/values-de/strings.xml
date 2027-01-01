@@ -588,4 +588,8 @@ Neue Gesichter können erst nach erneutem Download erkannt werden. Vorhandene Pe
     <string name="viewer_current_item">%1$s, aktuelles Element</string>
     <string name="badge_360_photo">360°-Foto</string>
     <string name="setting_viewer_filmstrip_title">Filmstreifen im Viewer</string>
+    <string name="photo_sphere_open_viewer">360°-Ansicht öffnen</string>
+    <string name="photo_sphere_viewer_title">360°-Photo Sphere</string>
+    <string name="photo_sphere_gesture_hint">Ziehen zum Umschauen · Zum Zoomen zusammenziehen</string>
+    <string name="photo_sphere_load_failed">Diese Photo Sphere konnte nicht geladen werden. Öffne das Originalbild erneut.</string>
 </resources>
