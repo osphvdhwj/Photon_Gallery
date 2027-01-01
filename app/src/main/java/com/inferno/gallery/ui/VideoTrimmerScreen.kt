@@ -216,6 +216,12 @@ fun VideoTrimmerScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { pickedUri ->
         if (pickedUri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    pickedUri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
             externalAudioUri = pickedUri
             externalAudioName = runCatching {
                 context.contentResolver.query(
@@ -695,6 +701,12 @@ fun VideoTrimmerScreen(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
     ) { selected ->
         selected.forEach { uri ->
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
             if (uri !in montageUris) montageUris.add(uri)
         }
     }
