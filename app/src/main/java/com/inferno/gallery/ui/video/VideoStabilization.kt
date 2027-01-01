@@ -208,6 +208,26 @@ internal object VideoStabilizationMath {
         return bestDx to bestDy
     }
 
+    fun interpolateTranslation(
+        keyframes: List<VideoStabilizationKeyframe>,
+        timeMs: Long
+    ): Pair<Float, Float> {
+        if (keyframes.isEmpty()) return 0f to 0f
+        if (timeMs <= keyframes.first().timeMs) {
+            return keyframes.first().translationX to keyframes.first().translationY
+        }
+        if (timeMs >= keyframes.last().timeMs) {
+            return keyframes.last().translationX to keyframes.last().translationY
+        }
+        val upperIndex = keyframes.indexOfFirst { it.timeMs >= timeMs }.coerceAtLeast(1)
+        val lower = keyframes[upperIndex - 1]
+        val upper = keyframes[upperIndex]
+        val span = (upper.timeMs - lower.timeMs).coerceAtLeast(1L)
+        val fraction = ((timeMs - lower.timeMs).toFloat() / span).coerceIn(0f, 1f)
+        return (lower.translationX + (upper.translationX - lower.translationX) * fraction) to
+            (lower.translationY + (upper.translationY - lower.translationY) * fraction)
+    }
+
     fun smoothPath(path: List<Float>, radius: Int = 4): List<Float> {
         if (path.size < 3 || radius <= 0) return path.toList()
         return path.indices.map { index ->
@@ -228,21 +248,7 @@ class VideoStabilizationTransformation(
 
     override fun getMatrix(presentationTimeUs: Long): Matrix {
         val timeMs = (presentationTimeUs / 1_000L).coerceAtLeast(0L)
-        val frames = plan.keyframes
-        val correction = when {
-            frames.isEmpty() -> 0f to 0f
-            timeMs <= frames.first().timeMs -> frames.first().translationX to frames.first().translationY
-            timeMs >= frames.last().timeMs -> frames.last().translationX to frames.last().translationY
-            else -> {
-                val upperIndex = frames.indexOfFirst { it.timeMs >= timeMs }.coerceAtLeast(1)
-                val lower = frames[upperIndex - 1]
-                val upper = frames[upperIndex]
-                val span = (upper.timeMs - lower.timeMs).coerceAtLeast(1L)
-                val fraction = ((timeMs - lower.timeMs).toFloat() / span).coerceIn(0f, 1f)
-                (lower.translationX + (upper.translationX - lower.translationX) * fraction) to
-                    (lower.translationY + (upper.translationY - lower.translationY) * fraction)
-            }
-        }
+        val correction = VideoStabilizationMath.interpolateTranslation(plan.keyframes, timeMs)
         return Matrix().apply {
             setScale(plan.zoom, plan.zoom)
             postTranslate(correction.first * 2f, -correction.second * 2f)
