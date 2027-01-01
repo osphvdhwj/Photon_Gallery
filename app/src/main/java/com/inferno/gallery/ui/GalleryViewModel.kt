@@ -4706,7 +4706,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             val existingPath = allAlbums.value.firstOrNull {
                 it.bucketName.equals(targetBucket, ignoreCase = true) && it.directoryPath.isNotBlank()
             }?.directoryPath
-            val targetPath = existingPath?.let(MediaOperationsController::toRelativePath)
+            val targetPath = existingPath?.let { MediaOperationsController.toRelativePath(it) }
                 ?: MediaOperationsController.albumRelativePath(targetBucket)
             val result = mediaOps.copy(uris, targetPath)
             if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
