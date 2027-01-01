@@ -200,7 +200,7 @@ fun PhotoSphereViewerDialog(
 }
 
 private class PhotoSphereGLView(context: Context, onRendererError: () -> Unit) : GLSurfaceView(context) {
-    private val sphereRenderer = PhotoSphereRenderer { post(onRendererError) }
+    private val sphereRenderer = PhotoSphereRenderer { post { onRendererError() } }
     private var previousX = 0f
     private var previousY = 0f
     private var previousPinchDistance = 0f
