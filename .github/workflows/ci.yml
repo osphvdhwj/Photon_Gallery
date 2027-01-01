@@ -50,7 +50,7 @@ jobs:
         run: ./gradlew assembleDebug
 
       - name: Compile Macrobenchmark Module
-        run: ./gradlew :benchmark:assembleNonMinifiedRelease
+        run: ./gradlew :benchmark:assemble
 
       - name: Upload Test Reports
         if: always()
