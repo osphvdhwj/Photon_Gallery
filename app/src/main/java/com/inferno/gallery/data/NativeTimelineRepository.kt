@@ -581,7 +581,13 @@ class NativeTimelineRepository(
         }
     }
 
+    @Synchronized
     fun close() {
+        // Invalidate in-flight work before detaching the observer so a late query
+        // cannot publish into a repository whose owner has already been cleared.
+        reloadGeneration.incrementAndGet()
+        reloadJob?.cancel()
+        reloadJob = null
         try {
             database?.invalidationTracker?.removeObserver(invalidationObserver)
         } catch (_: Exception) {}
