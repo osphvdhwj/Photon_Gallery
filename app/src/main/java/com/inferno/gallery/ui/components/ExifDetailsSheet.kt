@@ -1855,7 +1855,7 @@ private fun DeepMetadataInspectorSheet(
                 },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { searchQuery = "" }) {
+                        IconButton(onClick = { searchQuery = "" }, modifier = Modifier.size(48.dp)) {
                             Icon(
                                 imageVector = ImageVector.vectorResource(R.drawable.ic_ms_close),
                                 contentDescription = stringResource(R.string.cd_clear_search),
