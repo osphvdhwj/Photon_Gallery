@@ -58,6 +58,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
@@ -90,6 +91,7 @@ fun PlacesListScreen(
     val placesClusters by viewModel.placesClusters.collectAsState()
     val gpsScanState by viewModel.gpsScanState.collectAsState()
     val haptic = LocalHapticFeedback.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val numberFormat = remember { NumberFormat.getIntegerInstance() }
     var sortMode by rememberSaveable { mutableStateOf(PlacesSortMode.MOST_PHOTOS) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
@@ -179,6 +181,7 @@ fun PlacesListScreen(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 if (isPlaceSearchActive) {
+                                    keyboardController?.hide()
                                     placeSearchQuery = ""
                                     isPlaceSearchActive = false
                                 } else {
