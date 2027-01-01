@@ -769,7 +769,7 @@ fun MergeSuggestionHeroCard(
                     onClick = { onDismiss(currentSuggestion) },
                     modifier = Modifier
                         .weight(1f)
-                        .height(40.dp),
+                        .heightIn(min = 48.dp),
                     shape = ShapeFull,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 ) {
@@ -784,7 +784,7 @@ fun MergeSuggestionHeroCard(
                     onClick = { onMerge(currentSuggestion) },
                     modifier = Modifier
                         .weight(1f)
-                        .height(40.dp),
+                        .heightIn(min = 48.dp),
                     shape = ShapeFull,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
