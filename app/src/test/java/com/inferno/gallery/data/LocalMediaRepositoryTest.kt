@@ -282,6 +282,12 @@ class LocalMediaRepositoryTest {
         val folderSelection = LocalMediaRepository.buildMediaSyncSelection("Camera")
         org.junit.Assert.assertTrue(folderSelection != null && !folderSelection.contains(MediaStore.MediaColumns.IS_TRASHED))
         org.junit.Assert.assertTrue(folderSelection != null && folderSelection.contains(MediaStore.MediaColumns.MIME_TYPE))
+
+        val activeIdsSelection = LocalMediaRepository.buildActiveMediaIdsSelection()
+        org.junit.Assert.assertTrue(activeIdsSelection.contains(MediaStore.MediaColumns.IS_PENDING))
+        org.junit.Assert.assertTrue(activeIdsSelection.contains(MediaStore.MediaColumns.MIME_TYPE))
+        org.junit.Assert.assertTrue(activeIdsSelection.contains("%.jpg"))
+        org.junit.Assert.assertTrue(activeIdsSelection.contains("%.mp4"))
     }
 
     @Test
