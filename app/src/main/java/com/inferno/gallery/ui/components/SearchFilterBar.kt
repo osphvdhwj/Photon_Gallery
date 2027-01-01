@@ -1033,7 +1033,7 @@ private fun ActiveFilterPill(
         modifier = Modifier.heightIn(min = 48.dp)
     ) {
         Row(
-            modifier = Modifier.padding(start = 11.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            modifier = Modifier.padding(start = 11.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
