@@ -130,6 +130,13 @@ class SmartSearchEngine(private val context: Context) {
             RegexOption.IGNORE_CASE
         )
 
+        // Photo-centric templates lower recall for illustrations, manga panels, and anime art.
+        // Keep the user's original wording while switching to artwork-native prompt templates.
+        private val ARTWORK_STYLE_REGEX = Regex(
+            """\b(anime|manga|cartoon|illustration|illustrated|drawing|sketch|painting|comic|cel[ -]?shaded)\b""",
+            RegexOption.IGNORE_CASE
+        )
+
         private val PHRASE_EXPANSIONS = listOf(
             Regex("""\b(phone\s*screen\s*shot(s)?|screen\s*shot(s)?|screenshots?)\b""", RegexOption.IGNORE_CASE) to "phone screenshot screen capture interface",
             Regex("""\b(mobile\s*phone|cell\s*phone|cellphone|mobile)\b""", RegexOption.IGNORE_CASE) to "smartphone mobile phone",
@@ -193,7 +200,14 @@ class SmartSearchEngine(private val context: Context) {
             val isDocumentOrDigital = DOCUMENT_OR_DIGITAL_REGEX.containsMatchIn(rawClean)
 
             val rawCandidates = ArrayList<WeightedPrompt>(4)
-            if (!expandedClean.equals(rawClean, ignoreCase = true)) {
+            if (ARTWORK_STYLE_REGEX.containsMatchIn(rawClean)) {
+                rawCandidates += WeightedPrompt(rawClean, 1.6f)
+                rawCandidates += WeightedPrompt("an illustration of $rawClean", 1.25f)
+                rawCandidates += WeightedPrompt("artwork depicting $rawClean", 1.0f)
+                if (Regex("""\b(anime|manga)\b""", RegexOption.IGNORE_CASE).containsMatchIn(rawClean)) {
+                    rawCandidates += WeightedPrompt("anime artwork showing $rawClean", 1.1f)
+                }
+            } else if (!expandedClean.equals(rawClean, ignoreCase = true)) {
                 rawCandidates += WeightedPrompt("a photo of $expandedClean", 1.4f)
                 rawCandidates += WeightedPrompt(expandedClean, 1.0f)
                 if (isDocumentOrDigital) {
