@@ -44,6 +44,18 @@ class VideoStabilizationMathTest {
     }
 
     @Test
+    fun interpolatesStabilizationCorrectionBetweenKeyframes() {
+        val frames = listOf(
+            VideoStabilizationKeyframe(0L, 0f, 0f),
+            VideoStabilizationKeyframe(100L, 0.02f, -0.04f),
+            VideoStabilizationKeyframe(200L, 0.04f, 0f)
+        )
+        assertEquals(0.01f, VideoStabilizationMath.interpolateTranslation(frames, 50L).first, 0.0001f)
+        assertEquals(-0.02f, VideoStabilizationMath.interpolateTranslation(frames, 50L).second, 0.0001f)
+        assertEquals(0.04f, VideoStabilizationMath.interpolateTranslation(frames, 300L).first, 0.0001f)
+    }
+
+    @Test
     fun movingAverageReducesAHighFrequencyShakeSpike() {
         val smoothed = VideoStabilizationMath.smoothPath(
             listOf(0f, 0f, 12f, 0f, 0f),
