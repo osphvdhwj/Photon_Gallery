@@ -54,17 +54,11 @@ object VideoStabilizationAnalyzer {
             val sourceHeight = retriever.extractMetadata(
                 MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT
             )?.toIntOrNull() ?: 0
-            val rotation = retriever.extractMetadata(
-                MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION
-            )?.toIntOrNull() ?: 0
             if (sourceWidth <= 0 || sourceHeight <= 0) return@withContext null
-            val (displayWidth, displayHeight) = if (rotation == 90 || rotation == 270) {
-                sourceHeight to sourceWidth
-            } else {
-                sourceWidth to sourceHeight
-            }
 
-            val aspect = displayWidth.toFloat() / displayHeight.toFloat()
+            // MediaMetadataRetriever returns decoded source-frame orientation. The transform
+            // is inserted before the editor's rotation effect, so analyze the raw dimensions.
+            val aspect = sourceWidth.toFloat() / sourceHeight.toFloat()
             val sampleWidth: Int
             val sampleHeight: Int
             if (aspect >= 1f) {
