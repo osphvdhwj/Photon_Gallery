@@ -2208,4 +2208,8 @@ Non potrai più analizzare il testo delle nuove foto finché non li scarichi di 
     <string name="viewer_current_item">%1$s, elemento corrente</string>
     <string name="badge_360_photo">Foto a 360°</string>
     <string name="setting_viewer_filmstrip_title">Striscia di miniature del visualizzatore</string>
+    <string name="photo_sphere_open_viewer">Apri vista a 360°</string>
+    <string name="photo_sphere_viewer_title">Foto sferica a 360°</string>
+    <string name="photo_sphere_gesture_hint">Trascina per guardarti intorno · Pizzica per ingrandire</string>
+    <string name="photo_sphere_load_failed">Impossibile caricare questa foto sferica. Riapri l’immagine originale.</string>
 </resources>
