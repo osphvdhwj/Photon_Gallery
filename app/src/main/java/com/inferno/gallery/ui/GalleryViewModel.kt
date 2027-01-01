@@ -528,6 +528,14 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             true,
             mediaStoreObserver
         )
+        // Some OEM download providers notify through the aggregate Files table rather
+        // than the typed Images/Video tables. Observe it too; the conflated channel keeps
+        // duplicate provider notifications from causing parallel syncs.
+        getApplication<Application>().contentResolver.registerContentObserver(
+            android.provider.MediaStore.Files.getContentUri("external"),
+            true,
+            mediaStoreObserver
+        )
 
         // Coalesce MediaStore change bursts on IO without cancelling an active sync mid-flight.
         // During large PC-to-phone imports, cancelling sync() prevents last_generation from saving
@@ -541,6 +549,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                     val syncResult = com.inferno.gallery.data.MediaSyncEngine.getInstance(getApplication()).syncDelta()
                     if (syncResult.inserted > 0 || syncResult.deleted > 0) {
                         nativeTimelineRepository.refresh()
+                        refreshActiveDetailMediaAfterMediaStoreChange()
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
