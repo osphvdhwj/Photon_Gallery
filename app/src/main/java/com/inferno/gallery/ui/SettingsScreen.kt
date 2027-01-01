@@ -265,6 +265,7 @@ fun SettingsScreen(
     val hapticsEnabled by viewModel.hapticsEnabled.collectAsState()
     val hapticsStrength by viewModel.hapticsStrength.collectAsState()
     val viewerBlurEffect by viewModel.viewerBlurEffect.collectAsState()
+    val viewerFilmstripEnabled by viewModel.viewerFilmstripEnabled.collectAsState()
     val viewerZoomMinimapEnabled by viewModel.viewerZoomMinimapEnabled.collectAsState()
     val viewerTextSelectionEnabled by viewModel.viewerTextSelectionEnabled.collectAsState()
     val confirmDelete by viewModel.confirmDeleteEnabled.collectAsState()
@@ -2719,6 +2720,15 @@ fun SettingsScreen(
                                             icon = ImageVector.vectorResource(R.drawable.ic_ms_image),
                                             checked = viewerBlurEffect,
                                             onCheckedChange = { viewModel.setViewerBlurEffect(it) }
+                                        )
+                                    },
+                                    {
+                                        SwitchSettingItem(
+                                            title = stringResource(R.string.layout_filmstrip),
+                                            subtitle = stringResource(R.string.setting_viewer_filmstrip_sub),
+                                            icon = ImageVector.vectorResource(R.drawable.ic_ms_image),
+                                            checked = viewerFilmstripEnabled,
+                                            onCheckedChange = { viewModel.setViewerFilmstripEnabled(it) }
                                         )
                                     },
                                     {
