@@ -312,12 +312,17 @@ fun MainAppLayout(
     }
 
     fun updatePermissionStates() {
-        val wasMediaGranted = photosGranted
+        val hadPhotos = photosGranted
+        val hadVideos = videosGranted
         photosGranted = checkPhotosPermission()
         videosGranted = checkVideosPermission()
         allFilesGranted = checkAllFilesPermission()
-        if (!wasMediaGranted && photosGranted) {
-            viewModel.runFastInitialSync()
+
+        // Photos and videos are separate grants on Android 13+. A user may grant
+        // one first and the other later from Settings or the system permission sheet.
+        // Reconcile whenever either grant becomes newly available, not only when
+        // photo access changes.
+        if ((!hadPhotos && photosGranted) || (!hadVideos && videosGranted)) {
             triggerSync()
         }
     }
