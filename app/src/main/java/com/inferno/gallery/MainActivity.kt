@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.inferno.gallery.data.AppLockAuthManager
+import com.inferno.gallery.ui.utils.AppIconHelper
 import com.inferno.gallery.data.SettingsRepository
 import com.inferno.gallery.data.network.UpdateInfo
 import com.inferno.gallery.update.UpdateManager
@@ -66,6 +67,8 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Select the matching splash theme before AndroidX installs the system splash screen.
+        setTheme(AppIconHelper.getCurrentAppIcon(this).splashThemeRes)
         val splashScreen = installSplashScreen()
         val startTime = android.os.SystemClock.uptimeMillis()
         splashScreen.setKeepOnScreenCondition {
