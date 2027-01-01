@@ -634,6 +634,24 @@ internal object MontageCrossfadeMath {
         return Timeline(offsets, transitions, total)
     }
 
+    fun audioGainAt(
+        timeMs: Long,
+        clipDurationMs: Long,
+        fadeInDurationMs: Long,
+        fadeOutDurationMs: Long,
+        baseGain: Float
+    ): Float {
+        if (clipDurationMs <= 0L || timeMs >= clipDurationMs) return 0f
+        val time = timeMs.coerceAtLeast(0L)
+        val fadeIn = if (fadeInDurationMs > 0L) {
+            (time.toFloat() / fadeInDurationMs.toFloat()).coerceIn(0f, 1f)
+        } else 1f
+        val fadeOut = if (fadeOutDurationMs > 0L && time > clipDurationMs - fadeOutDurationMs) {
+            ((clipDurationMs - time).toFloat() / fadeOutDurationMs.toFloat()).coerceIn(0f, 1f)
+        } else 1f
+        return baseGain.coerceIn(0f, 1.5f) * minOf(fadeIn, fadeOut)
+    }
+
     fun alphaScaleAt(
         timeMs: Long,
         clipStartMs: Long,
@@ -760,16 +778,16 @@ private class MontageEnvelopeAudioProcessor(
     }
 
     private fun gainAtCurrentSample(): Float {
-        if (sampleRate <= 0 || channelCount <= 0) return gain
+        if (sampleRate <= 0 || channelCount <= 0) return gain.coerceIn(0f, 1.5f)
         val frameIndex = processedSamples / channelCount
         val timeMs = frameIndex * 1_000L / sampleRate
-        val fadeIn = if (fadeInDurationMs > 0L) {
-            (timeMs.toFloat() / fadeInDurationMs.toFloat()).coerceIn(0f, 1f)
-        } else 1f
-        val fadeOut = if (fadeOutDurationMs > 0L && timeMs > durationMs - fadeOutDurationMs) {
-            ((durationMs - timeMs).toFloat() / fadeOutDurationMs.toFloat()).coerceIn(0f, 1f)
-        } else 1f
-        return gain.coerceIn(0f, 1.5f) * minOf(fadeIn, fadeOut)
+        return MontageCrossfadeMath.audioGainAt(
+            timeMs = timeMs,
+            clipDurationMs = durationMs,
+            fadeInDurationMs = fadeInDurationMs,
+            fadeOutDurationMs = fadeOutDurationMs,
+            baseGain = gain
+        )
     }
 
     override fun queueInput(inputBuffer: java.nio.ByteBuffer) {
