@@ -1451,28 +1451,6 @@ fun VideoTrimmerScreen(
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        CompactActionChip(
-                                            label = "Auto enhance",
-                                            enabled = filmstripBitmaps.isNotEmpty(),
-                                            onClick = {
-                                                filmstripBitmaps.firstOrNull()?.let { frame ->
-                                                    selectedFilter = VideoFilterPreset.NONE
-                                                    filterIntensity = 1f
-                                                    colorAdjustments = VideoAutoEnhance.analyze(frame)
-                                                }
-                                            }
-                                        )
-                                        Text(
-                                            "Analyses a preview frame",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .horizontalScroll(rememberScrollState()),
