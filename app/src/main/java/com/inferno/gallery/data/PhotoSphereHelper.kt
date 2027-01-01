@@ -98,7 +98,7 @@ object PhotoSphereHelper {
      * Inspects the first 64KB of a JPEG stream for GPano equirectangular tags.
      */
     fun isEquirectangularSphere(stream: InputStream, totalSize: Long): Boolean {
-        val headerLimit = minOf(totalSize.toInt().coerceAtLeast(HEADER_SCAN_LIMIT), HEADER_SCAN_LIMIT)
+        val headerLimit = totalSize.coerceIn(0L, HEADER_SCAN_LIMIT.toLong()).toInt()
         val headerBytes = ByteArray(headerLimit)
         var totalRead = 0
         while (totalRead < headerLimit) {
