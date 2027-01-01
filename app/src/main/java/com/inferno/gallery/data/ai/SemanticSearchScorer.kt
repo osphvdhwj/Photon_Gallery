@@ -138,13 +138,22 @@ object SemanticSearchScorer {
                 absDevs.sort()
                 val mad = absDevs[absDevs.size / 2]
                 val robustSigma = (mad * 1.4826f).coerceIn(0.010f, 0.030f)
-                val lift = topScore - median
-                val zTop = lift / robustSigma
-                if (topScore < 0.265f && (zTop < 9.2f || lift < 0.185f)) {
-                    val statisticalGate = maxOf(MIN_ABSOLUTE_TOP_SCORE, median + maxOf(0.185f, 9.2f * robustSigma))
+                // The overall median may itself belong to a common positive cluster. Use
+                // the lower-half median as the background reference so broad concepts remain
+                // retrievable without allowing a flat noise distribution through.
+                val lowerLift = topScore - lowerMed
+                val requiredLowerLift = maxOf(0.045f, 2.5f * robustSigma)
+                if (topScore < 0.265f && lowerLift < requiredLowerLift) {
+                    val statisticalGate = maxOf(
+                        MIN_ABSOLUTE_TOP_SCORE,
+                        lowerMed + requiredLowerLift
+                    )
                     return ScoringResult(emptyList(), topScore, statisticalGate, median)
                 }
-                minItemFloor = maxOf(MIN_ITEM_FLOOR, median + maxOf(0.135f, 5.5f * robustSigma))
+                minItemFloor = maxOf(
+                    MIN_ITEM_FLOOR,
+                    lowerMed + maxOf(0.020f, 1.5f * robustSigma)
+                )
             } else {
                 val p25Index = ((n * 3) / 4).coerceIn(0, n - 1)
                 val p10Index = ((n * 9) / 10).coerceIn(p25Index, n - 1)
