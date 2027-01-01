@@ -137,6 +137,7 @@ import com.inferno.gallery.ui.video.VideoTrimEngine
 import com.inferno.gallery.ui.video.VideoTrimMath
 import com.inferno.gallery.ui.video.VideoAutoEnhance
 import com.inferno.gallery.ui.video.VideoFilterPreset
+import com.inferno.gallery.ui.video.VideoEditSnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -202,6 +203,80 @@ fun VideoTrimmerScreen(
     var trimProgress by remember { mutableFloatStateOf(0f) }
     var trimJob by remember { mutableStateOf<Job?>(null) }
     var lastLiveSeekWallMs by remember { mutableLongStateOf(0L) }
+
+    val undoHistory = remember { mutableStateListOf<VideoEditSnapshot>() }
+    val redoHistory = remember { mutableStateListOf<VideoEditSnapshot>() }
+    var lastRecordedSnapshot by remember { mutableStateOf<VideoEditSnapshot?>(null) }
+    var pendingHistoryRestore by remember { mutableStateOf<VideoEditSnapshot?>(null) }
+    val editSnapshot = VideoEditSnapshot(
+        startMs = startMs,
+        endMs = endMs,
+        muteAudio = muteAudio,
+        playbackSpeed = playbackSpeed,
+        rotationTurns = rotationTurns,
+        flipHorizontal = flipHorizontal,
+        flipVertical = flipVertical,
+        cropRect = cropRect,
+        cropAspectPreset = cropAspectPreset,
+        colorAdjustments = colorAdjustments,
+        selectedFilter = selectedFilter,
+        overlayText = overlayText,
+        audioVolume = audioVolume,
+        selectedResolution = selectedResolution
+    )
+
+    LaunchedEffect(editSnapshot) {
+        delay(220L)
+        if (pendingHistoryRestore == editSnapshot) {
+            pendingHistoryRestore = null
+            lastRecordedSnapshot = editSnapshot
+            return@LaunchedEffect
+        }
+        val previous = lastRecordedSnapshot
+        if (previous != null && previous != editSnapshot) {
+            undoHistory.add(previous)
+            if (undoHistory.size > 50) undoHistory.removeAt(0)
+            redoHistory.clear()
+        }
+        lastRecordedSnapshot = editSnapshot
+    }
+
+    fun applyHistorySnapshot(snapshot: VideoEditSnapshot) {
+        startMs = snapshot.startMs
+        endMs = snapshot.endMs
+        muteAudio = snapshot.muteAudio
+        playbackSpeed = snapshot.playbackSpeed
+        rotationTurns = snapshot.rotationTurns
+        flipHorizontal = snapshot.flipHorizontal
+        flipVertical = snapshot.flipVertical
+        cropRect = snapshot.cropRect
+        cropAspectPreset = snapshot.cropAspectPreset
+        colorAdjustments = snapshot.colorAdjustments
+        selectedFilter = snapshot.selectedFilter
+        overlayText = snapshot.overlayText
+        audioVolume = snapshot.audioVolume
+        selectedResolution = snapshot.selectedResolution
+        currentPosMs = snapshot.startMs
+        exoPlayer.pause()
+    }
+
+    fun undoEdit() {
+        if (undoHistory.isEmpty()) return
+        val target = undoHistory.removeAt(undoHistory.lastIndex)
+        redoHistory.add(editSnapshot)
+        pendingHistoryRestore = target
+        applyHistorySnapshot(target)
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
+    fun redoEdit() {
+        if (redoHistory.isEmpty()) return
+        val target = redoHistory.removeAt(redoHistory.lastIndex)
+        undoHistory.add(editSnapshot)
+        pendingHistoryRestore = target
+        applyHistorySnapshot(target)
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
 
     val filmstripBitmaps = remember { mutableStateListOf<Bitmap>() }
 
@@ -1442,6 +1517,16 @@ fun VideoTrimmerScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val tabModifier = Modifier.width(72.dp)
+                            CompactActionChip(
+                                label = "Undo",
+                                enabled = undoHistory.isNotEmpty(),
+                                onClick = { undoEdit() }
+                            )
+                            CompactActionChip(
+                                label = "Redo",
+                                enabled = redoHistory.isNotEmpty(),
+                                onClick = { redoEdit() }
+                            )
                             EditorTabPill(
                                 label = stringResource(R.string.video_trim_tab_trim),
                                 iconRes = R.drawable.ic_ms_movie,
