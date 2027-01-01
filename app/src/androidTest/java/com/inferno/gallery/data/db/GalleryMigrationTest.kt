@@ -646,6 +646,46 @@ class GalleryMigrationTest {
         }
     }
 
+    @Test
+    fun everyExportedSchemaVersionMigratesTo35AndPreservesCoreMedia() {
+        // Version 15 has no exported Room schema asset. Exercise every other
+        // checked-in historical schema so migration paths cannot silently rot.
+        val exportedVersions = (8..14).toList() + (16..35).toList()
+        exportedVersions.forEach { startVersion ->
+            val databaseName = "gallery-migration-${startVersion}-to-35.db"
+            helper.createDatabase(databaseName, startVersion).use { db ->
+                insertCoreMediaRow(db, 1L)
+            }
+            helper.runMigrationsAndValidate(
+                databaseName,
+                35,
+                true,
+                *DatabaseProvider.allMigrations()
+            ).use { db ->
+                assertTableExists(db, "aesthetic_scores")
+                assertTableExists(db, "cloud_media")
+                assertTableExists(db, "cloud_transfer_queue")
+                assertTableExists(db, "photo_spheres")
+                assertTableExists(db, "document_classifications")
+                assertTableExists(db, "ocr_layouts")
+                if (startVersion < 35) {
+                    assertTableExists(db, "image_fts")
+
+                    assertTriggerExists(db, "core_media_fts_delete")
+                    assertTriggerExists(db, "core_media_spheres_delete")
+                    assertTriggerExists(db, "core_media_doc_classifications_delete")
+                    assertTriggerExists(db, "core_media_ocr_layouts_delete")
+                    assertTriggerExists(db, "core_media_gemma2_embeddings_delete")
+                }
+
+                db.query("SELECT name FROM core_media WHERE id = 1").use { cursor ->
+                    assertTrue("core_media row must survive migration from v$startVersion", cursor.moveToFirst())
+                    assertEquals("IMG_1.jpg", cursor.getString(0))
+                }
+            }
+        }
+    }
+
     private fun columnNames(db: SupportSQLiteDatabase, table: String): Set<String> {
         val names = mutableSetOf<String>()
         db.query("PRAGMA table_info(`$table`)").use { cursor ->
