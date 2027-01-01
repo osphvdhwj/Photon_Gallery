@@ -144,6 +144,7 @@ dependencies {
 
     // ── Lifecycle ──
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     // Installs src/main/baseline-prof.txt on first run (AOT-compiles the grid hot path).
     // Without this the profile is packaged but never installed, i.e. a no-op.
