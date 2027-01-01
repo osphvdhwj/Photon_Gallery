@@ -119,14 +119,17 @@ data class VideoColorAdjustments(
     /** Warm/cool balance in [-0.5, 0.5]. Positive values warm the image. */
     val temperature: Float = 0f,
     /** Green/magenta balance in [-0.5, 0.5]. Positive values shift toward magenta. */
-    val tint: Float = 0f
+    val tint: Float = 0f,
+    /** Spatial edge enhancement in [0, 1]. */
+    val sharpness: Float = 0f
 ) {
     val isNeutral: Boolean
         get() = abs(brightness) < 0.01f &&
             abs(contrast) < 0.01f &&
             abs(saturation) < 0.01f &&
             abs(temperature) < 0.01f &&
-            abs(tint) < 0.01f
+            abs(tint) < 0.01f &&
+            abs(sharpness) < 0.01f
 }
 
 /**
