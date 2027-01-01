@@ -28,5 +28,6 @@ class OcrQueryMatcherTest {
     @Test
     fun phraseMatchingHandlesNonWhitespaceScripts() {
         assertTrue(OcrQueryMatcher.matches("東京", "住所 東京都新宿区"))
+        assertTrue(OcrQueryMatcher.matches("東京 新宿", "住所 東京都新宿区"))
     }
 }
