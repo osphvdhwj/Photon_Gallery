@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -128,7 +130,8 @@ fun PhotoSphereViewerDialog(
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(start = 12.dp, top = 16.dp, end = 12.dp)
+                        .statusBarsPadding()
+                        .padding(start = 12.dp, top = 8.dp, end = 12.dp)
                         .background(Color.Black.copy(alpha = 0.48f), CircleShape)
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -154,7 +157,8 @@ fun PhotoSphereViewerDialog(
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 28.dp)
+                        .navigationBarsPadding()
+                        .padding(bottom = 16.dp)
                         .background(Color.Black.copy(alpha = 0.48f), CircleShape)
                         .padding(horizontal = 16.dp, vertical = 9.dp)
                 )
