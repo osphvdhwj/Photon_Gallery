@@ -121,7 +121,16 @@ object VideoMontageEngine {
                 // Assign inside the dispatched block so cancellation cannot lose the bitmap
                 // reference before the cleanup path runs.
                 withContext(Dispatchers.Default) {
-                    drawingOverlayBitmap = createDrawingOverlayBitmap(drawingStrokes, 1920, 1080)
+                    val targetWidth = outputSize?.first?.takeIf { it > 0 } ?: 1920
+                    val targetHeight = outputSize?.second?.takeIf { it > 0 } ?: 1080
+                    val scale = minOf(1f, 1920f / maxOf(targetWidth, targetHeight).toFloat())
+                    val bitmapWidth = (targetWidth * scale).roundToInt().coerceAtLeast(1)
+                    val bitmapHeight = (targetHeight * scale).roundToInt().coerceAtLeast(1)
+                    drawingOverlayBitmap = createDrawingOverlayBitmap(
+                        drawingStrokes,
+                        bitmapWidth,
+                        bitmapHeight
+                    )
                 }
             }
         } catch (cancelled: CancellationException) {
@@ -388,21 +397,6 @@ object VideoMontageEngine {
         val videoEffects = mutableListOf<Effect>()
         val audioProcessors = mutableListOf<AudioProcessor>()
         val normalizedRotation = ((rotationDegreesCw % 360) + 360) % 360
-        drawingOverlayBitmap?.takeIf { !it.isRecycled }?.let { bitmap ->
-            val overlayWidth = dimensions.first.takeIf { it > 0 } ?: outputSize?.first ?: bitmap.width
-            val overlayHeight = dimensions.second.takeIf { it > 0 } ?: outputSize?.second ?: bitmap.height
-            val overlaySettings = StaticOverlaySettings.Builder()
-                .setScale(
-                    (overlayWidth.coerceAtLeast(1) / bitmap.width.toFloat()).coerceAtLeast(0.01f),
-                    (overlayHeight.coerceAtLeast(1) / bitmap.height.toFloat()).coerceAtLeast(0.01f)
-                )
-                .build()
-            videoEffects.add(
-                OverlayEffect(
-                    ImmutableList.of(BitmapOverlay.createStaticBitmapOverlay(bitmap, overlaySettings))
-                )
-            )
-        }
         val safeStraighten = straightenDegrees.coerceIn(-15f, 15f)
 
         if (normalizedRotation != 0 || abs(safeStraighten) > 0.01f || flipHorizontal || flipVertical) {
@@ -457,6 +451,16 @@ object VideoMontageEngine {
             )
         }
 
+        // Draw annotations in output-frame coordinates so crop/rotation/flip do not
+        // transform the user's strokes along with the source footage.
+        drawingOverlayBitmap?.takeIf { !it.isRecycled }?.let { bitmap ->
+            videoEffects.add(
+                OverlayEffect(
+                    ImmutableList.of(BitmapOverlay.createStaticBitmapOverlay(bitmap))
+                )
+            )
+        }
+
         val safeText = overlayText?.trim()?.take(80)
         if (!safeText.isNullOrEmpty()) {
             val styledText = SpannableString(safeText).apply {
@@ -483,8 +487,6 @@ object VideoMontageEngine {
         }
         if (fadeDurationMs > 0L && outputDurationMs > 0L) {
             val fade = MontageFadeOverlay(
-                width = outputSize?.first?.takeIf { it > 0 } ?: dimensions.first.coerceAtLeast(1),
-                height = outputSize?.second?.takeIf { it > 0 } ?: dimensions.second.coerceAtLeast(1),
                 durationMs = outputDurationMs,
                 fadeDurationMs = fadeDurationMs
             )
@@ -548,15 +550,13 @@ internal object MontageFadeMath {
 
 @OptIn(UnstableApi::class)
 private class MontageFadeOverlay(
-    width: Int,
-    height: Int,
     private val durationMs: Long,
     private val fadeDurationMs: Long
 ) : BitmapOverlay() {
+    // Media3 stretches a full-frame overlay to the output frame. A 1x1 texture is
+    // sufficient for a solid colour and avoids allocating a full-resolution bitmap.
     private val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
-    private val settings = StaticOverlaySettings.Builder()
-        .setScale(width.toFloat(), height.toFloat())
-        .build()
+    private val settings = StaticOverlaySettings.Builder().build()
 
     override fun getBitmap(presentationTimeUs: Long): Bitmap {
         val timeMs = (presentationTimeUs / 1_000L).coerceAtLeast(0L)
