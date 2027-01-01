@@ -27,6 +27,12 @@ data class GpsScanCandidateRow(
     val filePath: String
 )
 
+data class GpsCoordinateUpdate(
+    val id: Long,
+    val latitude: Double,
+    val longitude: Double
+)
+
 data class GeotaggedMediaRow(
     val id: Long,
     val uriString: String,
@@ -624,7 +630,14 @@ interface MediaDao {
     suspend fun getMediaNeedingGpsPage(afterId: Long, limit: Int): List<GpsScanCandidateRow>
 
     @Query("UPDATE core_media SET latitude = :latitude, longitude = :longitude WHERE id = :mediaId AND latitude IS NULL")
-    suspend fun updateGpsCoordinates(mediaId: Long, latitude: Double, longitude: Double)
+    suspend fun updateGpsCoordinatesForMedia(mediaId: Long, latitude: Double, longitude: Double)
+
+    @Transaction
+    suspend fun updateGpsCoordinates(updates: List<GpsCoordinateUpdate>) {
+        updates.forEach { update ->
+            updateGpsCoordinatesForMedia(update.id, update.latitude, update.longitude)
+        }
+    }
 
     @Query("SELECT COUNT(*) FROM core_media WHERE latitude IS NOT NULL AND longitude IS NOT NULL AND bucketName != 'Trash' AND uriString NOT IN (SELECT originalUri FROM vault_media) AND filePath NOT IN (SELECT originalPath FROM vault_media)")
     suspend fun getGeotaggedCount(): Int
