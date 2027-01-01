@@ -183,7 +183,7 @@ fun CloudStorageSettingsContent(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Android's photo picker can show Google Photos cloud items when its cloud provider is available. Selected files are copied into Pictures/Photon Gallery/Google Photos; this is a manual import, not continuous two-way sync.",
+                        text = "Android's photo picker can show Google Photos and other cloud sources exposed by your device. Xiaomi Cloud is not a universal Android provider, so it appears only if Xiaomi exposes it to the system picker. Selected files are copied into Pictures/Photon Gallery/Google Photos; this is a manual import, not continuous two-way sync.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -199,7 +199,7 @@ fun CloudStorageSettingsContent(
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))
                         }
-                        Text(if (importingGooglePhotos) "Importing…" else "Choose from Google Photos")
+                        Text(if (importingGooglePhotos) "Importing…" else "Choose from Google Photos / cloud")
                     }
                 }
             }
