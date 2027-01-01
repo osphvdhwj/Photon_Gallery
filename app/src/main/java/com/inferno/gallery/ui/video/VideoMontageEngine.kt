@@ -389,10 +389,12 @@ object VideoMontageEngine {
         val audioProcessors = mutableListOf<AudioProcessor>()
         val normalizedRotation = ((rotationDegreesCw % 360) + 360) % 360
         drawingOverlayBitmap?.takeIf { !it.isRecycled }?.let { bitmap ->
+            val overlayWidth = dimensions.first.takeIf { it > 0 } ?: outputSize?.first ?: bitmap.width
+            val overlayHeight = dimensions.second.takeIf { it > 0 } ?: outputSize?.second ?: bitmap.height
             val overlaySettings = StaticOverlaySettings.Builder()
                 .setScale(
-                    (dimensions.first.coerceAtLeast(1) / bitmap.width.toFloat()).coerceAtLeast(0.01f),
-                    (dimensions.second.coerceAtLeast(1) / bitmap.height.toFloat()).coerceAtLeast(0.01f)
+                    (overlayWidth.coerceAtLeast(1) / bitmap.width.toFloat()).coerceAtLeast(0.01f),
+                    (overlayHeight.coerceAtLeast(1) / bitmap.height.toFloat()).coerceAtLeast(0.01f)
                 )
                 .build()
             videoEffects.add(
