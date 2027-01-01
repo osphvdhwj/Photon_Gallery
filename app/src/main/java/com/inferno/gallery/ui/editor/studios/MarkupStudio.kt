@@ -630,7 +630,7 @@ private fun ActiveDrawingModeView(
                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     onCancel()
                 },
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(48.dp),
                 shape = CircleShape,
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -655,7 +655,7 @@ private fun ActiveDrawingModeView(
                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     onApply()
                 },
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(48.dp),
                 shape = CircleShape,
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -807,7 +807,7 @@ private fun ActiveTextModeView(
                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     onCancel()
                 },
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(48.dp),
                 shape = CircleShape,
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -832,7 +832,7 @@ private fun ActiveTextModeView(
                     view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                     onApply()
                 },
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(48.dp),
                 shape = CircleShape,
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
