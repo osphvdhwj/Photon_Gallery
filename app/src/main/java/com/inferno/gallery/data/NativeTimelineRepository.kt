@@ -247,10 +247,7 @@ class NativeTimelineRepository(
         _smartIds.value = smartIds
         _albumMediaFilter.value = albumMediaFilter
         _homepageAlbums.value = homepageAlbums
-        reloadJob?.cancel()
-        reloadJob = scope.launch(ioDispatcher) {
-            reload()
-        }
+        scheduleReload()
     }
 
     suspend fun refresh() {
