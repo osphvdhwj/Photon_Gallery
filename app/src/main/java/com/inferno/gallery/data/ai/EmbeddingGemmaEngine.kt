@@ -405,7 +405,10 @@ class EmbeddingGemmaEngine private constructor(context: Context) {
             val mod = modelSession ?: return null
             val tok = tokenizer ?: return null
             return try {
-                val ids = tok.encodeQuery(query)
+                // Keep query normalization consistent with MobileCLIP2 so common
+                // spelling variants and regional phrasing work across both local backends.
+                val normalizedQuery = SmartSearchEngine.normalizeQuery(query).ifBlank { query.trim() }
+                val ids = tok.encodeQuery(normalizedQuery)
                 runTextModelLocked(env, mod, ids, FloatArray(0), 0)
             } catch (e: Throwable) {
                 Log.e(TAG, "EmbeddingGemma-2 text encode failed", e)
