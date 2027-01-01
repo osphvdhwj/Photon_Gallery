@@ -2075,7 +2075,7 @@ fun AlbumsControlBar(
         Surface(
             shape = ShapeFull,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.height(34.dp)
+            modifier = Modifier.heightIn(min = 48.dp)
         ) {
             Row(
                 modifier = Modifier.padding(2.dp),
@@ -2216,7 +2216,7 @@ fun SectionHeader(
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                 ),
                 contentPadding = PaddingValues(horizontal = SpacingTokens.L, vertical = 0.dp),
-                modifier = Modifier.height(32.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text(
                     text = seeAllText,
