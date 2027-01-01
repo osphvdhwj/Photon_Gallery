@@ -155,7 +155,7 @@ private enum class ActiveTrimDragTarget { START, END, PLAYHEAD }
 
 private enum class VideoEditorTab { TRIM, CROP, ADJUST, SPEED, TRANSFORM, AUDIO, QUALITY }
 
-private enum class ColorAdjustParam { BRIGHTNESS, CONTRAST, SATURATION }
+private enum class ColorAdjustParam { BRIGHTNESS, CONTRAST, SATURATION, TEMPERATURE, TINT }
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
@@ -1503,7 +1503,9 @@ fun VideoTrimmerScreen(
                                         val params = listOf(
                                             ColorAdjustParam.BRIGHTNESS to stringResource(R.string.video_trim_adj_brightness),
                                             ColorAdjustParam.CONTRAST to stringResource(R.string.video_trim_adj_contrast),
-                                            ColorAdjustParam.SATURATION to stringResource(R.string.video_trim_adj_saturation)
+                                            ColorAdjustParam.SATURATION to stringResource(R.string.video_trim_adj_saturation),
+                                            ColorAdjustParam.TEMPERATURE to "Temp",
+                                            ColorAdjustParam.TINT to "Tint"
                                         )
                                         params.forEach { (param, label) ->
                                             SelectableToolPill(
@@ -1533,7 +1535,13 @@ fun VideoTrimmerScreen(
                                         ColorAdjustParam.BRIGHTNESS -> colorAdjustments.brightness
                                         ColorAdjustParam.CONTRAST -> colorAdjustments.contrast
                                         ColorAdjustParam.SATURATION -> colorAdjustments.saturation
+                                        ColorAdjustParam.TEMPERATURE -> colorAdjustments.temperature
+                                        ColorAdjustParam.TINT -> colorAdjustments.tint
                                     }
+                                    val sliderRange = if (
+                                        activeColorParam == ColorAdjustParam.TEMPERATURE ||
+                                        activeColorParam == ColorAdjustParam.TINT
+                                    ) -0.5f..0.5f else -0.8f..0.8f
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -1548,9 +1556,11 @@ fun VideoTrimmerScreen(
                                                     ColorAdjustParam.BRIGHTNESS -> colorAdjustments.copy(brightness = v)
                                                     ColorAdjustParam.CONTRAST -> colorAdjustments.copy(contrast = v)
                                                     ColorAdjustParam.SATURATION -> colorAdjustments.copy(saturation = v)
+                                                    ColorAdjustParam.TEMPERATURE -> colorAdjustments.copy(temperature = v)
+                                                    ColorAdjustParam.TINT -> colorAdjustments.copy(tint = v)
                                                 }
                                             },
-                                            valueRange = -0.8f..0.8f,
+                                            valueRange = sliderRange,
                                             modifier = Modifier.weight(1f).height(28.dp),
                                             colors = SliderDefaults.colors(
                                                 thumbColor = MaterialTheme.colorScheme.primary,
