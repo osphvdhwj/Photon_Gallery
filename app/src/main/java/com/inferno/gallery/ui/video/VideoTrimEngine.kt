@@ -782,7 +782,7 @@ object VideoTrimEngine {
             onProgress = { onProgress(it * 0.5f) }
         )
         val firstUri = first.getOrElse { return Result.failure(it) }
-        val second = trimVideo(
+        val second = try {
             context = context,
             sourceUri = sourceUri,
             startMs = splitAtMs,
@@ -811,6 +811,14 @@ object VideoTrimEngine {
             originalDisplayName = "${baseName}_Part2.mp4",
             onProgress = { onProgress(0.5f + it * 0.5f) }
         )
+
+        } catch (cancelled: CancellationException) {
+            runCatching { context.contentResolver.delete(firstUri, null, null) }
+            throw cancelled
+        } catch (error: Throwable) {
+            runCatching { context.contentResolver.delete(firstUri, null, null) }
+            return Result.failure(error)
+        }
         val secondUri = second.getOrElse {
             runCatching { context.contentResolver.delete(firstUri, null, null) }
             return Result.failure(it)
