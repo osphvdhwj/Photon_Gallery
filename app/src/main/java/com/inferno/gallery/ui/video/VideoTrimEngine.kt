@@ -1146,9 +1146,89 @@ object VideoTrimEngine {
         }
 
         if (overwrite) {
-            val outStream = if (sourceUri.scheme == "file" || sourceUri.scheme == null) {
-                FileOutputStream(File(sourceUri.path ?: sourceUri.toString()), false)
-            } else {
+            // Back up the original before opening it for truncating writes. If the export copy
+            // fails or the provider disconnects, restore the original bytes before returning.
+            val backupFile = File.createTempFile("photon_overwrite_backup_", ".mp4", context.cacheDir)
+            try {
+                if (sourceUri.scheme == "file" || sourceUri.scheme == null) {
+                    val sourceFile = File(sourceUri.path ?: sourceUri.toString())
+                    FileInputStream(sourceFile).use { input ->
+                        FileOutputStream(backupFile).use { output ->
+                            input.copyTo(output, bufferSize = 64 * 1024)
+                            output.fd.sync()
+                        }
+                    }
+                } else {
+                    val input = context.contentResolver.openInputStream(sourceUri)
+                        ?: throw IllegalStateException("Cannot back up the original video before replacing it")
+                    input.use { source ->
+                        FileOutputStream(backupFile).use { output ->
+                            source.copyTo(output, bufferSize = 64 * 1024)
+                            output.fd.sync()
+                        }
+                    }
+                }
+
+                try {
+                    val outStream = if (sourceUri.scheme == "file" || sourceUri.scheme == null) {
+                        FileOutputStream(File(sourceUri.path ?: sourceUri.toString()), false)
+                    } else {
+                        try {
+                            context.contentResolver.openOutputStream(sourceUri, "wt")
+                        } catch (_: Exception) {
+                            context.contentResolver.openOutputStream(sourceUri, "w")
+                        }
+                    } ?: throw IllegalStateException("Cannot open destination for overwrite: $sourceUri")
+
+                    outStream.use { out ->
+                        FileInputStream(tempFile).use { input ->
+                            input.copyTo(out, bufferSize = 64 * 1024)
+                            out.flush()
+                        }
+                    }
+                } catch (writeError: Throwable) {
+                    try {
+                        val restoreStream = if (sourceUri.scheme == "file" || sourceUri.scheme == null) {
+                            FileOutputStream(File(sourceUri.path ?: sourceUri.toString()), false)
+                        } else {
+                            try {
+                                context.contentResolver.openOutputStream(sourceUri, "wt")
+                            } catch (_: Exception) {
+                                context.contentResolver.openOutputStream(sourceUri, "w")
+                            }
+                        } ?: throw IllegalStateException("Could not reopen the original video for recovery")
+
+                        restoreStream.use { out ->
+                            FileInputStream(backupFile).use { input ->
+                                input.copyTo(out, bufferSize = 64 * 1024)
+                                out.flush()
+                            }
+                        }
+                    } catch (restoreError: Throwable) {
+                        writeError.addSuppressed(restoreError)
+                    }
+                    throw writeError
+                }
+
+                if (sourceUri.scheme == "content") {
+                    try {
+                        val cv = ContentValues().apply {
+                            put(MediaStore.Video.Media.DATE_MODIFIED, System.currentTimeMillis() / 1000L)
+                            put(MediaStore.Video.Media.DURATION, trimmedDurationMs)
+                        }
+                        context.contentResolver.update(sourceUri, cv, null, null)
+                    } catch (_: Throwable) {}
+                }
+
+                ImageCacheEvictor.evictMedia(context, sourceUri)
+                try {
+                    MediaSyncEngine.getInstance(context).syncDelta()
+                } catch (_: Throwable) {}
+                sourceUri
+            } finally {
+                backupFile.delete()
+            }
+        } else {
                 try {
                     context.contentResolver.openOutputStream(sourceUri, "wt")
                 } catch (_: Exception) {
