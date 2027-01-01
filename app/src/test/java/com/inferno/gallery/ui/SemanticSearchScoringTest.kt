@@ -137,6 +137,38 @@ class SemanticSearchScoringTest {
     }
 
     @Test
+    fun streamingAccumulatorKeepsExactDistributionAndBoundedCandidates() {
+        val accumulator = SemanticSearchScorer.newAccumulator(maxResults = 3)
+        val scores = listOf(
+            1L to 0.295f,
+            2L to 0.256f,
+            3L to 0.250f,
+            4L to 0.242f,
+            5L to 0.231f,
+            6L to 0.222f
+        ) + (7..240).map { it.toLong() to 0.12f }
+
+        scores.forEach { (id, score) -> accumulator.add(id, score) }
+        assertEquals(scores.size, accumulator.size)
+        assertEquals(3, accumulator.topCandidates.size)
+
+        val result = SemanticSearchScorer.filterMatches(accumulator, "cat", maxResults = 3)
+        assertEquals(listOf(1L, 2L, 3L), result.matches.map { it.mediaId })
+        assertEquals(0.295f, result.topScore, 0f)
+    }
+
+    @Test
+    fun streamingAccumulatorIgnoresNonFiniteScoresAndZeroLimit() {
+        val accumulator = SemanticSearchScorer.newAccumulator()
+        accumulator.add(1L, Float.NaN)
+        accumulator.add(2L, Float.POSITIVE_INFINITY)
+        accumulator.add(3L, 0.29f)
+        val result = SemanticSearchScorer.filterMatches(accumulator, "car", maxResults = 0)
+        assertTrue(result.matches.isEmpty())
+        assertEquals(0f, result.topScore, 0f)
+    }
+
+    @Test
     fun testAllNonFiniteEmbeddingScoresReturnNoMatches() {
         val scored = listOf(
             1L to Float.NaN,
