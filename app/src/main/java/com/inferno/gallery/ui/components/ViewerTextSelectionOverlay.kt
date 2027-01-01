@@ -693,7 +693,7 @@ private fun SelectionFloatingActionButton(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = label,
+                contentDescription = null,
                 tint = contentColor,
                 modifier = Modifier.size(16.dp)
             )

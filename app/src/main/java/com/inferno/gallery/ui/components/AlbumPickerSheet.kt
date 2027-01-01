@@ -43,6 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.vectorResource
@@ -157,6 +159,7 @@ fun AlbumPickerSheet(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .semantics { role = Role.Button }
                                     .clickable { onSelectPrivateSpace() }
                                     .padding(vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -207,6 +210,7 @@ fun AlbumPickerSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .semantics { role = Role.Button }
                                 .clickable {
                                     if (album.directoryPath.isNotEmpty() && onSelectPath != null) {
                                         onSelectPath.invoke(album.directoryPath)
@@ -220,7 +224,7 @@ fun AlbumPickerSheet(
                         ) {
                             AsyncImage(
                                 model = album.coverUri,
-                                contentDescription = album.bucketName,
+                                contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .size(40.dp)
@@ -399,6 +403,7 @@ fun AlbumPickerSheet(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .semantics { role = Role.Button }
                                     .clickable {
                                         currentBrowsingDirectory = folder
                                     }

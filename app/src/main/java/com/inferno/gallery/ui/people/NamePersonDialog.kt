@@ -39,7 +39,7 @@ fun NamePersonDialog(
     onDismissRequest: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
-    var nameText by remember { mutableStateOf(initialName ?: "") }
+    var nameText by remember(initialName) { mutableStateOf(initialName ?: "") }
     val focusRequester = remember { FocusRequester() }
     val haptic = LocalHapticFeedback.current
 
@@ -93,6 +93,7 @@ fun NamePersonDialog(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onConfirm(nameText.trim())
                 },
+                enabled = nameText.isNotBlank(),
                 shape = ShapeFull,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
