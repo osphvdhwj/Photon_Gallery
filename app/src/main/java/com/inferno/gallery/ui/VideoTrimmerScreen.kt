@@ -7,9 +7,6 @@ package com.inferno.gallery.ui
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Canvas as AndroidCanvas
-import android.graphics.Paint
-import android.graphics.Path as AndroidPath
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -565,45 +562,6 @@ fun VideoTrimmerScreen(
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
 
-    fun buildDrawingOverlayBitmap(): Bitmap? {
-        if (drawingStrokes.isEmpty() || sourceWidth <= 0 || sourceHeight <= 0) return null
-        val bitmap = Bitmap.createBitmap(sourceWidth, sourceHeight, Bitmap.Config.ARGB_8888)
-        try {
-            val canvas = AndroidCanvas(bitmap)
-            drawingStrokes.forEach { stroke ->
-                if (stroke.points.isEmpty()) return@forEach
-                val path = AndroidPath().apply {
-                    val first = stroke.points.first()
-                    moveTo(first.x * sourceWidth, first.y * sourceHeight)
-                    stroke.points.drop(1).forEach { point ->
-                        lineTo(point.x * sourceWidth, point.y * sourceHeight)
-                    }
-                }
-                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = stroke.colorArgb
-                    style = Paint.Style.STROKE
-                    strokeCap = Paint.Cap.ROUND
-                    strokeJoin = Paint.Join.ROUND
-                    strokeWidth = maxOf(4f, stroke.widthFraction * minOf(sourceWidth, sourceHeight))
-                }
-                if (stroke.points.size == 1) {
-                    canvas.drawCircle(
-                        stroke.points.first().x * sourceWidth,
-                        stroke.points.first().y * sourceHeight,
-                        paint.strokeWidth / 2f,
-                        paint
-                    )
-                } else {
-                    canvas.drawPath(path, paint)
-                }
-            }
-            return bitmap
-        } catch (error: Throwable) {
-            if (!bitmap.isRecycled) bitmap.recycle()
-            throw error
-        }
-    }
-
     fun applyAutoEnhance() {
         if (durationMs <= 0L) return
         coroutineScope.launch {
@@ -658,7 +616,7 @@ fun VideoTrimmerScreen(
                     overlayText = overlayText.takeIf { it.isNotBlank() },
                     externalAudioUri = externalAudioUri,
                     externalAudioVolume = externalAudioVolume,
-                    drawingOverlay = buildDrawingOverlayBitmap(),
+                    drawingStrokes = drawingStrokes.toList(),
                     overwrite = overwrite,
                     originalDisplayName = originalName,
                     onProgress = { progress -> trimProgress = progress }
