@@ -132,6 +132,8 @@ import com.inferno.gallery.ui.video.VideoCropRect
 import com.inferno.gallery.ui.video.VideoExportResolution
 import com.inferno.gallery.ui.video.VideoTrimEngine
 import com.inferno.gallery.ui.video.VideoTrimMath
+import com.inferno.gallery.ui.video.VideoAutoEnhance
+import com.inferno.gallery.ui.video.VideoFilterPreset
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -183,6 +185,7 @@ fun VideoTrimmerScreen(
     var cropRect by remember { mutableStateOf(VideoCropRect()) }
     var cropAspectPreset by remember { mutableStateOf<Float?>(null) }
     var colorAdjustments by remember { mutableStateOf(VideoColorAdjustments()) }
+    var selectedFilter by remember { mutableStateOf(VideoFilterPreset.NONE) }
     var activeColorParam by remember { mutableStateOf(ColorAdjustParam.BRIGHTNESS) }
     var audioVolume by remember { mutableFloatStateOf(1.0f) }
     var selectedResolution by remember { mutableStateOf(VideoExportResolution.ORIGINAL) }
@@ -391,11 +394,36 @@ fun VideoTrimmerScreen(
         cropRect = VideoCropRect()
         cropAspectPreset = null
         colorAdjustments = VideoColorAdjustments()
+        selectedFilter = VideoFilterPreset.NONE
         audioVolume = 1.0f
         selectedResolution = VideoExportResolution.ORIGINAL
         exoPlayer.pause()
         seekPreview(0L, exact = true)
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
+    fun applyAutoEnhance() {
+        if (durationMs <= 0L) return
+        coroutineScope.launch {
+            val enhanced = withContext(Dispatchers.IO) {
+                val retriever = MediaMetadataRetriever()
+                var frame: Bitmap? = null
+                try {
+                    retriever.setDataSource(context, videoUri)
+                    frame = retriever.getFrameAtTime(
+                        (durationMs / 2L).coerceAtLeast(0L) * 1_000L,
+                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+                    ) ?: retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    frame?.let(VideoAutoEnhance::analyze) ?: VideoColorAdjustments()
+                } finally {
+                    try { retriever.release() } catch (_: Throwable) {}
+                    frame?.let { if (!it.isRecycled) it.recycle() }
+                }
+            }
+            colorAdjustments = enhanced
+            selectedFilter = VideoFilterPreset.NONE
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
     }
 
     fun launchTrim(overwrite: Boolean) {
@@ -509,7 +537,7 @@ fun VideoTrimmerScreen(
     )
     val isTrimChanged = VideoTrimMath.isTrimModified(startMs, endMs, durationMs, muteAudio)
     val isCropChanged = !cropRect.normalized().isUncropped
-    val isAdjustChanged = !colorAdjustments.isNeutral
+    val isAdjustChanged = !colorAdjustments.isNeutral || selectedFilter != VideoFilterPreset.NONE
     val isSpeedChanged = abs(playbackSpeed - 1.0f) > 0.01f
     val isTransformChanged = rotationDegreesCw != 0 || flipHorizontal || flipVertical
     val isAudioChanged = muteAudio || abs(audioVolume - 1.0f) > 0.01f
@@ -1152,6 +1180,31 @@ fun VideoTrimmerScreen(
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        VideoFilterPreset.entries.forEach { preset ->
+                                            SelectableToolPill(
+                                                label = preset.title,
+                                                selected = selectedFilter == preset,
+                                                enabled = durationMs > 0L,
+                                                onClick = {
+                                                    selectedFilter = preset
+                                                    colorAdjustments = preset.adjustments
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                            )
+                                        }
+                                        CompactActionChip(
+                                            label = "Auto",
+                                            enabled = durationMs > 0L,
+                                            onClick = { applyAutoEnhance() }
+                                        )
+                                    }
+                                    Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalAlignment = Alignment.CenterVertically
@@ -1178,6 +1231,7 @@ fun VideoTrimmerScreen(
                                             enabled = isAdjustChanged,
                                             onClick = {
                                                 colorAdjustments = VideoColorAdjustments()
+                                                selectedFilter = VideoFilterPreset.NONE
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             }
                                         )
