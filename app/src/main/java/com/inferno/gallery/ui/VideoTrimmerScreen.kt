@@ -191,7 +191,7 @@ fun VideoTrimmerScreen(
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
     var rotationTurns by remember { mutableIntStateOf(0) }
     var straightenDegrees by remember { mutableFloatStateOf(0f) }
-    var stabilizationStrength by remember { mutableFloatStateOf(0f) }
+    var stabilizationStrength by remember(videoUri) { mutableFloatStateOf(0f) }
     var flipHorizontal by remember { mutableStateOf(false) }
     var flipVertical by remember { mutableStateOf(false) }
     var cropRect by remember { mutableStateOf(VideoCropRect()) }
