@@ -3308,9 +3308,16 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
 
 
     fun scanGpsMetadata() {
-        if (_gpsScanState.value is GpsScanState.Scanning) return
+        // Claim the scan before launching its coroutine. Checking only inside the
+        // coroutine allows two rapid callers to both observe Idle/Done and start
+        // duplicate EXIF scans before either coroutine publishes Scanning.
+        while (true) {
+            val current = _gpsScanState.value
+            if (current is GpsScanState.Scanning) return
+            if (_gpsScanState.compareAndSet(current, GpsScanState.Scanning(0, 0))) break
+        }
+
         viewModelScope.launch(Dispatchers.IO) {
-            _gpsScanState.value = GpsScanState.Scanning(0, 0)
             try {
                 val needsGps = database.mediaDao().getMediaNeedingGps()
                 val total = needsGps.size
@@ -3350,9 +3357,11 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                     ExistingWorkPolicy.REPLACE,
                     geocodeRequest
                 )
-                _gpsScanState.value = GpsScanState.Done
+            } catch (e: java.util.concurrent.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                Log.e("GalleryViewModel", "GPS metadata scan failed: ${e.message}", e)
+            } finally {
                 _gpsScanState.value = GpsScanState.Done
             }
         }
