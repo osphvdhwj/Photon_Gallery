@@ -361,6 +361,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 refreshMemories()
                 refreshEmptyAlbums()
                 nativeTimelineRepository.refresh()
+                refreshActiveDetailMediaAfterMediaStoreChange()
             } catch (e: Exception) {
                 Log.e("GalleryViewModel", "Refresh failed", e)
             } finally {
