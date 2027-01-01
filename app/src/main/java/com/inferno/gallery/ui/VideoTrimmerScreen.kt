@@ -15,6 +15,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -136,6 +137,7 @@ import com.inferno.gallery.ui.video.VideoExportResolution
 import com.inferno.gallery.ui.video.VideoTrimEngine
 import com.inferno.gallery.ui.video.VideoTrimMath
 import com.inferno.gallery.ui.video.VideoAutoEnhance
+import com.inferno.gallery.ui.video.VideoMontageEngine
 import com.inferno.gallery.ui.video.VideoFilterPreset
 import com.inferno.gallery.ui.video.VideoEditSnapshot
 import com.inferno.gallery.ui.video.VideoAutoEnhance
@@ -194,6 +196,7 @@ fun VideoTrimmerScreen(
     var selectedFilter by remember { mutableStateOf(VideoFilterPreset.NONE) }
     var filterIntensity by remember { mutableFloatStateOf(1f) }
     var overlayText by remember { mutableStateOf("") }
+    val montageUris = remember(videoUri) { mutableStateListOf(videoUri) }
     var activeColorParam by remember { mutableStateOf(ColorAdjustParam.BRIGHTNESS) }
     var audioVolume by remember { mutableFloatStateOf(1.0f) }
     var selectedResolution by remember { mutableStateOf(VideoExportResolution.ORIGINAL) }
@@ -624,6 +627,42 @@ fun VideoTrimmerScreen(
                 Toast.makeText(
                     context,
                     "Split failed: ${error.localizedMessage ?: resources.getString(R.string.err_unknown)}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    val montagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
+    ) { selected ->
+        selected.forEach { uri ->
+            if (uri !in montageUris) montageUris.add(uri)
+        }
+    }
+
+    fun launchMontage() {
+        if (montageUris.size < 2 || isTrimming) return
+        exoPlayer.pause()
+        isTrimming = true
+        trimProgress = 0f
+        trimJob = coroutineScope.launch {
+            val result = try {
+                VideoMontageEngine.concatenate(context, montageUris.toList()) { progress ->
+                    trimProgress = progress
+                }
+            } catch (ce: CancellationException) {
+                isTrimming = false
+                return@launch
+            }
+            isTrimming = false
+            result.onSuccess { uri ->
+                onSaved(uri, false)
+                Toast.makeText(context, "Montage saved", Toast.LENGTH_LONG).show()
+            }.onFailure { error ->
+                Toast.makeText(
+                    context,
+                    "Montage failed: ${error.localizedMessage ?: resources.getString(R.string.err_unknown)}",
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -1297,6 +1336,62 @@ fun VideoTrimmerScreen(
                                             ),
                                             modifier = Modifier.size(20.dp)
                                         )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        CompactActionChip(
+                                            label = "Add clips",
+                                            enabled = !isTrimming,
+                                            onClick = {
+                                                montagePickerLauncher.launch(
+                                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                                                )
+                                            }
+                                        )
+                                        CompactActionChip(
+                                            label = "Merge ${montageUris.size}",
+                                            enabled = montageUris.size >= 2 && !isTrimming,
+                                            onClick = { launchMontage() }
+                                        )
+                                        Text(
+                                            "Original clips · no transitions",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (montageUris.size > 1) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            montageUris.forEachIndexed { index, uri ->
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        text = "Clip ${index + 1} · ${uri.lastPathSegment?.substringAfterLast('/') ?: "Video"}",
+                                                        modifier = Modifier.weight(1f),
+                                                        maxLines = 1,
+                                                        style = MaterialTheme.typography.labelSmall
+                                                    )
+                                                    TextButton(
+                                                        enabled = index > 0 && !isTrimming,
+                                                        onClick = {
+                                                            val item = montageUris.removeAt(index)
+                                                            montageUris.add(index - 1, item)
+                                                        }
+                                                    ) { Text("↑") }
+                                                    TextButton(
+                                                        enabled = index < montageUris.lastIndex && !isTrimming,
+                                                        onClick = {
+                                                            val item = montageUris.removeAt(index)
+                                                            montageUris.add(index + 1, item)
+                                                        }
+                                                    ) { Text("↓") }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
