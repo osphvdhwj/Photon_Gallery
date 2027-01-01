@@ -1820,6 +1820,7 @@ You will not be able to scan new photos for text until you download them again. 
     <string name="layout_2_top_1">2 Top, 1</string>
     <string name="layout_triptych">Triptych</string>
     <string name="layout_filmstrip">Filmstrip</string>
+    <string name="setting_viewer_filmstrip_title">Viewer filmstrip</string>
     <string name="setting_viewer_filmstrip_sub">Show a thumbnail strip at the bottom of the viewer for quick navigation between photos and videos.</string>
     <string name="viewer_scan_codes">Scan QR / barcode links</string>
     <string name="viewer_scanning_codes">Scanning codes…</string>
