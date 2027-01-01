@@ -172,7 +172,8 @@ class NativeTimelineRepository(
     }
 
     @Synchronized
-    private fun claimReloadGeneration(): Long {
+    private fun claimReloadGeneration(): Long? {
+        if (isClosed) return null
         val generation = reloadGeneration.incrementAndGet()
         reloadJob?.cancel()
         reloadJob = null
@@ -292,7 +293,7 @@ class NativeTimelineRepository(
     }
 
     suspend fun refresh() {
-        val generation = claimReloadGeneration()
+        val generation = claimReloadGeneration() ?: return
         try {
             withContext(ioDispatcher) {
                 reload(generation)
