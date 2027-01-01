@@ -170,7 +170,12 @@ class NativeTimelineRepository(
     }
 
     @Synchronized
-    private fun claimReloadGeneration(): Long = reloadGeneration.incrementAndGet()
+    private fun claimReloadGeneration(): Long {
+        val generation = reloadGeneration.incrementAndGet()
+        reloadJob?.cancel()
+        reloadJob = null
+        return generation
+    }
 
     @Synchronized
     private fun beginReload(generation: Long): Boolean {
@@ -286,8 +291,15 @@ class NativeTimelineRepository(
 
     suspend fun refresh() {
         val generation = claimReloadGeneration()
-        withContext(ioDispatcher) {
-            reload(generation)
+        try {
+            withContext(ioDispatcher) {
+                reload(generation)
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // If cancellation happens before reload() starts, it still owns the
+            // loading flag and must release it rather than leaving the grid stuck.
+            finishReload(generation)
+            throw e
         }
     }
 
