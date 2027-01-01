@@ -437,24 +437,30 @@ object VideoFrameExportHelper {
                     contentValues
                 ) ?: throw IllegalStateException("MediaStore insert failed")
 
-                val outputStream = context.contentResolver.openOutputStream(insertUri)
-                    ?: throw IllegalStateException("Failed to open output stream for $insertUri")
-                outputStream.use { out ->
-                    if (!fullBitmap.compress(format.compressFormat, format.quality, out)) {
-                        throw IllegalStateException("Bitmap compression failed")
-                    }
-                }
-
-                contentValues.clear()
-                contentValues.put(MediaStore.Images.Media.IS_PENDING, 0)
-                context.contentResolver.update(insertUri, contentValues, null, null)
-
-                // Immediately pull the new frame into Room via the fast delta lane
                 try {
-                    MediaSyncEngine.getInstance(context.applicationContext).syncDelta()
-                } catch (_: Throwable) {}
+                    val outputStream = context.contentResolver.openOutputStream(insertUri)
+                        ?: throw IllegalStateException("Failed to open output stream for $insertUri")
+                    outputStream.use { out ->
+                        if (!fullBitmap.compress(format.compressFormat, format.quality, out)) {
+                            throw IllegalStateException("Bitmap compression failed")
+                        }
+                    }
 
-                insertUri
+                    contentValues.clear()
+                    contentValues.put(MediaStore.Images.Media.IS_PENDING, 0)
+                    val published = context.contentResolver.update(insertUri, contentValues, null, null)
+                    check(published > 0) { "Could not publish the extracted frame" }
+
+                    // Immediately pull the new frame into Room via the fast delta lane
+                    try {
+                        MediaSyncEngine.getInstance(context.applicationContext).syncDelta()
+                    } catch (_: Throwable) {}
+
+                    insertUri
+                } catch (error: Throwable) {
+                    runCatching { context.contentResolver.delete(insertUri, null, null) }
+                    throw error
+                }
             } finally {
                 if (!fullBitmap.isRecycled) fullBitmap.recycle()
             }
