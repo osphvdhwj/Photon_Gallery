@@ -27,7 +27,6 @@ import androidx.media3.effect.SpeedChangeEffect
 import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextOverlay
 import androidx.media3.transformer.Effects
-import androidx.media3.transformer.Transformer
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.MediaItem
 import androidx.media3.transformer.Composition
@@ -73,12 +72,37 @@ object VideoMontageEngine {
         }
 
         val resolver = context.contentResolver
-        val tempFile = File.createTempFile("photon_montage_", ".mp4", context.cacheDir)
+        val uniqueUris = sourceUris.distinct()
+        if (uniqueUris.size < 2) {
+            return Result.failure(IllegalArgumentException("Select at least two different videos"))
+        }
+        val clipDimensions = withContext(Dispatchers.IO) {
+            uniqueUris.map { uri -> uri to readDisplayDimensions(context.applicationContext, uri) }
+        }
+        val firstDimensions = clipDimensions.first().second
+        val outputSize = if (firstDimensions.first > 0 && firstDimensions.second > 0) {
+            VideoTrimMath.computeTargetResolution(
+                sourceWidth = firstDimensions.first,
+                sourceHeight = firstDimensions.second,
+                rotationDegreesCw = rotationDegreesCw,
+                preset = resolution,
+                crop = crop
+            ) ?: VideoTrimMath.computeCroppedDimensions(
+                firstDimensions.first,
+                firstDimensions.second,
+                rotationDegreesCw,
+                crop
+            )
+        } else {
+            null
+        }
         val editedItems = withContext(Dispatchers.IO) {
-            sourceUris.distinct().map { uri ->
+            clipDimensions.map { (uri, dimensions) ->
                 createEditedItem(
                     context = context.applicationContext,
                     uri = uri,
+                    dimensions = dimensions,
+                    outputSize = outputSize,
                     muteAudio = muteAudio,
                     speed = speed,
                     rotationDegreesCw = rotationDegreesCw,
@@ -88,17 +112,14 @@ object VideoMontageEngine {
                     crop = crop,
                     colorAdjustments = colorAdjustments,
                     audioVolume = audioVolume,
-                    resolution = resolution,
                     overlayText = overlayText
                 )
             }
         }
-        if (editedItems.size < 2) {
-            return Result.failure(IllegalArgumentException("Select at least two different videos"))
-        }
         // Media3 1.3 exposes constructors for EditedMediaItemSequence (not a Builder).
         val sequence = EditedMediaItemSequence(editedItems)
         val composition = Composition.Builder(ImmutableList.of(sequence)).build()
+        val tempFile = File.createTempFile("photon_montage_", ".mp4", context.cacheDir)
         val completion = CompletableDeferred<Result<File>>()
 
         var activeTransformer: Transformer? = null
@@ -158,12 +179,13 @@ object VideoMontageEngine {
                             input.copyTo(output)
                         } ?: throw IllegalStateException("Could not write montage to MediaStore")
                     }
-                    resolver.update(
+                    val published = resolver.update(
                         destination,
                         ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
                         null,
                         null
                     )
+                    check(published > 0) { "Could not publish the montage" }
                     MediaSyncEngine.getInstance(context.applicationContext).syncDelta()
                     destination
                 } catch (error: Throwable) {
@@ -197,6 +219,8 @@ object VideoMontageEngine {
     private fun createEditedItem(
         context: Context,
         uri: Uri,
+        dimensions: Pair<Int, Int>,
+        outputSize: Pair<Int, Int>?,
         muteAudio: Boolean,
         speed: Float,
         rotationDegreesCw: Int,
@@ -214,7 +238,6 @@ object VideoMontageEngine {
         val normalizedRotation = ((rotationDegreesCw % 360) + 360) % 360
         val safeStraighten = straightenDegrees.coerceIn(-15f, 15f)
 
-        val dimensions = readDisplayDimensions(context, uri)
         if (normalizedRotation != 0 || abs(safeStraighten) > 0.01f || flipHorizontal || flipVertical) {
             val scaleX = if (flipHorizontal) -1f else 1f
             val scaleY = if (flipVertical) -1f else 1f
@@ -257,18 +280,11 @@ object VideoMontageEngine {
         val sharpness = colorAdjustments.sharpness.coerceIn(0f, 1f)
         if (sharpness >= 0.01f) videoEffects.add(MontageSharpenConvolution(sharpness))
 
-        val targetResolution = VideoTrimMath.computeTargetResolution(
-            sourceWidth = dimensions.first,
-            sourceHeight = dimensions.second,
-            rotationDegreesCw = normalizedRotation,
-            preset = resolution,
-            crop = safeCrop
-        )
-        if (targetResolution != null) {
+        if (outputSize != null && outputSize.first > 0 && outputSize.second > 0) {
             videoEffects.add(
                 Presentation.createForWidthAndHeight(
-                    targetResolution.first,
-                    targetResolution.second,
+                    outputSize.first,
+                    outputSize.second,
                     Presentation.LAYOUT_SCALE_TO_FIT
                 )
             )
