@@ -3516,7 +3516,7 @@ fun DetailScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            imageVector = ImageVector.vectorResource(R.drawable.ic_ms_360),
+                                            imageVector = ImageVector.vectorResource(R.drawable.ic_ms_open_in_full),
                                             contentDescription = null,
                                             modifier = Modifier.size(18.dp)
                                         )
