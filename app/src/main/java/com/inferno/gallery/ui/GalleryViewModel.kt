@@ -2481,8 +2481,34 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         _selectedUris.value = getMergedSelection()
     }
 
+    private val _searchSelectionScope = MutableStateFlow<Set<String>?>(null)
+
+    /**
+     * Limits the selection-toolbar Select All action to the currently rendered
+     * Search result set. Null means the normal gallery/bucket scope is active.
+     */
+    fun setSearchSelectionScope(uris: Collection<String>?) {
+        _searchSelectionScope.value = uris
+            ?.asSequence()
+            ?.filter { it.isNotBlank() }
+            ?.toSet()
+    }
+
     fun toggleSelectAll() {
         viewModelScope.launch(Dispatchers.IO) {
+            val searchScope = _searchSelectionScope.value
+            if (searchScope != null) {
+                if (searchScope.isEmpty()) return@launch
+                val currentSelected = _selectedUris.value
+                val allSelected = searchScope.all(currentSelected::contains)
+                _selectedUris.value = if (allSelected) {
+                    currentSelected - searchScope
+                } else {
+                    currentSelected + searchScope
+                }
+                return@launch
+            }
+
             val bucket = _currentBucket.value
             val filterIndex = selectedFilterIndex.value
 
