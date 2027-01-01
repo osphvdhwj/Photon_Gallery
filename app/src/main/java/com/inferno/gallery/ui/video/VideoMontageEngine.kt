@@ -203,25 +203,24 @@ object VideoMontageEngine {
                     createBlackGapPlaceholder(context.cacheDir)
                 }
                 gapPlaceholderFile = placeholder
-                val backgroundItem = createGapPlaceholderItem(
-                    placeholder,
-                    totalOutputDurationMs,
-                    outputSize
-                )
-                val clipSequences = clipInfos.indices.map { index ->
+                clipInfos.indices.map { index ->
+                    val sequenceItems = mutableListOf<EditedMediaItem>()
                     val offsetMs = clipStartOffsetsMs[index]
                     if (offsetMs > 0L) {
-                        EditedMediaItemSequence(
-                            listOf(
-                                createGapPlaceholderItem(placeholder, offsetMs, outputSize),
-                                editedItems[index]
-                            )
-                        )
-                    } else {
-                        EditedMediaItemSequence(listOf(editedItems[index]))
+                        sequenceItems.add(createGapPlaceholderItem(placeholder, offsetMs, outputSize))
                     }
-                }
-                (listOf(EditedMediaItemSequence(listOf(backgroundItem))) + clipSequences).toMutableList()
+                    sequenceItems.add(editedItems[index])
+                    // Keep the first real video stream as the compositor's primary clock for
+                    // the entire export. The trailing transparent placeholder is hidden by its
+                    // zero alpha after clip zero ends.
+                    if (index == 0) {
+                        val tailDurationMs = (totalOutputDurationMs - outputDurationsMs[0]).coerceAtLeast(0L)
+                        if (tailDurationMs > 0L) {
+                            sequenceItems.add(createGapPlaceholderItem(placeholder, tailDurationMs, outputSize))
+                        }
+                    }
+                    EditedMediaItemSequence(sequenceItems)
+                }.toMutableList()
             } else {
                 mutableListOf(EditedMediaItemSequence(editedItems))
             }
@@ -669,12 +668,9 @@ private class MontageCrossfadeCompositorSettings(
     }
 
     override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings {
-        // The first, full-duration image sequence is a transparent compositor clock. It
-        // keeps the primary input alive for the complete montage timeline.
-        if (inputId == 0) {
-            return StaticOverlaySettings.Builder().setAlphaScale(0f).build()
-        }
-        val index = (inputId - 1).coerceIn(0, clipStartOffsetsMs.lastIndex)
+        // Input IDs follow the clip sequence order. The first real video sequence remains
+        // primary and is extended with an invisible image after its clip ends.
+        val index = inputId.coerceIn(0, clipStartOffsetsMs.lastIndex)
         val alpha = MontageCrossfadeMath.alphaScaleAt(
             timeMs = (presentationTimeUs / 1_000L).coerceAtLeast(0L),
             clipStartMs = clipStartOffsetsMs[index],
