@@ -10,12 +10,14 @@ import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.google.common.collect.ImmutableList
 import com.inferno.gallery.data.MediaSyncEngine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import java.io.File
 import java.io.FileInputStream
 
@@ -62,6 +64,18 @@ object VideoMontageEngine {
         }
 
         try {
+            val progressHolder = ProgressHolder()
+            while (!completion.isCompleted) {
+                val progressState = withContext(Dispatchers.Main.immediate) {
+                    transformer.getProgress(progressHolder)
+                }
+                if (progressState == Transformer.PROGRESS_STATE_AVAILABLE) {
+                    withContext(Dispatchers.Main.immediate) {
+                        onProgress((progressHolder.progress / 100f).coerceIn(0f, 0.99f))
+                    }
+                }
+                delay(250L)
+            }
             val exported = completion.await().getOrElse { throw it }
             val destination = withContext(Dispatchers.IO) {
                 check(exported.isFile && exported.length() > 0L) { "The montage export was empty" }
