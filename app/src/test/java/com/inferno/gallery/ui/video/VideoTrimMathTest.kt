@@ -49,6 +49,13 @@ class VideoTrimMathTest {
     }
 
     @Test
+    fun safeAddDurationMsSaturatesInsteadOfOverflowing() {
+        assertEquals(1_500L, VideoTrimMath.safeAddDurationMs(1_000L, 500L))
+        assertEquals(Long.MAX_VALUE, VideoTrimMath.safeAddDurationMs(Long.MAX_VALUE - 5L, 10L))
+        assertEquals(10L, VideoTrimMath.safeAddDurationMs(-5L, 10L))
+    }
+
+    @Test
     fun computeOutputDurationMs_scalesWithSpeed() {
         assertEquals(10_000L, VideoTrimMath.computeOutputDurationMs(10_000L, 1.0f))
         assertEquals(5_000L, VideoTrimMath.computeOutputDurationMs(10_000L, 2.0f))
