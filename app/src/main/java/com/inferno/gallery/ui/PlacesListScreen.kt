@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -405,6 +406,7 @@ fun PlacesListScreen(
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onNavigateToMap()
                                 },
+                                modifier = Modifier.heightIn(min = 48.dp),
                                 shape = ShapeFull,
                                 color = MaterialTheme.colorScheme.surfaceContainer,
                                 contentColor = MaterialTheme.colorScheme.onSurface
@@ -551,6 +553,7 @@ fun PlacesListScreen(
                             Box {
                                 Surface(
                                     onClick = { sortMenuExpanded = true },
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                     shape = ShapeFull,
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                                     contentColor = MaterialTheme.colorScheme.onSurface
