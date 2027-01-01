@@ -3337,18 +3337,22 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                     )
                     if (batch.isEmpty()) break
 
-                    for (candidate in batch) {
+                    val updates = batch.mapNotNull { candidate ->
                         try {
                             val path = candidate.filePath
-                            if (path.isNotEmpty()) {
+                            if (path.isEmpty()) {
+                                null
+                            } else {
                                 val file = java.io.File(path)
-                                if (file.exists()) {
+                                if (!file.exists()) {
+                                    null
+                                } else {
                                     val latLong = androidx.exifinterface.media.ExifInterface(path).latLong
-                                    if (latLong != null) {
-                                        mediaDao.updateGpsCoordinates(
-                                            mediaId = candidate.id,
-                                            latitude = latLong[0],
-                                            longitude = latLong[1]
+                                    latLong?.let {
+                                        com.inferno.gallery.data.db.GpsCoordinateUpdate(
+                                            id = candidate.id,
+                                            latitude = it[0],
+                                            longitude = it[1]
                                         )
                                     }
                                 }
@@ -3357,7 +3361,11 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                             throw e
                         } catch (_: Exception) {
                             // One unreadable or unsupported file must not abort the scan.
+                            null
                         }
+                    }
+                    if (updates.isNotEmpty()) {
+                        mediaDao.updateGpsCoordinates(updates)
                     }
 
                     processed += batch.size
