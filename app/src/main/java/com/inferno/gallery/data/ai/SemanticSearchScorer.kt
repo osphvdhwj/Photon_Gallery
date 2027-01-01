@@ -95,6 +95,10 @@ object SemanticSearchScorer {
         maxResults: Int = MAX_RESULTS,
         profile: SearchScorerProfile = SearchScorerProfile.CLIP
     ): ScoringResult {
+        if (maxResults <= 0) {
+            val floor = if (profile == SearchScorerProfile.GEMMA2) GEMMA_MIN_ITEM_FLOOR else MIN_ITEM_FLOOR
+            return ScoringResult(emptyList(), 0f, floor, 0f)
+        }
         val accumulator = newAccumulator(maxResults)
         scored.forEach { (id, score) -> accumulator.add(id, score) }
         return filterMatches(accumulator, query, maxResults, profile)
