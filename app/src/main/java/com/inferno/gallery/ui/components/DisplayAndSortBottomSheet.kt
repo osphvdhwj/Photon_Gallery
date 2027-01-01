@@ -46,6 +46,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
@@ -426,7 +430,12 @@ private fun ViewModePill(
         color = backgroundColor,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
-        modifier = modifier.fillMaxHeight()
+        modifier = modifier
+            .fillMaxHeight()
+            .semantics {
+                selected = isSelected
+                role = Role.RadioButton
+            }
     ) {
         Column(
             modifier = Modifier
@@ -501,7 +510,10 @@ private fun SortPill(
         color = backgroundColor,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
-        modifier = modifier
+        modifier = modifier.semantics {
+            selected = isSelected
+            role = Role.RadioButton
+        }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
