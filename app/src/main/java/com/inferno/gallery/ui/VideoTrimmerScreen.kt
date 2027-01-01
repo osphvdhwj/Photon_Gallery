@@ -138,6 +138,7 @@ import com.inferno.gallery.ui.video.VideoTrimMath
 import com.inferno.gallery.ui.video.VideoAutoEnhance
 import com.inferno.gallery.ui.video.VideoFilterPreset
 import com.inferno.gallery.ui.video.VideoEditSnapshot
+import com.inferno.gallery.ui.video.VideoAutoEnhance
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -1292,6 +1293,28 @@ fun VideoTrimmerScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        CompactActionChip(
+                                            label = "Auto enhance",
+                                            enabled = filmstripBitmaps.isNotEmpty(),
+                                            onClick = {
+                                                filmstripBitmaps.firstOrNull()?.let { frame ->
+                                                    selectedFilter = VideoFilterPreset.NONE
+                                                    filterIntensity = 1f
+                                                    colorAdjustments = VideoAutoEnhance.analyze(frame)
+                                                }
+                                            }
+                                        )
+                                        Text(
+                                            "Analyses a preview frame",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
