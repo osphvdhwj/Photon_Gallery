@@ -94,11 +94,8 @@ object VideoStabilizationAnalyzer {
                     safeAdd(startMs, timeMs) * 1_000L,
                     MediaMetadataRetriever.OPTION_CLOSEST
                 ) ?: continue
-                val scaled = try {
-                    Bitmap.createScaledBitmap(frame, sampleWidth, sampleHeight, true)
-                } finally {
-                    if (!frame.isRecycled) frame.recycle()
-                }
+                val scaled = Bitmap.createScaledBitmap(frame, sampleWidth, sampleHeight, true)
+                if (scaled !== frame && !frame.isRecycled) frame.recycle()
                 val gray = try {
                     val pixels = IntArray(sampleWidth * sampleHeight)
                     scaled.getPixels(pixels, 0, sampleWidth, 0, 0, sampleWidth, sampleHeight)
