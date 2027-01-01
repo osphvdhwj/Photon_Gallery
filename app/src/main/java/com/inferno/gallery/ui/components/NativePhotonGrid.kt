@@ -899,7 +899,9 @@ private class NativePhotonAdapter(
         }
     }
 
-    private var currentDataset: List<NativeTimelineItem> = emptyList()
+    // null means AsyncListDiffer owns the active dataset. A non-null list is an
+    // intentional full-reset snapshot and may legitimately be empty.
+    private var currentDataset: List<NativeTimelineItem>? = null
 
     private val differ = AsyncListDiffer(this, object : DiffUtil.ItemCallback<NativeTimelineItem>() {
         override fun areItemsTheSame(oldItem: NativeTimelineItem, newItem: NativeTimelineItem): Boolean {
@@ -927,13 +929,13 @@ private class NativePhotonAdapter(
             notifyDataSetChanged()
             commitCallback?.invoke()
         } else {
-            currentDataset = emptyList()
+            currentDataset = null
             differ.submitList(list, commitCallback)
         }
     }
 
     private val activeItems: List<NativeTimelineItem>
-        get() = if (currentDataset.isNotEmpty()) currentDataset else differ.currentList
+        get() = currentDataset ?: differ.currentList
 
     fun getItem(position: Int): NativeTimelineItem? {
         val actualPos = if (hasHeader) position - 1 else position
