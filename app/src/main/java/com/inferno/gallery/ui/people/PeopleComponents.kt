@@ -125,7 +125,7 @@ private fun SheetHeaderRow(
         Spacer(modifier = Modifier.width(12.dp))
         FilledTonalIconButton(
             onClick = onDismiss,
-            modifier = Modifier.size(36.dp),
+            modifier = Modifier.size(48.dp),
             colors = IconButtonDefaults.filledTonalIconButtonColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -167,7 +167,7 @@ private fun PeopleSheetSearchField(
         },
         trailingIcon = {
             if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }) {
+                IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(48.dp)) {
                     Icon(
                         imageVector = ImageVector.vectorResource(R.drawable.ic_ms_close),
                         contentDescription = stringResource(R.string.cd_clear_search),
@@ -692,7 +692,7 @@ fun MergeSuggestionHeroCard(
                     IconButton(
                         onClick = { if (safeIndex > 0) currentIndex = safeIndex - 1 },
                         enabled = safeIndex > 0,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = ImageVector.vectorResource(R.drawable.ic_ms_chevron_right),
