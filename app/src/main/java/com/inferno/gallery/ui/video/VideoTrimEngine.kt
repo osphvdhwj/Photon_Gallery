@@ -3,6 +3,11 @@ package com.inferno.gallery.ui.video
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Environment
@@ -18,6 +23,9 @@ import androidx.media3.effect.Brightness
 import androidx.media3.effect.Contrast
 import androidx.media3.effect.Crop
 import androidx.media3.effect.HslAdjustment
+import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.StaticOverlaySettings
+import androidx.media3.effect.TextOverlay
 import androidx.media3.effect.Presentation
 import java.nio.ByteBuffer
 import androidx.media3.effect.ScaleAndRotateTransformation
@@ -30,6 +38,7 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.inferno.gallery.data.MediaSyncEngine
+import com.google.common.collect.ImmutableList
 import com.inferno.gallery.ui.utils.ImageCacheEvictor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -603,6 +612,7 @@ object VideoTrimEngine {
         crop: VideoCropRect = VideoCropRect(),
         colorAdjustments: VideoColorAdjustments = VideoColorAdjustments(),
         audioVolume: Float = 1.0f,
+        overlayText: String? = null,
         overwrite: Boolean = false,
         originalDisplayName: String? = null,
         onProgress: (Float) -> Unit = {}
@@ -631,6 +641,7 @@ object VideoTrimEngine {
                 crop = crop,
                 colorAdjustments = colorAdjustments,
                 audioVolume = audioVolume,
+                overlayText = overlayText,
                 outputPath = tempFile.absolutePath,
                 onProgress = onProgress
             )
@@ -675,6 +686,7 @@ object VideoTrimEngine {
         crop: VideoCropRect,
         colorAdjustments: VideoColorAdjustments,
         audioVolume: Float,
+        overlayText: String?,
         outputPath: String,
         onProgress: (Float) -> Unit
     ) = withContext(Dispatchers.Main) {
@@ -767,6 +779,32 @@ object VideoTrimEngine {
                         Presentation.LAYOUT_SCALE_TO_FIT
                     )
                 )
+            }
+
+            // 5. Text overlay (rendered into the exported video by Media3).
+            val safeOverlayText = overlayText?.trim()?.take(80)
+            if (!safeOverlayText.isNullOrEmpty()) {
+                val styledText = SpannableString(safeOverlayText).apply {
+                    setSpan(
+                        ForegroundColorSpan(Color.WHITE),
+                        0,
+                        length,
+                        Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                    )
+                    setSpan(
+                        BackgroundColorSpan(Color.argb(150, 0, 0, 0)),
+                        0,
+                        length,
+                        Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                    )
+                }
+                val overlaySettings = StaticOverlaySettings.Builder()
+                    .setOverlayFrameAnchor(0f, -0.82f)
+                    .setBackgroundFrameAnchor(0f, -0.82f)
+                    .setScale(0.65f, 0.65f)
+                    .build()
+                val textOverlay = TextOverlay.createStaticTextOverlay(styledText, overlaySettings)
+                videoEffects.add(OverlayEffect(ImmutableList.of(textOverlay)))
             }
 
             // 3. Playback speed (video timestamp scaling + pitch-preserved Sonic audio)
