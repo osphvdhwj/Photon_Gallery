@@ -1798,16 +1798,20 @@ private class MediaViewHolder(
             .crossfade(false)
             .target(
                 onSuccess = { image ->
-                    loadedTargetPx = targetPx
-                    val bitmap = (image as? coil3.BitmapImage)?.bitmap
-                    if (bitmap != null) {
-                        components.thumbnailView.setImageBitmap(bitmap)
-                    } else {
-                        components.thumbnailView.setImageDrawable(image.asDrawable(itemView.context.resources))
+                    // A disposed request can still race with holder rebinding. Only let the
+                    // request that still owns this holder update its drawable.
+                    if (loadedUri == item.uri && loadedCacheKey == cacheKey) {
+                        loadedTargetPx = targetPx
+                        val bitmap = (image as? coil3.BitmapImage)?.bitmap
+                        if (bitmap != null) {
+                            components.thumbnailView.setImageBitmap(bitmap)
+                        } else {
+                            components.thumbnailView.setImageDrawable(image.asDrawable(itemView.context.resources))
+                        }
                     }
                 },
                 onError = {
-                    if (!isSameItem) {
+                    if (loadedUri == item.uri && loadedCacheKey == cacheKey && !isSameItem) {
                         loadedTargetPx = 0
                         components.thumbnailView.setImageDrawable(null)
                     }
