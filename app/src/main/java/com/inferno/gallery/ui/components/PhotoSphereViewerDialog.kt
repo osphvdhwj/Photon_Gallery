@@ -40,6 +40,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.inferno.gallery.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -153,9 +156,28 @@ fun PhotoSphereViewerDialog(
         }
     }
 
-    DisposableEffect(glView) {
-        glView?.onResume()
-        onDispose { glView?.onPause() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(glView, lifecycleOwner) {
+        val view = glView
+        if (view != null) {
+            val observer = LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_RESUME -> view.onResume()
+                    Lifecycle.Event.ON_PAUSE -> view.onPause()
+                    else -> Unit
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                view.onResume()
+            }
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+                view.onPause()
+            }
+        } else {
+            onDispose { }
+        }
     }
 }
 
