@@ -93,6 +93,8 @@ fun PlacesListScreen(
     val numberFormat = remember { NumberFormat.getIntegerInstance() }
     var sortMode by rememberSaveable { mutableStateOf(PlacesSortMode.MOST_PHOTOS) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    var isPlaceSearchActive by remember { mutableStateOf(false) }
+    var placeSearchQuery by rememberSaveable { mutableStateOf("") }
 
     // Ensure geotagged data is loaded and scanned on entry so Places is never stuck empty
     LaunchedEffect(Unit) {
@@ -113,6 +115,11 @@ fun PlacesListScreen(
             )
         }
     }
+    val visiblePlaces = remember(sortedPlaces, placeSearchQuery) {
+        val query = placeSearchQuery.trim()
+        if (query.isEmpty()) sortedPlaces
+        else sortedPlaces.filter { it.bucketName.contains(query, ignoreCase = true) }
+    }
     val scanState = gpsScanState as? GalleryViewModel.GpsScanState.Scanning
     val isScanning = scanState != null
 
@@ -121,10 +128,34 @@ fun PlacesListScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        stringResource(R.string.places_title),
-                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Normal)
-                    )
+                    if (isPlaceSearchActive) {
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = placeSearchQuery,
+                            onValueChange = { placeSearchQuery = it },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.titleMedium.copy(
+                                color = MaterialTheme.colorScheme.onSurface
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                            decorationBox = { innerTextField ->
+                                Box(contentAlignment = Alignment.CenterStart) {
+                                    if (placeSearchQuery.isEmpty()) {
+                                        Text(
+                                            stringResource(R.string.places_search_hint),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    innerTextField()
+                                }
+                            }
+                        )
+                    } else {
+                        Text(
+                            stringResource(R.string.places_title),
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Normal)
+                        )
+                    }
                 },
                 navigationIcon = {
                     ExpressiveFilledIconButton(
@@ -144,6 +175,33 @@ fun PlacesListScreen(
                 },
                 actions = {
                     if (placesClusters.isNotEmpty()) {
+                        FilledTonalIconButton(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                if (isPlaceSearchActive) {
+                                    placeSearchQuery = ""
+                                    isPlaceSearchActive = false
+                                } else {
+                                    isPlaceSearchActive = true
+                                }
+                            },
+                            shape = CircleShape,
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            ),
+                            modifier = Modifier.padding(end = 8.dp).size(40.dp)
+                        ) {
+                            Icon(
+                                imageVector = ImageVector.vectorResource(
+                                    if (isPlaceSearchActive) R.drawable.ic_ms_close else R.drawable.ic_ms_search
+                                ),
+                                contentDescription = stringResource(
+                                    if (isPlaceSearchActive) R.string.action_close else R.string.places_search_cd
+                                ),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                         FilledTonalIconButton(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -421,9 +479,9 @@ fun PlacesListScreen(
                         ) {
                             Text(
                                 text = stringResource(
-                                    if (sortedPlaces.size == 1) R.string.collections_places_count_one
+                                    if (visiblePlaces.size == 1) R.string.collections_places_count_one
                                     else R.string.collections_places_count_many,
-                                    sortedPlaces.size
+                                    visiblePlaces.size
                                 ),
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = FontWeight.Medium,
@@ -509,20 +567,44 @@ fun PlacesListScreen(
                     }
 
                     // ── Scrim-Free Frame-and-Caption Place Cards ──
-                    items(sortedPlaces, key = { it.bucketName }) { place ->
-                        PlaceGridCard(
-                            place = place,
-                            numberFormat = numberFormat,
-                            onClick = { onPlaceClick(place.bucketName) }
-                        )
+                    if (visiblePlaces.isEmpty()) {
+                        item(span = { GridItemSpan(placeColumns) }) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 36.dp, horizontal = 20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    stringResource(R.string.places_search_empty_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    stringResource(R.string.places_search_empty_subtitle),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    } else {
+                        items(visiblePlaces, key = { it.bucketName }) { place ->
+                            PlaceGridCard(
+                                place = place,
+                                numberFormat = numberFormat,
+                                onClick = { onPlaceClick(place.bucketName) }
+                            )
+                        }
                     }
                 }
 
                 com.inferno.gallery.ui.components.ExpressiveScrollBar(
                     gridState = placesGridState,
-                    totalItemsCount = sortedPlaces.size + headerItemCount,
+                    totalItemsCount = visiblePlaces.size + headerItemCount,
                     labelProvider = { index ->
-                        sortedPlaces.getOrNull((index - headerItemCount).coerceAtLeast(0))?.bucketName
+                        visiblePlaces.getOrNull((index - headerItemCount).coerceAtLeast(0))?.bucketName
                     },
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
