@@ -46,8 +46,62 @@ object SemanticSearchScorer {
         val baselineMedian: Float
     )
 
+    /**
+     * Bounded-memory collector for large on-device embedding indexes. It retains every finite
+     * score as a primitive float for distribution statistics, but only the best [maxCandidates]
+     * media IDs. This avoids allocating one Pair object per library item.
+     */
+    class Accumulator internal constructor(val maxCandidates: Int) {
+        internal data class Candidate(val mediaId: Long, val score: Float, val ordinal: Long)
+
+        internal var scores = FloatArray(1024)
+        internal var size = 0
+        internal var nextOrdinal = 0L
+        internal val topCandidates = java.util.PriorityQueue<Candidate>(
+            maxCandidates.coerceAtLeast(1),
+            Comparator { a, b ->
+                val byScore = a.score.compareTo(b.score)
+                if (byScore != 0) byScore else b.ordinal.compareTo(a.ordinal)
+            }
+        )
+
+        fun add(mediaId: Long, score: Float) {
+            val ordinal = nextOrdinal++
+            if (!score.isFinite()) return
+            if (size == scores.size) scores = scores.copyOf(scores.size * 2)
+            scores[size++] = score
+
+            val candidate = Candidate(mediaId, score, ordinal)
+            if (topCandidates.size < maxCandidates) {
+                topCandidates.add(candidate)
+            } else if (maxCandidates > 0) {
+                val worst = topCandidates.peek()
+                if (score > worst.score || (score == worst.score && ordinal < worst.ordinal)) {
+                    topCandidates.poll()
+                    topCandidates.add(candidate)
+                }
+            }
+        }
+
+        fun isEmpty(): Boolean = size == 0
+    }
+
+    fun newAccumulator(maxResults: Int = MAX_RESULTS): Accumulator =
+        Accumulator(maxResults.coerceAtLeast(1))
+
     fun filterMatches(
         scored: List<Pair<Long, Float>>,
+        query: String,
+        maxResults: Int = MAX_RESULTS,
+        profile: SearchScorerProfile = SearchScorerProfile.CLIP
+    ): ScoringResult {
+        val accumulator = newAccumulator(maxResults)
+        scored.forEach { (id, score) -> accumulator.add(id, score) }
+        return filterMatches(accumulator, query, maxResults, profile)
+    }
+
+    fun filterMatches(
+        accumulator: Accumulator,
         query: String,
         maxResults: Int = MAX_RESULTS,
         profile: SearchScorerProfile = SearchScorerProfile.CLIP
@@ -55,67 +109,51 @@ object SemanticSearchScorer {
         val absMinTop = if (profile == SearchScorerProfile.GEMMA2) GEMMA_MIN_ABSOLUTE_TOP else MIN_ABSOLUTE_TOP_SCORE
         val absStrong = if (profile == SearchScorerProfile.GEMMA2) GEMMA_STRONG_ABSOLUTE else STRONG_ABSOLUTE_SCORE
         val absItemFloor = if (profile == SearchScorerProfile.GEMMA2) GEMMA_MIN_ITEM_FLOOR else MIN_ITEM_FLOOR
-
-        if (scored.isEmpty() || maxResults <= 0) {
+        if (accumulator.isEmpty() || maxResults <= 0) {
             return ScoringResult(emptyList(), 0f, absItemFloor, 0f)
         }
 
-        // A malformed embedding can produce NaN/Infinity. Sorting those values is not
-        // deterministic across runtimes and can poison median/threshold calculations.
-        val validScores = scored.filter { it.second.isFinite() }
-        if (validScores.isEmpty()) {
-            return ScoringResult(emptyList(), 0f, absItemFloor, 0f)
-        }
-        val sorted = validScores.sortedByDescending { it.second }
-        val n = sorted.size
-        val topScore = sorted[0].second
-        val median = sorted[n / 2].second
-
-        if (profile == SearchScorerProfile.GEMMA2) {
-            if (topScore < absMinTop) {
-                return ScoringResult(emptyList(), topScore, absMinTop, median)
-            }
-        } else if (topScore < MIN_ABSOLUTE_TOP_SCORE) {
-            return ScoringResult(emptyList(), topScore, MIN_ABSOLUTE_TOP_SCORE, median)
+        // A descending primitive score array gives exact median/quartile/MAD statistics
+        // without retaining the full list of (Long, Float) objects.
+        val sortedScores = accumulator.scores.copyOf(accumulator.size).also { it.sortDescending() }
+        val n = sortedScores.size
+        val topScore = sortedScores[0]
+        val median = sortedScores[n / 2]
+        if (topScore < absMinTop) {
+            return ScoringResult(emptyList(), topScore, absMinTop, median)
         }
 
         val minItemFloor: Float
         if (n >= 12) {
             if (profile == SearchScorerProfile.CLIP) {
-                // Lower-half Median Absolute Deviation (MAD) is immune to positive clusters
                 val lowerStart = n / 2
-                val lowerMed = sorted[(lowerStart + n - 1) / 2].second
+                val lowerMed = sortedScores[(lowerStart + n - 1) / 2]
                 val absDevs = FloatArray(n - lowerStart) { idx ->
-                    kotlin.math.abs(sorted[lowerStart + idx].second - lowerMed)
+                    kotlin.math.abs(sortedScores[lowerStart + idx] - lowerMed)
                 }
                 absDevs.sort()
                 val mad = absDevs[absDevs.size / 2]
                 val robustSigma = (mad * 1.4826f).coerceIn(0.010f, 0.030f)
                 val lift = topScore - median
                 val zTop = lift / robustSigma
-
-                // Reject partial/absent noise unless score is very strong or clearly separated from background
                 if (topScore < 0.265f && (zTop < 9.2f || lift < 0.185f)) {
                     val statisticalGate = maxOf(MIN_ABSOLUTE_TOP_SCORE, median + maxOf(0.185f, 9.2f * robustSigma))
                     return ScoringResult(emptyList(), topScore, statisticalGate, median)
                 }
-
                 minItemFloor = maxOf(MIN_ITEM_FLOOR, median + maxOf(0.135f, 5.5f * robustSigma))
             } else {
                 val p25Index = ((n * 3) / 4).coerceIn(0, n - 1)
                 val p10Index = ((n * 9) / 10).coerceIn(p25Index, n - 1)
-                val p25 = sorted[p25Index].second
-                val p10 = sorted[p10Index].second
+                val p25 = sortedScores[p25Index]
+                val p10 = sortedScores[p10Index]
                 val tailSpread = (p25 - p10).coerceAtLeast(0.006f)
                 val tailSigma = (tailSpread / 0.607f).coerceIn(0.010f, 0.024f)
                 val lowerSpread = (median - p25).coerceAtLeast(0.008f)
-                val medianHighCutoff = 0.515f
-                val noiseSigma = if (median > medianHighCutoff) {
+                val noiseSigma = if (median > 0.515f) {
                     tailSigma
                 } else {
                     minOf(lowerSpread / 0.6745f, tailSigma * 1.4f).coerceIn(0.010f, 0.028f)
                 }
-
                 if (topScore < absStrong) {
                     val requiredLift = maxOf(0.028f, 2.3f * noiseSigma)
                     val statisticalGate = maxOf(absMinTop, median + requiredLift)
@@ -123,9 +161,7 @@ object SemanticSearchScorer {
                         return ScoringResult(emptyList(), topScore, statisticalGate, median)
                     }
                 }
-
-                val baselineCap = 0.515f
-                val effectiveBaseline = minOf(median, p25 + 0.015f).coerceAtMost(baselineCap)
+                val effectiveBaseline = minOf(median, p25 + 0.015f).coerceAtMost(0.515f)
                 minItemFloor = maxOf(absItemFloor, effectiveBaseline + maxOf(0.020f, 1.6f * noiseSigma))
             }
         } else {
@@ -147,19 +183,19 @@ object SemanticSearchScorer {
             else -> 0.025f
         }
         val maxOutlierDrop = if (tokenCount <= 1) 0.045f else 0.035f
-        val anchorIndex = minOf(2, sorted.lastIndex)
-        val anchorScore = maxOf(sorted[anchorIndex].second, topScore - maxOutlierDrop)
+        val anchorScore = maxOf(sortedScores[minOf(2, sortedScores.lastIndex)], topScore - maxOutlierDrop)
         val finalThreshold = maxOf(minItemFloor, anchorScore - adaptiveGap)
 
-        val matched = sorted.asSequence()
-            .takeWhile { it.second >= finalThreshold }
+        val matches = accumulator.topCandidates.asSequence()
+            .filter { it.score >= finalThreshold }
+            .sortedWith(compareByDescending<Accumulator.Candidate> { it.score }.thenBy { it.ordinal })
             .take(maxResults)
-            .map { (id, score) ->
+            .map { candidate ->
                 ScoredMatch(
-                    mediaId = id,
-                    score = score,
+                    mediaId = candidate.mediaId,
+                    score = candidate.score,
                     confidencePercent = calculateDisplayPercentage(
-                        score = score,
+                        score = candidate.score,
                         topScore = topScore,
                         floor = finalThreshold,
                         profile = profile
@@ -168,12 +204,7 @@ object SemanticSearchScorer {
             }
             .toList()
 
-        return ScoringResult(
-            matches = matched,
-            topScore = topScore,
-            threshold = finalThreshold,
-            baselineMedian = median
-        )
+        return ScoringResult(matches, topScore, finalThreshold, median)
     }
 
     fun calculateDisplayPercentage(
