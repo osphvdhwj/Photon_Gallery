@@ -166,6 +166,7 @@ class SemanticSearchScoringTest {
         val result = SemanticSearchScorer.filterMatches(accumulator, "car", maxResults = 0)
         assertTrue(result.matches.isEmpty())
         assertEquals(0f, result.topScore, 0f)
+        assertEquals(SemanticSearchScorer.MIN_ITEM_FLOOR, result.threshold, 0f)
     }
 
     @Test
