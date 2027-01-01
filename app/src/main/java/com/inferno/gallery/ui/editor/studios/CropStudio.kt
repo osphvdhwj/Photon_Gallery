@@ -793,7 +793,7 @@ private fun SubModeActionButtons(
         // Cancel `X` button
         FilledTonalIconButton(
             onClick = onCancel,
-            modifier = Modifier.size(44.dp),
+            modifier = Modifier.size(48.dp),
             shape = CircleShape,
             colors = IconButtonDefaults.filledTonalIconButtonColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -810,7 +810,7 @@ private fun SubModeActionButtons(
         // Apply `✓` button
         FilledIconButton(
             onClick = onApply,
-            modifier = Modifier.size(44.dp),
+            modifier = Modifier.size(48.dp),
             shape = CircleShape,
             colors = IconButtonDefaults.filledIconButtonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
