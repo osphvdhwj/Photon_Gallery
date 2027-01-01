@@ -1820,6 +1820,7 @@ You will not be able to scan new photos for text until you download them again. 
     <string name="layout_2_top_1">2 Top, 1</string>
     <string name="layout_triptych">Triptych</string>
     <string name="layout_filmstrip">Filmstrip</string>
+    <string name="setting_viewer_filmstrip_sub">Show a thumbnail strip at the bottom of the viewer for quick navigation between photos and videos.</string>
     <string name="layout_center_stage">Center Stage</string>
     <string name="layout_2x2_grid">2x2 Grid</string>
     <string name="layout_bento_box">Bento Box</string>
