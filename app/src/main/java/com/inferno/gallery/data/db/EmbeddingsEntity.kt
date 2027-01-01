@@ -75,6 +75,9 @@ interface EmbeddingDao {
     @Query("SELECT * FROM media_embeddings")
     suspend fun getAllEmbeddings(): List<MediaEmbeddingEntity>
 
+    @Query("SELECT * FROM media_embeddings WHERE mediaId > :afterMediaId ORDER BY mediaId ASC LIMIT :limit")
+    suspend fun getEmbeddingsPage(afterMediaId: Long, limit: Int): List<MediaEmbeddingEntity>
+
     @Query(
         """
         SELECT cm.id
@@ -239,6 +242,9 @@ interface Gemma2EmbeddingDao {
 
     @Query("SELECT * FROM media_embeddings_gemma2")
     suspend fun getAllEmbeddings(): List<Gemma2EmbeddingEntity>
+
+    @Query("SELECT * FROM media_embeddings_gemma2 WHERE mediaId > :afterMediaId ORDER BY mediaId ASC LIMIT :limit")
+    suspend fun getEmbeddingsPage(afterMediaId: Long, limit: Int): List<Gemma2EmbeddingEntity>
 
     @Query(
         """
