@@ -58,6 +58,7 @@ import java.io.FileInputStream
 
 /** Sequential multi-clip export using Media3 Composition. No source files are modified. */
 object VideoMontageEngine {
+    @OptIn(UnstableApi::class)
     suspend fun concatenate(
         context: Context,
         sourceUris: List<Uri>,
