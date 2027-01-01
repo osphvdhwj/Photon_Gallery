@@ -375,6 +375,10 @@ private class PhotoSphereRenderer(private val onRendererError: () -> Unit) : GLS
             val textures = IntArray(1)
             GLES20.glGenTextures(1, textures, 0)
             textureId = textures[0]
+            if (textureId == 0) {
+                onRendererError()
+                return
+            }
         }
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
