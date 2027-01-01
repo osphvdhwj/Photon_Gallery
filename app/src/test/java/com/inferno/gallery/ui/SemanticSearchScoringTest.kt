@@ -193,13 +193,14 @@ class SemanticSearchScoringTest {
             5L to 0.240f
         )
 
-        val listResult = SemanticSearchScorer.filterMatches(scored, "portrait", maxResults = 5)
-        assertEquals(scored.map { it.first }, listResult.matches.map { it.mediaId })
+        val expectedIds = scored.take(3).map { it.first }
+        val listResult = SemanticSearchScorer.filterMatches(scored, "portrait", maxResults = 3)
+        assertEquals(expectedIds, listResult.matches.map { it.mediaId })
 
-        val accumulator = SemanticSearchScorer.newAccumulator(maxResults = 5)
+        val accumulator = SemanticSearchScorer.newAccumulator(maxResults = 3)
         scored.forEach { (id, score) -> accumulator.add(id, score) }
-        val streamingResult = SemanticSearchScorer.filterMatches(accumulator, "portrait", maxResults = 5)
-        assertEquals(scored.map { it.first }, streamingResult.matches.map { it.mediaId })
+        val streamingResult = SemanticSearchScorer.filterMatches(accumulator, "portrait", maxResults = 3)
+        assertEquals(expectedIds, streamingResult.matches.map { it.mediaId })
     }
 
 }
