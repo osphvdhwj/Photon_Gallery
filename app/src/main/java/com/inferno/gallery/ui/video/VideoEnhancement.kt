@@ -63,3 +63,21 @@ object VideoAutoEnhance {
         )
     }
 }
+
+/** Complete user-editable video state used by the editor's undo/redo history. */
+data class VideoEditSnapshot(
+    val startMs: Long,
+    val endMs: Long,
+    val muteAudio: Boolean,
+    val playbackSpeed: Float,
+    val rotationTurns: Int,
+    val flipHorizontal: Boolean,
+    val flipVertical: Boolean,
+    val cropRect: VideoCropRect,
+    val cropAspectPreset: Float?,
+    val colorAdjustments: VideoColorAdjustments,
+    val selectedFilter: VideoFilterPreset,
+    val overlayText: String,
+    val audioVolume: Float,
+    val selectedResolution: VideoExportResolution
+)
