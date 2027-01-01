@@ -27,8 +27,13 @@ data class SearchQueryIntent(
 
     companion object {
         private val PERSON_COUNT = Regex(
-            """\b(\d{1,2})\s+(?:people|persons?|men|women|girls?|boys?|faces?)\b""",
+            """\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:people|persons?|men|women|girls?|boys?|faces?)\b""",
             RegexOption.IGNORE_CASE
+        )
+        private val COUNT_WORDS = mapOf(
+            "one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5,
+            "six" to 6, "seven" to 7, "eight" to 8, "nine" to 9, "ten" to 10,
+            "eleven" to 11, "twelve" to 12
         )
         private val ARTWORK = Regex(
             """\b(anime|manga|cartoon|illustration|drawing|sketch|painting|comic)\b""",
@@ -37,9 +42,9 @@ data class SearchQueryIntent(
 
         fun parse(query: String): SearchQueryIntent {
             val clean = query.trim()
-            val count = PERSON_COUNT.find(clean)?.groupValues?.getOrNull(1)
-                ?.toIntOrNull()
-                ?.takeIf { it in 1..20 }
+            val rawCount = PERSON_COUNT.find(clean)?.groupValues?.getOrNull(1)
+            val count = rawCount?.toIntOrNull()
+                ?: rawCount?.lowercase(java.util.Locale.ROOT)?.let(COUNT_WORDS::get)
             return SearchQueryIntent(
                 requestedPersonCount = count,
                 isArtworkQuery = ARTWORK.containsMatchIn(clean)
