@@ -16,6 +16,7 @@ import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
 import androidx.media3.common.Effect
 import androidx.media3.common.OverlaySettings
+import androidx.media3.common.VideoCompositorSettings
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.effect.Brightness
@@ -34,6 +35,7 @@ import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextOverlay
 import androidx.media3.transformer.Effects
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Size
 import androidx.media3.common.MediaItem
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
@@ -55,6 +57,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileOutputStream
 
 /** Sequential multi-clip export using Media3 Composition. No source files are modified. */
 object VideoMontageEngine {
@@ -99,12 +102,32 @@ object VideoMontageEngine {
         val firstDimensions = clipInfos.firstOrNull { (_, info) ->
             info.width > 0 && info.height > 0
         }?.second
-        val totalOutputDurationMs = clipInfos.fold(0L) { total, (_, info) ->
-            VideoTrimMath.safeAddDurationMs(
-                total,
-                VideoTrimMath.computeOutputDurationMs(info.durationMs, speed)
+        val outputDurationsMs = clipInfos.map { (_, info) ->
+            VideoTrimMath.computeOutputDurationMs(info.durationMs, speed)
+        }
+        val transitionDurationsMs = if (fadeDurationMs > 0L) {
+            (0 until (clipInfos.size - 1)).map { index ->
+                minOf(
+                    fadeDurationMs,
+                    outputDurationsMs[index] / 2L,
+                    outputDurationsMs[index + 1] / 2L
+                ).coerceAtLeast(0L)
+            }
+        } else {
+            List(clipInfos.size - 1) { 0L }
+        }
+        val clipStartOffsetsMs = MutableList(clipInfos.size) { 0L }
+        for (index in 1 until clipInfos.size) {
+            clipStartOffsetsMs[index] = VideoTrimMath.safeAddDurationMs(
+                clipStartOffsetsMs[index - 1],
+                outputDurationsMs[index - 1] - transitionDurationsMs[index - 1]
             )
         }
+        val totalOutputDurationMs = VideoTrimMath.safeAddDurationMs(
+            clipStartOffsetsMs.last(),
+            outputDurationsMs.last()
+        )
+        val useCrossfade = transitionDurationsMs.any { it > 0L }
         val outputSize = firstDimensions?.let { dimensions ->
             VideoTrimMath.computeTargetResolution(
                 sourceWidth = dimensions.width,
@@ -120,7 +143,7 @@ object VideoMontageEngine {
             )
         }
         var drawingOverlayBitmap: Bitmap? = null
-        val fadeOverlays = mutableListOf<MontageFadeOverlay>()
+        var gapPlaceholderFile: File? = null
         try {
             if (drawingStrokes.isNotEmpty() && outputSize != null) {
                 // Assign inside the dispatched block so cancellation cannot lose the bitmap
@@ -148,7 +171,7 @@ object VideoMontageEngine {
 
         val editedItems = try {
             withContext(Dispatchers.IO) {
-                clipInfos.map { (uri, info) ->
+                clipInfos.mapIndexed { index, (uri, _) ->
                     createEditedItem(
                         context = context.applicationContext,
                         uri = uri,
@@ -163,26 +186,40 @@ object VideoMontageEngine {
                         colorAdjustments = colorAdjustments,
                         audioVolume = audioVolume,
                         drawingOverlayBitmap = drawingOverlayBitmap,
-                        outputDurationMs = VideoTrimMath.computeOutputDurationMs(info.durationMs, speed),
-                        fadeDurationMs = fadeDurationMs,
-                        fadeOverlays = fadeOverlays,
+                        outputDurationMs = outputDurationsMs[index],
+                        fadeInDurationMs = transitionDurationsMs.getOrElse(index - 1) { 0L },
+                        fadeOutDurationMs = transitionDurationsMs.getOrNull(index) ?: 0L,
                         overlayText = overlayText
                     )
                 }
             }
         } catch (cancelled: CancellationException) {
             drawingOverlayBitmap?.takeIf { !it.isRecycled }?.recycle()
-            fadeOverlays.forEach { it.recycle() }
             throw cancelled
         } catch (error: Throwable) {
             drawingOverlayBitmap?.takeIf { !it.isRecycled }?.recycle()
-            fadeOverlays.forEach { it.recycle() }
             return Result.failure(error)
         }
 
         val exportSetup = try {
-            // Media3 1.3 exposes constructors for EditedMediaItemSequence (not a Builder).
-            val sequences = mutableListOf(EditedMediaItemSequence(editedItems))
+            val sequences = if (useCrossfade) {
+                val placeholder = withContext(Dispatchers.IO) {
+                    createBlackGapPlaceholder(context.cacheDir)
+                }
+                gapPlaceholderFile = placeholder
+                clipInfos.indices.map { index ->
+                    val offsetMs = clipStartOffsetsMs[index]
+                    if (offsetMs > 0L) {
+                        EditedMediaItemSequence(
+                            listOf(createGapPlaceholderItem(placeholder, offsetMs), editedItems[index])
+                        )
+                    } else {
+                        EditedMediaItemSequence(listOf(editedItems[index]))
+                    }
+                }.toMutableList()
+            } else {
+                mutableListOf(EditedMediaItemSequence(editedItems))
+            }
             val externalAudioDurationMs = externalAudioUri?.let { uri ->
                 withContext(Dispatchers.IO) { readVideoInfo(context.applicationContext, uri).durationMs }
             } ?: 0L
@@ -216,16 +253,28 @@ object VideoMontageEngine {
                     .build()
                 sequences.add(EditedMediaItemSequence(audioItem))
             }
-            val builtComposition = Composition.Builder(ImmutableList.copyOf(sequences)).build()
+            val compositionBuilder = Composition.Builder(ImmutableList.copyOf(sequences))
+            if (useCrossfade) {
+                compositionBuilder.setVideoCompositorSettings(
+                    MontageCrossfadeCompositorSettings(
+                        outputWidth = outputSize?.first,
+                        outputHeight = outputSize?.second,
+                        clipStartOffsetsMs = clipStartOffsetsMs,
+                        clipDurationsMs = outputDurationsMs,
+                        fadeOutDurationsMs = transitionDurationsMs + listOf(0L)
+                    )
+                )
+            }
+            val builtComposition = compositionBuilder.build()
             val builtTempFile = File.createTempFile("photon_montage_", ".mp4", context.cacheDir)
             builtComposition to builtTempFile
         } catch (cancelled: CancellationException) {
             drawingOverlayBitmap?.takeIf { !it.isRecycled }?.recycle()
-            fadeOverlays.forEach { it.recycle() }
+            gapPlaceholderFile?.delete()
             throw cancelled
         } catch (error: Throwable) {
             drawingOverlayBitmap?.takeIf { !it.isRecycled }?.recycle()
-            fadeOverlays.forEach { it.recycle() }
+            gapPlaceholderFile?.delete()
             return Result.failure(error)
         }
         val composition = exportSetup.first
@@ -331,9 +380,11 @@ object VideoMontageEngine {
                     runningTransformer.cancel()
                 }
             }
-            withContext(NonCancellable + Dispatchers.IO) { tempFile.delete() }
+            withContext(NonCancellable + Dispatchers.IO) {
+                tempFile.delete()
+                gapPlaceholderFile?.delete()
+            }
             drawingOverlayBitmap?.takeIf { !it.isRecycled }?.recycle()
-            fadeOverlays.forEach { it.recycle() }
         }
     }
 
@@ -393,8 +444,8 @@ object VideoMontageEngine {
         audioVolume: Float,
         drawingOverlayBitmap: Bitmap?,
         outputDurationMs: Long,
-        fadeDurationMs: Long,
-        fadeOverlays: MutableList<MontageFadeOverlay>,
+        fadeInDurationMs: Long,
+        fadeOutDurationMs: Long,
         overlayText: String?
     ): EditedMediaItem {
         val videoEffects = mutableListOf<Effect>()
@@ -488,16 +539,17 @@ object VideoMontageEngine {
                 })
             }
         }
-        if (fadeDurationMs > 0L && outputDurationMs > 0L) {
-            val fade = MontageFadeOverlay(
-                durationMs = outputDurationMs,
-                fadeDurationMs = fadeDurationMs
-            )
-            fadeOverlays.add(fade)
-            videoEffects.add(OverlayEffect(ImmutableList.of(fade)))
-        }
         val safeGain = audioVolume.coerceIn(0f, 1.5f)
-        if (!muteAudio && abs(safeGain - 1f) > 0.01f) {
+        if (!muteAudio && (fadeInDurationMs > 0L || fadeOutDurationMs > 0L)) {
+            audioProcessors.add(
+                MontageEnvelopeAudioProcessor(
+                    gain = safeGain,
+                    durationMs = outputDurationMs,
+                    fadeInDurationMs = fadeInDurationMs,
+                    fadeOutDurationMs = fadeOutDurationMs
+                )
+            )
+        } else if (!muteAudio && abs(safeGain - 1f) > 0.01f) {
             audioProcessors.add(MontageVolumeAudioProcessor(safeGain))
         }
 
@@ -536,42 +588,146 @@ object VideoMontageEngine {
     }
 }
 
-internal object MontageFadeMath {
-    fun alphaAt(timeMs: Long, durationMs: Long, fadeDurationMs: Long): Int {
-        if (durationMs <= 0L || fadeDurationMs <= 0L) return 0
-        val time = timeMs.coerceIn(0L, durationMs)
-        val fade = minOf(fadeDurationMs, durationMs / 2L)
-        if (fade <= 0L) return 0
-        val fadeIn = if (time < fade) 1f - time.toFloat() / fade.toFloat() else 0f
-        val fadeOutStart = durationMs - fade
-        val fadeOut = if (time > fadeOutStart) {
-            (time - fadeOutStart).toFloat() / fade.toFloat()
-        } else 0f
-        return (maxOf(fadeIn, fadeOut).coerceIn(0f, 1f) * 255f).roundToInt()
+internal object MontageCrossfadeMath {
+    fun alphaScaleAt(
+        timeMs: Long,
+        clipStartMs: Long,
+        clipDurationMs: Long,
+        fadeOutDurationMs: Long
+    ): Float {
+        if (clipDurationMs <= 0L || timeMs < clipStartMs) return 0f
+        val clipEndMs = VideoTrimMath.safeAddDurationMs(clipStartMs, clipDurationMs)
+        if (timeMs >= clipEndMs) return 0f
+        if (fadeOutDurationMs <= 0L) return 1f
+        val fadeOutStartMs = (clipEndMs - fadeOutDurationMs).coerceAtLeast(clipStartMs)
+        if (timeMs <= fadeOutStartMs) return 1f
+        return ((clipEndMs - timeMs).toFloat() / fadeOutDurationMs.toFloat()).coerceIn(0f, 1f)
     }
 }
 
 @OptIn(UnstableApi::class)
-private class MontageFadeOverlay(
-    private val durationMs: Long,
-    private val fadeDurationMs: Long
-) : BitmapOverlay() {
-    // Media3 stretches a full-frame overlay to the output frame. A 1x1 texture is
-    // sufficient for a solid colour and avoids allocating a full-resolution bitmap.
-    private val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
-    private val settings = StaticOverlaySettings.Builder().build()
-
-    override fun getBitmap(presentationTimeUs: Long): Bitmap {
-        val timeMs = (presentationTimeUs / 1_000L).coerceAtLeast(0L)
-        val alpha = MontageFadeMath.alphaAt(timeMs, durationMs, fadeDurationMs)
-        bitmap.eraseColor(Color.argb(alpha, 0, 0, 0))
-        return bitmap
+private class MontageCrossfadeCompositorSettings(
+    private val outputWidth: Int?,
+    private val outputHeight: Int?,
+    private val clipStartOffsetsMs: List<Long>,
+    private val clipDurationsMs: List<Long>,
+    private val fadeOutDurationsMs: List<Long>
+) : VideoCompositorSettings {
+    override fun getOutputSize(inputSizes: List<Size>): Size {
+        val width = outputWidth?.takeIf { it > 0 }
+        val height = outputHeight?.takeIf { it > 0 }
+        return if (width != null && height != null) {
+            Size(width, height)
+        } else {
+            inputSizes.firstOrNull() ?: Size(1, 1)
+        }
     }
 
-    override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings = settings
+    override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings {
+        val index = inputId.coerceIn(0, clipStartOffsetsMs.lastIndex)
+        val alpha = MontageCrossfadeMath.alphaScaleAt(
+            timeMs = (presentationTimeUs / 1_000L).coerceAtLeast(0L),
+            clipStartMs = clipStartOffsetsMs[index],
+            clipDurationMs = clipDurationsMs[index],
+            fadeOutDurationMs = fadeOutDurationsMs.getOrElse(index) { 0L }
+        )
+        return StaticOverlaySettings.Builder().setAlphaScale(alpha).build()
+    }
+}
 
-    fun recycle() {
+private fun createBlackGapPlaceholder(cacheDir: File): File {
+    val file = File.createTempFile("photon_montage_gap_", ".png", cacheDir)
+    val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+    try {
+        bitmap.eraseColor(Color.BLACK)
+        FileOutputStream(file).use { output ->
+            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                "Could not encode montage gap placeholder"
+            }
+        }
+        return file
+    } catch (error: Throwable) {
+        file.delete()
+        throw error
+    } finally {
         if (!bitmap.isRecycled) bitmap.recycle()
+    }
+}
+
+@OptIn(UnstableApi::class)
+private fun createGapPlaceholderItem(file: File, durationMs: Long): EditedMediaItem {
+    val mediaItem = MediaItem.Builder()
+        .setUri(Uri.fromFile(file))
+        .setImageDurationMs(durationMs)
+        .build()
+    return EditedMediaItem.Builder(mediaItem)
+        .setRemoveAudio(true)
+        .build()
+}
+
+@OptIn(UnstableApi::class)
+private class MontageEnvelopeAudioProcessor(
+    private val gain: Float,
+    private val durationMs: Long,
+    private val fadeInDurationMs: Long,
+    private val fadeOutDurationMs: Long
+) : androidx.media3.common.audio.BaseAudioProcessor() {
+    private var configuredEncoding: Int = androidx.media3.common.C.ENCODING_INVALID
+    private var sampleRate = 0
+    private var channelCount = 0
+    private var processedSamples = 0L
+
+    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        configuredEncoding = inputAudioFormat.encoding
+        sampleRate = inputAudioFormat.sampleRate
+        channelCount = inputAudioFormat.channelCount
+        return if (
+            configuredEncoding == androidx.media3.common.C.ENCODING_PCM_16BIT ||
+            configuredEncoding == androidx.media3.common.C.ENCODING_PCM_FLOAT
+        ) {
+            inputAudioFormat
+        } else {
+            AudioProcessor.AudioFormat.NOT_SET
+        }
+    }
+
+    override fun onFlush() {
+        processedSamples = 0L
+    }
+
+    private fun gainAtCurrentSample(): Float {
+        if (sampleRate <= 0 || channelCount <= 0) return gain
+        val frameIndex = processedSamples / channelCount
+        val timeMs = frameIndex * 1_000L / sampleRate
+        val fadeIn = if (fadeInDurationMs > 0L) {
+            (timeMs.toFloat() / fadeInDurationMs.toFloat()).coerceIn(0f, 1f)
+        } else 1f
+        val fadeOut = if (fadeOutDurationMs > 0L && timeMs > durationMs - fadeOutDurationMs) {
+            ((durationMs - timeMs).toFloat() / fadeOutDurationMs.toFloat()).coerceIn(0f, 1f)
+        } else 1f
+        return gain.coerceIn(0f, 1.5f) * minOf(fadeIn, fadeOut)
+    }
+
+    override fun queueInput(inputBuffer: java.nio.ByteBuffer) {
+        val remaining = inputBuffer.remaining()
+        if (remaining == 0) return
+        val output = replaceOutputBuffer(remaining)
+        if (configuredEncoding == androidx.media3.common.C.ENCODING_PCM_FLOAT) {
+            while (inputBuffer.remaining() >= Float.SIZE_BYTES) {
+                val sampleGain = gainAtCurrentSample()
+                output.putFloat((inputBuffer.getFloat() * sampleGain).coerceIn(-1f, 1f))
+                processedSamples++
+            }
+        } else {
+            while (inputBuffer.remaining() >= Short.SIZE_BYTES) {
+                val sampleGain = gainAtCurrentSample()
+                val sample = inputBuffer.getShort().toInt()
+                output.putShort((sample * sampleGain).roundToInt()
+                    .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
+                processedSamples++
+            }
+        }
+        output.flip()
     }
 }
 
