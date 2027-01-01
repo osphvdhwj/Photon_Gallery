@@ -3,6 +3,11 @@ package com.inferno.gallery.ui.components
 import androidx.compose.ui.res.stringResource
 
 import android.os.Environment
+import android.net.Uri
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -60,10 +65,11 @@ fun AlbumPickerSheet(
     itemCount: Int,
     albums: List<AlbumBucket>,
     showPrivateSpaceOption: Boolean = false,
-    confirmPathButtonText: String,
+    confirmPathButtonText: String? = null,
     onDismissRequest: () -> Unit,
     onSelectAlbum: (String) -> Unit,
-    onSelectPath: (String) -> Unit,
+    onSelectPath: ((String) -> Unit)? = null,
+    onSelectTreeUri: ((Uri) -> Unit)? = null,
     onSelectPrivateSpace: (() -> Unit)? = null
 ) {
     ModalBottomSheet(
@@ -71,6 +77,16 @@ fun AlbumPickerSheet(
         shape = ShapeEdgeTop,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
     ) {
+        val context = LocalContext.current
+        val treePicker = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocumentTree()
+        ) { uri ->
+            if (uri != null) {
+                val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                runCatching { context.contentResolver.takePersistableUriPermission(uri, flags) }
+                onSelectTreeUri?.invoke(uri)
+            }
+        }
         var isBrowsingStorage by remember { mutableStateOf(false) }
 
         if (!isBrowsingStorage) {
@@ -104,7 +120,10 @@ fun AlbumPickerSheet(
 
                 // Tonal button at the top to browse system storage tree
                 ExpressiveButton(
-                    onClick = { isBrowsingStorage = true },
+                    onClick = {
+                        if (onSelectTreeUri != null) treePicker.launch(null)
+                        else isBrowsingStorage = true
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 16.dp),
@@ -189,8 +208,8 @@ fun AlbumPickerSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    if (album.directoryPath.isNotEmpty()) {
-                                        onSelectPath(album.directoryPath)
+                                    if (album.directoryPath.isNotEmpty() && onSelectPath != null) {
+                                        onSelectPath.invoke(album.directoryPath)
                                     } else {
                                         onSelectAlbum(album.bucketName)
                                     }
@@ -424,12 +443,12 @@ fun AlbumPickerSheet(
                     }
                     ExpressiveButton(
                         onClick = {
-                            onSelectPath(currentBrowsingDirectory.absolutePath)
+                            onSelectPath?.invoke(currentBrowsingDirectory.absolutePath)
                         },
                         modifier = Modifier.weight(1f),
                         shape = ShapeMedium
                     ) {
-                        Text(confirmPathButtonText)
+                        Text(confirmPathButtonText ?: "Select folder")
                     }
                 }
             }
