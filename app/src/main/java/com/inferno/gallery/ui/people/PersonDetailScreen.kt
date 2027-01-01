@@ -190,6 +190,26 @@ fun PersonDetailScreen(
         }
     }
 
+    var pendingAlbumMove by remember { mutableStateOf<Pair<List<Uri>, String>?>(null) }
+    val albumMoveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val pending = pendingAlbumMove
+        pendingAlbumMove = null
+        if (result.resultCode == android.app.Activity.RESULT_OK && pending != null) {
+            galleryViewModel.moveMedia(pending.first, pending.second, onResult = { retryResult ->
+                when (retryResult) {
+                    is MediaOpResult.Completed -> selectedMediaIds = emptySet()
+                    is MediaOpResult.Failed ->
+                        Toast.makeText(context, retryResult.message, Toast.LENGTH_SHORT).show()
+                    is MediaOpResult.NeedsConsent ->
+                        Toast.makeText(context, "Android did not grant permission to move these photos", Toast.LENGTH_LONG).show()
+                    is MediaOpResult.NothingToDo -> Unit
+                }
+            })
+        }
+    }
+
     val performTrash: () -> Unit = {
         val uris = selectedMedia.map { Uri.parse(it.uriString) }
         if (uris.isNotEmpty()) {
@@ -702,9 +722,20 @@ fun PersonDetailScreen(
             onDismissRequest = { showMoveSheet = false },
             onSelectAlbum = { bucket ->
                 showMoveSheet = false
-                galleryViewModel.moveMedia(uris, bucket) {
-                    selectedMediaIds = emptySet()
-                }
+                galleryViewModel.moveMedia(uris, bucket, onResult = { result ->
+                    when (result) {
+                        is MediaOpResult.Completed -> selectedMediaIds = emptySet()
+                        is MediaOpResult.NeedsConsent -> {
+                            pendingAlbumMove = uris to bucket
+                            albumMoveLauncher.launch(
+                                androidx.activity.result.IntentSenderRequest.Builder(result.intentSender).build()
+                            )
+                        }
+                        is MediaOpResult.Failed ->
+                            Toast.makeText(context, result.message, Toast.LENGTH_SHORT).show()
+                        is MediaOpResult.NothingToDo -> Unit
+                    }
+                })
             },
             onSelectTreeUri = { treeUri ->
                 showMoveSheet = false
