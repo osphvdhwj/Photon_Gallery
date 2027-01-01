@@ -27,6 +27,7 @@ import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextOverlay
 import androidx.media3.effect.Presentation
+import androidx.media3.effect.RgbAdjustment
 import java.nio.ByteBuffer
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.SpeedChangeEffect
@@ -847,6 +848,23 @@ object VideoTrimEngine {
                 videoEffects.add(
                     HslAdjustment.Builder()
                         .adjustSaturation(safeSat * 100f)
+                        .build()
+                )
+            }
+
+            // 3b. White balance. Use channel scaling rather than a hue rotation so
+            // neutrals remain neutral when both controls are at zero.
+            val warmth = colorAdjustments.temperature.coerceIn(-0.5f, 0.5f)
+            val tint = colorAdjustments.tint.coerceIn(-0.5f, 0.5f)
+            if (abs(warmth) >= 0.01f || abs(tint) >= 0.01f) {
+                val redScale = (1f + warmth * 0.22f + tint * 0.10f).coerceAtLeast(0.1f)
+                val greenScale = (1f + warmth * 0.015f - tint * 0.16f).coerceAtLeast(0.1f)
+                val blueScale = (1f - warmth * 0.22f + tint * 0.10f).coerceAtLeast(0.1f)
+                videoEffects.add(
+                    RgbAdjustment.Builder()
+                        .setRedScale(redScale)
+                        .setGreenScale(greenScale)
+                        .setBlueScale(blueScale)
                         .build()
                 )
             }
