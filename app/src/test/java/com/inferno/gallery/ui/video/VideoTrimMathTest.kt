@@ -244,6 +244,7 @@ class VideoTrimMathTest {
         assertTrue(VideoColorAdjustments().isNeutral)
         assertFalse(VideoColorAdjustments(temperature = 0.25f).isNeutral)
         assertFalse(VideoColorAdjustments(tint = -0.25f).isNeutral)
+        assertFalse(VideoColorAdjustments(sharpness = 0.5f).isNeutral)
         assertFalse(VideoColorAdjustments(temperature = 0.25f, tint = -0.25f).isNeutral)
     }
 
