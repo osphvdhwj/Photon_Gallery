@@ -708,6 +708,9 @@ object VideoTrimEngine {
         colorAdjustments: VideoColorAdjustments = VideoColorAdjustments(),
         audioVolume: Float = 1.0f,
         overlayText: String? = null,
+        externalAudioUri: Uri? = null,
+        externalAudioVolume: Float = 1.0f,
+        externalAudioStartMs: Long = 0L,
         originalDisplayName: String? = null,
         onProgress: (Float) -> Unit = {}
     ): Result<List<Uri>> {
@@ -733,6 +736,9 @@ object VideoTrimEngine {
             colorAdjustments = colorAdjustments,
             audioVolume = audioVolume,
             overlayText = overlayText,
+            externalAudioUri = externalAudioUri,
+            externalAudioVolume = externalAudioVolume,
+            externalAudioStartMs = externalAudioStartMs,
             overwrite = false,
             originalDisplayName = "${baseName}_Part1.mp4",
             onProgress = { onProgress(it * 0.5f) }
@@ -758,6 +764,11 @@ object VideoTrimEngine {
             colorAdjustments = colorAdjustments,
             audioVolume = audioVolume,
             overlayText = overlayText,
+            externalAudioUri = externalAudioUri,
+            externalAudioVolume = externalAudioVolume,
+            externalAudioStartMs = (externalAudioStartMs.coerceAtLeast(0L) +
+                VideoTrimMath.computeOutputDurationMs((splitAtMs - startMs).coerceAtLeast(0L), speed))
+                .coerceAtLeast(externalAudioStartMs.coerceAtLeast(0L)),
             overwrite = false,
             originalDisplayName = "${baseName}_Part2.mp4",
             onProgress = { onProgress(0.5f + it * 0.5f) }
@@ -973,8 +984,12 @@ object VideoTrimEngine {
             val videoSequence = EditedMediaItemSequence(editedItem)
             val composition = if (externalAudioUri != null) {
                 val audioStart = externalAudioStartMs.coerceAtLeast(0L)
-                val audioEnd = (audioStart + outputDurationMs.coerceAtLeast(1L))
-                    .coerceAtMost(Long.MAX_VALUE - 1L)
+                val audioDuration = outputDurationMs.coerceAtLeast(1L)
+                val audioEnd = if (audioStart > Long.MAX_VALUE - audioDuration) {
+                    Long.MAX_VALUE
+                } else {
+                    audioStart + audioDuration
+                }
                 val audioClipping = MediaItem.ClippingConfiguration.Builder()
                     .setStartPositionMs(audioStart)
                     .setEndPositionMs(audioEnd)
