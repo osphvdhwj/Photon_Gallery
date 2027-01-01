@@ -3928,14 +3928,12 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                                                 .associate { it.mediaId to it.faceCount }
                                         }
                                         matched.map { match ->
-                                            val detected = faceCounts[match.mediaId]
-                                            val adjusted = if (detected == null) {
-                                                match.score
-                                            } else {
-                                                val distance = kotlin.math.abs(detected - queryIntent.requestedPersonCount)
-                                                match.score + if (distance == 0) 0.018f else -(distance * 0.012f).coerceAtMost(0.072f)
-                                            }
-                                            match.copy(score = adjusted)
+                                            match.copy(
+                                                score = queryIntent.adjustSemanticScore(
+                                                    baseScore = match.score,
+                                                    detectedFaceCount = faceCounts[match.mediaId]
+                                                )
+                                            )
                                         }.sortedByDescending { it.score }
                                     } else {
                                         matched
