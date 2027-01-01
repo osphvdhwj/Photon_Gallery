@@ -4242,7 +4242,7 @@ fun DetailScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showBarcodeResults = false }) {
-                    Text("Close")
+                    Text(stringResource(R.string.action_close))
                 }
             }
         )
