@@ -188,9 +188,13 @@ class SmartSearchIndexWorker(
             total = 0,
             currentImageName = applicationContext.getString(R.string.worker_ocr_initializing)
         )
-        val activeBackend = SmartSearchBackend.MOBILECLIP2
+        // A one-off request may override the saved backend; otherwise honor the user's
+        // persisted selection. Never mix MobileCLIP2 and Gemma embeddings in the same index.
+        val activeBackend = inputData.getString(KEY_BACKEND)
+            ?.let(SmartSearchBackend::fromId)
+            ?: SettingsRepository.getInstance(applicationContext).smartSearchBackendFlow.first()
         val gemmaEngine = EmbeddingGemmaEngine.getInstance(applicationContext)
-        val useGemma2 = false
+        val useGemma2 = activeBackend == SmartSearchBackend.EMBEDDING_GEMMA2
         val expectedDim = SmartSearchEngine.EMBEDDING_DIM
 
         val searchEngine = SmartSearchEngine.getInstance(applicationContext)
