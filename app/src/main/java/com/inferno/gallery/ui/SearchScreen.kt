@@ -1185,7 +1185,8 @@ private fun SearchResultsList(
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            items(matchingAlbums, key = { "search_album_${it.routeKey}_${it.directoryPath}" }) { album ->
+                            items(items = matchingAlbums.mapIndexed { index, album -> index to album }, key = { "search_album_${it.first}_${it.second.routeKey}_${it.second.directoryPath}" }) { indexedAlbum ->
+                                val album = indexedAlbum.second
                                 AlbumSearchCard(
                                     album = album,
                                     onClick = {
@@ -1408,7 +1409,8 @@ private fun SearchResultsList(
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            items(matchingAlbums, key = { "search_album_${it.routeKey}_${it.directoryPath}" }) { album ->
+                            items(items = matchingAlbums.mapIndexed { index, album -> index to album }, key = { "search_album_${it.first}_${it.second.routeKey}_${it.second.directoryPath}" }) { indexedAlbum ->
+                                val album = indexedAlbum.second
                                 AlbumSearchCard(
                                     album = album,
                                     onClick = {
