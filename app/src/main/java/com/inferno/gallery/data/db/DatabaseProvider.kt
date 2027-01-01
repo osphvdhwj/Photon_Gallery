@@ -603,6 +603,20 @@ object DatabaseProvider {
                 }
             }
 
+            val MIGRATION_34_35 = object : androidx.room.migration.Migration(34, 35) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("""
+                        CREATE TABLE IF NOT EXISTS aesthetic_scores (
+                            mediaUri TEXT NOT NULL PRIMARY KEY,
+                            score REAL NOT NULL,
+                            scoredAt INTEGER NOT NULL,
+                            modelVersion TEXT NOT NULL
+                        )
+                    """.trimIndent())
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_aesthetic_scores_score ON aesthetic_scores(score)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_aesthetic_scores_scoredAt ON aesthetic_scores(scoredAt)")
+                }
+            }
             val appContext = context.applicationContext
             val instance = Room.databaseBuilder(
                 appContext,
@@ -617,7 +631,7 @@ object DatabaseProvider {
                 MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_22_24,
                 MIGRATION_24_25, MIGRATION_23_25, MIGRATION_22_25, MIGRATION_25_26,
                 MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30,
-                MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34
+                MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35
             )
             .fallbackToDestructiveMigrationOnDowngrade(true)
             .fallbackToDestructiveMigration(true)
