@@ -4102,19 +4102,21 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                         finalSmart = filteredSmartResults
                     }
 
-                    searchMatchMap.clear()
-                    finalFts.forEach { item ->
-                        item.matchType?.let { type ->
-                            searchMatchMap[item.id] = type to item.matchSnippet
-                        }
-                    }
-                    finalSmart.forEach { item ->
-                        item.matchType?.let { type ->
-                            searchMatchMap[item.id] = type to item.matchSnippet
-                        }
-                    }
-
+                    // A canceled search can finish CPU-bound work after a newer query
+                    // has started. Keep every shared result mutation behind the same
+                    // freshness check so stale work cannot erase the newer match metadata.
                     if (query == _searchQuery.value && filters == _searchFilters.value) {
+                        searchMatchMap.clear()
+                        finalFts.forEach { item ->
+                            item.matchType?.let { type ->
+                                searchMatchMap[item.id] = type to item.matchSnippet
+                            }
+                        }
+                        finalSmart.forEach { item ->
+                            item.matchType?.let { type ->
+                                searchMatchMap[item.id] = type to item.matchSnippet
+                            }
+                        }
                         _ftsSearchResults.value = finalFts
                         _smartSearchResults.value = finalSmart
                     }
