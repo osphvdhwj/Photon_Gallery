@@ -573,7 +573,7 @@ fun StitchScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     item {
-                                        IconButton(onClick = {
+                                        IconButton(modifier = Modifier.size(48.dp), onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             pushUndo()
                                             val updated = stitchItems.toMutableList()
@@ -584,7 +584,7 @@ fun StitchScreen(
                                         }
                                     }
                                     item {
-                                        IconButton(onClick = {
+                                        IconButton(modifier = Modifier.size(48.dp), onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             pushUndo()
                                             val updated = stitchItems.toMutableList()
@@ -595,7 +595,7 @@ fun StitchScreen(
                                         }
                                     }
                                     item {
-                                        IconButton(onClick = {
+                                        IconButton(modifier = Modifier.size(48.dp), onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             pushUndo()
                                             val updated = stitchItems.toMutableList()
@@ -616,7 +616,7 @@ fun StitchScreen(
                                     }
                                     if (selectedClipIndex > 0) {
                                         item {
-                                            IconButton(onClick = {
+                                            IconButton(modifier = Modifier.size(48.dp), onClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 pushUndo()
                                                 val updated = stitchItems.toMutableList()
@@ -640,7 +640,7 @@ fun StitchScreen(
                                     }
                                     if (selectedClipIndex < stitchItems.lastIndex) {
                                         item {
-                                            IconButton(onClick = {
+                                            IconButton(modifier = Modifier.size(48.dp), onClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 pushUndo()
                                                 val updated = stitchItems.toMutableList()
@@ -664,7 +664,7 @@ fun StitchScreen(
                                     }
                                     if (stitchItems.size > 2) {
                                         item {
-                                            IconButton(onClick = {
+                                            IconButton(modifier = Modifier.size(48.dp), onClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 pushUndo()
                                                 val updated = stitchItems.toMutableList()
@@ -682,7 +682,7 @@ fun StitchScreen(
                                         }
                                     }
                                     item {
-                                        IconButton(onClick = { selectedClipIndex = -1 }) {
+                                        IconButton(modifier = Modifier.size(48.dp), onClick = { selectedClipIndex = -1 }) {
                                             Icon(painter = painterResource(R.drawable.ic_ms_thin_close), contentDescription = stringResource(R.string.action_done), modifier = Modifier.size(18.dp))
                                         }
                                     }
