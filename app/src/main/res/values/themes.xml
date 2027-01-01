@@ -6,5 +6,19 @@
         <item name="postSplashScreenTheme">@style/Theme.PhotonGallery</item>
     </style>
 
+    <!-- Keep the splash icon in sync with the enabled launcher activity alias. -->
+    <style name="Theme.App.Starting.ClassicFrame" parent="Theme.App.Starting">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_classic_frame</item>
+    </style>
+    <style name="Theme.App.Starting.Cookie12" parent="Theme.App.Starting">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_cookie12</item>
+    </style>
+    <style name="Theme.App.Starting.Iris" parent="Theme.App.Starting">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_iris</item>
+    </style>
+    <style name="Theme.App.Starting.Rings" parent="Theme.App.Starting">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_rings</item>
+    </style>
+
     <style name="Theme.PhotonGallery" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>
