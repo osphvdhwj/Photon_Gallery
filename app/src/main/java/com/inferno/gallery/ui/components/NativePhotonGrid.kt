@@ -904,7 +904,10 @@ private class NativePhotonAdapter(
     private val differ = AsyncListDiffer(this, object : DiffUtil.ItemCallback<NativeTimelineItem>() {
         override fun areItemsTheSame(oldItem: NativeTimelineItem, newItem: NativeTimelineItem): Boolean {
             if (oldItem is NativeTimelineItem.Header && newItem is NativeTimelineItem.Header) {
-                return oldItem.title == newItem.title
+                // Header IDs are derived from the first media item in each date group.
+                // Titles can repeat (for example, "Today") across dataset refreshes, so
+                // comparing titles can incorrectly preserve a header for a different group.
+                return oldItem.id == newItem.id
             }
             return oldItem.key == newItem.key
         }
