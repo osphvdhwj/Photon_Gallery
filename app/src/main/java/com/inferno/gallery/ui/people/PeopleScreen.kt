@@ -1915,7 +1915,7 @@ private fun FilterCountSheet(
                 }
                 FilledTonalIconButton(
                     onClick = onDismissRequest,
-                    modifier = Modifier.size(36.dp),
+                    modifier = Modifier.size(48.dp),
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainer,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
