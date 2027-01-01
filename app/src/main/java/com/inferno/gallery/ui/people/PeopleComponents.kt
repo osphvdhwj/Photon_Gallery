@@ -610,7 +610,7 @@ fun HideShowFacesSheet(
 
                             IconButton(
                                 onClick = { onToggleVisibility(person.id, person.isHidden) },
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
                                     imageVector = ImageVector.vectorResource(
@@ -706,7 +706,7 @@ fun MergeSuggestionHeroCard(
                     IconButton(
                         onClick = { if (safeIndex < suggestions.lastIndex) currentIndex = safeIndex + 1 },
                         enabled = safeIndex < suggestions.lastIndex,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = ImageVector.vectorResource(R.drawable.ic_ms_chevron_right),
@@ -719,7 +719,7 @@ fun MergeSuggestionHeroCard(
 
                 IconButton(
                     onClick = onCloseCard,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = ImageVector.vectorResource(R.drawable.ic_ms_close),
