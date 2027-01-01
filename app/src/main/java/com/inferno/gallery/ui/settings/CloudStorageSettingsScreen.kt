@@ -4,6 +4,7 @@ import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +49,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.inferno.gallery.R
 import com.inferno.gallery.data.cloud.CloudAlbumRuleEntity
+import com.inferno.gallery.data.cloud.GooglePhotosImport
 import com.inferno.gallery.data.cloud.MediaOffloadPolicy
 import com.inferno.gallery.data.cloud.OriginalDownloadPolicy
 import com.inferno.gallery.data.cloud.PreviewCompressionMode
@@ -72,6 +75,7 @@ import com.inferno.gallery.ui.components.PhotonConnectedCardWrapper
 import com.inferno.gallery.ui.theme.ShapeLarge
 import com.inferno.gallery.ui.theme.ShapeMedium
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
  * Comprehensive Material 3 Expressive "Cloud & Storage" settings section for optional
@@ -140,12 +144,67 @@ fun CloudStorageSettingsContent(
         if (uri != null) cloudViewModel.importPreviewIndexBundle(uri)
     }
 
+    val coroutineScope = rememberCoroutineScope()
+    var importingGooglePhotos by remember { mutableStateOf(false) }
+    val googlePhotosPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 100)
+    ) { selectedUris ->
+        if (selectedUris.isNotEmpty()) {
+            coroutineScope.launch {
+                importingGooglePhotos = true
+                val result = GooglePhotosImport.importSelected(context, selectedUris)
+                importingGooglePhotos = false
+                result.onSuccess { count ->
+                    Toast.makeText(context, "Imported $count selected cloud photo(s)", Toast.LENGTH_LONG).show()
+                }.onFailure { error ->
+                    Toast.makeText(context, "Google Photos import failed: ${error.localizedMessage ?: "Unknown error"}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // -- Google Photos: user-selected cloud import -------------------------
+        CloudSectionTitle("Google Photos")
+        CloudCardGroup(
+            items = listOf {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Import selected photos",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Android's photo picker can show Google Photos cloud items when its cloud provider is available. Selected files are copied into Pictures/Photon Gallery/Google Photos; this is a manual import, not continuous two-way sync.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FilledTonalButton(
+                        onClick = {
+                            googlePhotosPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                            )
+                        },
+                        enabled = !importingGooglePhotos
+                    ) {
+                        if (importingGooglePhotos) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(if (importingGooglePhotos) "Importing…" else "Choose from Google Photos")
+                    }
+                }
+            }
+        )
+
         // -- 1. Master Enable Toggle ------------------------------------------
         CloudCardGroup(
             items = listOf {
