@@ -26,5 +26,15 @@ class SearchQueryIntentTest {
         assertEquals(3, intent.requestedPersonCount)
         assertTrue(intent.isArtworkQuery)
         assertFalse(SearchQueryIntent.parse("3 women at the beach").isArtworkQuery)
+        assertEquals(0.5f, intent.adjustSemanticScore(0.5f, detectedFaceCount = 3), 0f)
+    }
+
+    @Test
+    fun localFaceCountRerankingIsSoftAndBounded() {
+        val intent = SearchQueryIntent.parse("3 people at the beach")
+        assertEquals(0.518f, intent.adjustSemanticScore(0.5f, 3), 0.0001f)
+        assertEquals(0.488f, intent.adjustSemanticScore(0.5f, 4), 0.0001f)
+        assertEquals(0.428f, intent.adjustSemanticScore(0.5f, 20), 0.0001f)
+        assertEquals(0.5f, intent.adjustSemanticScore(0.5f, null), 0f)
     }
 }
