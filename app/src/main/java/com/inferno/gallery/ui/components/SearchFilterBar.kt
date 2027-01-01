@@ -1235,7 +1235,7 @@ private fun FilterSummaryHeaderRow(
         if (hasValue && onClear != null) {
             Box(
                 modifier = Modifier
-                    .size(24.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onClear),
                 contentAlignment = Alignment.Center
@@ -1274,7 +1274,7 @@ private fun SubPageHeader(
     ) {
         IconButton(
             onClick = onBack,
-            modifier = Modifier.size(36.dp)
+            modifier = Modifier.size(48.dp)
         ) {
             Icon(
                 imageVector = ImageVector.vectorResource(R.drawable.ic_ms_arrow_back),
