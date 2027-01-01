@@ -180,6 +180,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import com.inferno.gallery.ui.theme.ShapeFull
 import com.inferno.gallery.ui.theme.ShapeNone
 import com.inferno.gallery.ui.theme.SpacingTokens
+import com.inferno.gallery.data.PhotoSphereHelper
 import com.inferno.gallery.data.MotionPhotoHelper
 import com.inferno.gallery.data.MotionPhotoInfo
 import com.inferno.gallery.ui.components.MotionPhotoPlayerOverlay
@@ -1634,13 +1635,19 @@ fun DetailScreen(
     
     var motionPhotoInfo by remember { mutableStateOf<MotionPhotoInfo?>(null) }
     var extractedMotionVideo by remember { mutableStateOf<java.io.File?>(null) }
+    var isPhotoSphere by remember { mutableStateOf(false) }
 
     androidx.compose.runtime.LaunchedEffect(currentItem) {
         isMotionPlaying = false
         isMotionLooping = false
         extractedMotionVideo = null
         motionPhotoInfo = null
+        isPhotoSphere = false
         if (currentItem != null && !currentItem.isVideo) {
+            val sphereDetected = withContext(Dispatchers.IO) {
+                PhotoSphereHelper.isPhotoSphere(context, currentItem.path, currentItem.uri.toString())
+            }
+            isPhotoSphere = sphereDetected
             val info = MotionPhotoHelper.getMotionPhotoInfo(context, currentItem)
             motionPhotoInfo = info
             if (info.isMotionPhoto) {
@@ -3405,6 +3412,7 @@ fun DetailScreen(
                             isCurrentItemUltraHdr -> stringResource(R.string.badge_ultra_hdr)
                             !currentItem.isVideo && extUpper in setOf("DNG", "RAW", "CR2", "NEF", "ARW") -> "RAW"
                             motionPhotoInfo?.isMotionPhoto == true -> stringResource(R.string.badge_live_photo)
+                            isPhotoSphere -> "360° Photo"
                             else -> null
                         }
 
