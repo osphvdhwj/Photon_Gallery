@@ -15,6 +15,7 @@ data class AestheticScoreEntity(
     @androidx.room.PrimaryKey val mediaUri: String,
     val score: Float,
     val scoredAt: Long,
+    val sourceDateModified: Long,
     val modelVersion: String
 )
 
@@ -26,8 +27,8 @@ interface AestheticScoreDao {
     @Query("SELECT * FROM aesthetic_scores ORDER BY score DESC, scoredAt DESC LIMIT :limit")
     suspend fun getTop(limit: Int = 100): List<AestheticScoreEntity>
 
-    @Query("SELECT mediaUri FROM aesthetic_scores")
-    suspend fun getScoredUris(): List<String>
+    @Query("SELECT * FROM aesthetic_scores")
+    suspend fun getAll(): List<AestheticScoreEntity>
 
     @Query("SELECT COUNT(*) FROM aesthetic_scores")
     suspend fun getScoredCount(): Int
