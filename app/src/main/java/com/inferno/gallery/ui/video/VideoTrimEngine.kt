@@ -376,6 +376,7 @@ object VideoTrimMath {
         speed: Float = 1.0f,
         rotationDegreesCw: Int = 0,
         straightenDegrees: Float = 0f,
+        stabilizationStrength: Float = 0f,
         flipHorizontal: Boolean = false,
         flipVertical: Boolean = false,
         resolution: VideoExportResolution = VideoExportResolution.ORIGINAL,
@@ -641,6 +642,8 @@ object VideoTrimEngine {
         muteAudio: Boolean = false,
         speed: Float = 1.0f,
         rotationDegreesCw: Int = 0,
+        straightenDegrees: Float = 0f,
+        stabilizationStrength: Float = 0f,
         flipHorizontal: Boolean = false,
         flipVertical: Boolean = false,
         resolution: VideoExportResolution = VideoExportResolution.ORIGINAL,
@@ -667,6 +670,17 @@ object VideoTrimEngine {
         var drawingOverlay: Bitmap? = null
         var committedUri: Uri? = null
         return try {
+            val stabilizationPlan = if (stabilizationStrength > 0.01f) {
+                VideoStabilizationAnalyzer.analyze(
+                    context = appContext,
+                    sourceUri = sourceUri,
+                    startMs = startMs,
+                    endMs = endMs,
+                    strength = stabilizationStrength
+                )
+            } else {
+                null
+            }
             if (drawingStrokes.isNotEmpty() && sourceWidth > 0 && sourceHeight > 0) {
                 // Assign inside the dispatched block so finally can still recycle the bitmap if
                 // cancellation races with the return from withContext.
@@ -697,6 +711,7 @@ object VideoTrimEngine {
                 externalAudioVolume = externalAudioVolume,
                 externalAudioStartMs = externalAudioStartMs,
                 drawingOverlay = drawingOverlay,
+                stabilizationPlan = stabilizationPlan,
                 outputDurationMs = outputDurationMs,
                 outputPath = tempFile.absolutePath,
                 onProgress = onProgress
@@ -770,6 +785,7 @@ object VideoTrimEngine {
             speed = speed,
             rotationDegreesCw = rotationDegreesCw,
             straightenDegrees = straightenDegrees,
+            stabilizationStrength = stabilizationStrength,
             flipHorizontal = flipHorizontal,
             flipVertical = flipVertical,
             resolution = resolution,
@@ -798,6 +814,7 @@ object VideoTrimEngine {
             speed = speed,
             rotationDegreesCw = rotationDegreesCw,
             straightenDegrees = straightenDegrees,
+            stabilizationStrength = stabilizationStrength,
             flipHorizontal = flipHorizontal,
             flipVertical = flipVertical,
             resolution = resolution,
@@ -897,6 +914,7 @@ object VideoTrimEngine {
         externalAudioVolume: Float,
         externalAudioStartMs: Long,
         drawingOverlay: Bitmap?,
+        stabilizationPlan: VideoStabilizationPlan?,
         outputDurationMs: Long,
         outputPath: String,
         onProgress: (Float) -> Unit
@@ -934,6 +952,10 @@ object VideoTrimEngine {
 
             val videoEffects = mutableListOf<Effect>()
             val audioProcessors = mutableListOf<AudioProcessor>()
+
+            stabilizationPlan?.let { plan ->
+                videoEffects.add(VideoStabilizationTransformation(plan))
+            }
 
             // Drawings are composited in source-frame coordinates before transforms, so
             // rotation, crop and export sizing affect the annotation and video together.
