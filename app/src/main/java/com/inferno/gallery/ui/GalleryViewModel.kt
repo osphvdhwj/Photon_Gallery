@@ -3762,11 +3762,16 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                                         val allEmbeddings = database.gemma2EmbeddingDao().getAllEmbeddings()
                                         if (allEmbeddings.isEmpty()) return@async emptyList()
                                         searchedCount = allEmbeddings.size
-                                        val queryVector = gemmaEngine.encodeText(cleanQuery) ?: return@async emptyList()
+                                        val queryVector = try {
+                                            gemmaEngine.encodeText(cleanQuery)
+                                        } finally {
+                                            // Keep the text session warm for interactive searches, but release
+                                            // the image encoder to avoid pinning its larger working set.
+                                            gemmaEngine.releaseMediaEncoders()
+                                        } ?: return@async emptyList()
                                         val scored = allEmbeddings.map { record ->
                                             record.mediaId to gemmaEngine.dotProduct(queryVector, record.embedding)
                                         }
-                                        gemmaEngine.releaseMediaEncoders()
                                         com.inferno.gallery.data.ai.SemanticSearchScorer.filterMatches(
                                             scored = scored,
                                             query = cleanQuery,
