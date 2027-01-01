@@ -98,6 +98,26 @@ class NativeTimelineRepositoryTest {
     }
 
     @Test
+    fun flatGridBucketsDoNotInsertDateHeaders() {
+        val timestamp = 1700000000L
+        val stubs = listOf(
+            MediaStub(1L, "/p/1.jpg", "uri/1", timestamp, timestamp, false, null, BucketNames.TRASH),
+            MediaStub(2L, "/p/2.jpg", "uri/2", timestamp - 86400L, timestamp - 86400L, false, null, BucketNames.TRASH)
+        )
+
+        val timeline = NativeTimelineRepository.transformStubs(
+            stubs = stubs,
+            sortOrder = SortOrder.NewToOld,
+            viewMode = com.inferno.gallery.ui.ViewMode.Grouped,
+            uriResolver = fakeUriResolver,
+            bucket = BucketNames.TRASH
+        )
+
+        assertEquals(2, timeline.size)
+        assertTrue(timeline.all { it is NativeTimelineItem.Media })
+    }
+
+    @Test
     fun testNonDateSortDoesNotInsertHeaders() {
         val stubs = listOf(
             MediaStub(1L, "/p/1.jpg", "uri/1", 1700000000L, 1700000000L, false, null, "Camera", 100L),
