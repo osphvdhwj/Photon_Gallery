@@ -1136,6 +1136,11 @@ fun VideoTrimmerScreen(
                                         )
                                     }
                                 }
+                                .graphicsLayer {
+                                    scaleX = animatedFitScale * animatedFlipX
+                                    scaleY = animatedFitScale * animatedFlipY
+                                    rotationZ = animatedRotation + straightenDegrees
+                                }
                         ) {
                             val visibleStrokes = drawingStrokes.toList() +
                                 listOfNotNull(currentDrawPoints.takeIf { it.isNotEmpty() }?.let { VideoDrawStroke(it) })
