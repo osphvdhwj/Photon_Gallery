@@ -144,31 +144,58 @@ fun PlacesListScreen(
             TopAppBar(
                 title = {
                     if (isPlaceSearchActive) {
-                        androidx.compose.foundation.text.BasicTextField(
-                            value = placeSearchQuery,
-                            onValueChange = { placeSearchQuery = it },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(
-                                onSearch = { keyboardController?.hide() }
-                            ),
-                            textStyle = MaterialTheme.typography.titleMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurface
-                            ),
-                            modifier = Modifier.fillMaxWidth().focusRequester(searchFocusRequester),
-                            decorationBox = { innerTextField ->
-                                Box(contentAlignment = Alignment.CenterStart) {
-                                    if (placeSearchQuery.isEmpty()) {
-                                        Text(
-                                            stringResource(R.string.places_search_hint),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            androidx.compose.foundation.text.BasicTextField(
+                                value = placeSearchQuery,
+                                onValueChange = { placeSearchQuery = it },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(
+                                    onSearch = { keyboardController?.hide() }
+                                ),
+                                textStyle = MaterialTheme.typography.titleMedium.copy(
+                                    color = MaterialTheme.colorScheme.onSurface
+                                ),
+                                modifier = Modifier.weight(1f).focusRequester(searchFocusRequester),
+                                decorationBox = { innerTextField ->
+                                    Box(contentAlignment = Alignment.CenterStart) {
+                                        if (placeSearchQuery.isEmpty()) {
+                                            Text(
+                                                stringResource(R.string.places_search_hint),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        innerTextField()
                                     }
-                                    innerTextField()
+                                }
+                            )
+                            if (placeSearchQuery.isNotEmpty()) {
+                                FilledTonalIconButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        placeSearchQuery = ""
+                                        searchFocusRequester.requestFocus()
+                                        keyboardController?.show()
+                                    },
+                                    modifier = Modifier.size(32.dp),
+                                    shape = CircleShape,
+                                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = ImageVector.vectorResource(R.drawable.ic_ms_close),
+                                        contentDescription = stringResource(R.string.action_clear),
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                 }
                             }
-                        )
+                        }
                     } else {
                         Text(
                             stringResource(R.string.places_title),
