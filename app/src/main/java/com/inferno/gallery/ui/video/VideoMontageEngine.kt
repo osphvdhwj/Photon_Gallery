@@ -140,18 +140,24 @@ object VideoMontageEngine {
             )
         }
         val useCrossfade = crossfadeRequested
-        val stabilizationPlans = if (stabilizationStrength > 0.01f) {
-            clipInfos.map { (uri, info) ->
-                VideoStabilizationAnalyzer.analyze(
-                    context = context.applicationContext,
-                    sourceUri = uri,
-                    startMs = 0L,
-                    endMs = info.durationMs,
-                    strength = stabilizationStrength
-                )
+        val stabilizationPlans = try {
+            if (stabilizationStrength > 0.01f) {
+                clipInfos.map { (uri, info) ->
+                    VideoStabilizationAnalyzer.analyze(
+                        context = context.applicationContext,
+                        sourceUri = uri,
+                        startMs = 0L,
+                        endMs = info.durationMs,
+                        strength = stabilizationStrength
+                    )
+                }
+            } else {
+                List(clipInfos.size) { null }
             }
-        } else {
-            List(clipInfos.size) { null }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            return Result.failure(error)
         }
         var drawingOverlayBitmap: Bitmap? = null
         var gapPlaceholderFile: File? = null
