@@ -42,6 +42,7 @@ import com.inferno.gallery.data.db.DatabaseProvider
 import com.inferno.gallery.workers.ClipAestheticScoreWorker
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import coil3.compose.AsyncImage
 
@@ -83,7 +84,7 @@ fun ClipAestheticSettingsCard() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                "Scores are stored on-device. They are an aesthetic estimate, not an objective measure of photographic quality.",
+                "Scores are stored on-device. The MIT-licensed model provides an aesthetic estimate, not an objective measure of photographic quality.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -119,7 +120,9 @@ fun ClipAestheticSettingsCard() {
                         scope.launch {
                             downloading = true
                             downloadError = null
-                            val result = ClipAestheticModelManager.download(context) { downloadProgress = it }
+                            val result = ClipAestheticModelManager.download(context) { progress ->
+                                scope.launch(Dispatchers.Main.immediate) { downloadProgress = progress }
+                            }
                             result.onSuccess {
                                 modelReady = true
                                 Toast.makeText(context, "CLIP aesthetic model ready", Toast.LENGTH_SHORT).show()
