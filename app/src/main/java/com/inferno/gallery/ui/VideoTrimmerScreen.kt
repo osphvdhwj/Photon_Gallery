@@ -1543,12 +1543,12 @@ fun VideoTrimmerScreen(
                                             onClick = { launchMontage() }
                                         )
                                         CompactActionChip(
-                                            label = if (montageFadeEnabled) "Fade on" else "Fade off",
+                                            label = if (montageFadeEnabled) "Crossfade on" else "Crossfade off",
                                             enabled = !isTrimming,
                                             onClick = { montageFadeEnabled = !montageFadeEnabled }
                                         )
                                         Text(
-                                            "Current edits applied · optional fade through black",
+                                            "Current edits applied · smooth video and audio crossfades",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
