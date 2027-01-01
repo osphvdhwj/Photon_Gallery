@@ -91,6 +91,11 @@ object VideoMontageEngine {
         val clipInfos = withContext(Dispatchers.IO) {
             uniqueUris.map { uri -> uri to readVideoInfo(context.applicationContext, uri) }
         }
+        if (clipInfos.any { (_, info) -> info.durationMs <= 0L }) {
+            return Result.failure(
+                IllegalArgumentException("One or more selected clips have an unreadable duration")
+            )
+        }
         val firstDimensions = clipInfos.firstOrNull { (_, info) ->
             info.width > 0 && info.height > 0
         }?.second
