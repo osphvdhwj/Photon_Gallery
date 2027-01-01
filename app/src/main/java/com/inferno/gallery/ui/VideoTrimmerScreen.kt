@@ -721,6 +721,7 @@ fun VideoTrimmerScreen(
                     overlayText = overlayText.takeIf { it.isNotBlank() },
                     externalAudioUri = externalAudioUri,
                     externalAudioVolume = externalAudioVolume,
+                    drawingStrokes = drawingStrokes.toList(),
                     onProgress = { progress -> trimProgress = progress }
                 )
             } catch (ce: CancellationException) {
