@@ -3934,10 +3934,21 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                                                 .associate { it.mediaId to it.faceCount }
                                         }
                                         matched.map { match ->
+                                            val adjustedScore = queryIntent.adjustSemanticScore(
+                                                baseScore = match.score,
+                                                detectedFaceCount = faceCounts[match.mediaId]
+                                            )
                                             match.copy(
-                                                score = queryIntent.adjustSemanticScore(
-                                                    baseScore = match.score,
-                                                    detectedFaceCount = faceCounts[match.mediaId]
+                                                score = adjustedScore,
+                                                confidencePercent = com.inferno.gallery.data.ai.SemanticSearchScorer.calculateDisplayPercentage(
+                                                    score = adjustedScore,
+                                                    topScore = scoringResult.topScore,
+                                                    floor = scoringResult.threshold,
+                                                    profile = if (activeBackend == com.inferno.gallery.data.SmartSearchBackend.EMBEDDING_GEMMA2) {
+                                                        com.inferno.gallery.data.ai.SearchScorerProfile.GEMMA2
+                                                    } else {
+                                                        com.inferno.gallery.data.ai.SearchScorerProfile.CLIP
+                                                    }
                                                 )
                                             )
                                         }.sortedByDescending { it.score }
