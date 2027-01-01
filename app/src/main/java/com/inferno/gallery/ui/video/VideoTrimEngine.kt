@@ -108,10 +108,18 @@ data class VideoCropRect(
 data class VideoColorAdjustments(
     val brightness: Float = 0f,
     val contrast: Float = 0f,
-    val saturation: Float = 0f
+    val saturation: Float = 0f,
+    /** Warm/cool balance in [-0.5, 0.5]. Positive values warm the image. */
+    val temperature: Float = 0f,
+    /** Green/magenta balance in [-0.5, 0.5]. Positive values shift toward magenta. */
+    val tint: Float = 0f
 ) {
     val isNeutral: Boolean
-        get() = abs(brightness) < 0.01f && abs(contrast) < 0.01f && abs(saturation) < 0.01f
+        get() = abs(brightness) < 0.01f &&
+            abs(contrast) < 0.01f &&
+            abs(saturation) < 0.01f &&
+            abs(temperature) < 0.01f &&
+            abs(tint) < 0.01f
 }
 
 /**
