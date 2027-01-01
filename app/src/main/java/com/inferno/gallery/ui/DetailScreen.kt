@@ -3391,7 +3391,7 @@ fun DetailScreen(
                         ),
                         modifier = Modifier
                             .align(Alignment.CenterStart)
-                            .size(40.dp)
+                            .size(48.dp)
                     ) {
                         Icon(
                             imageVector = ImageVector.vectorResource(R.drawable.ic_ms_arrow_back),
@@ -3519,7 +3519,7 @@ fun DetailScreen(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f),
                                 contentColor = MaterialTheme.colorScheme.onSurface
                             ),
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = ImageVector.vectorResource(R.drawable.ic_ms_more_horiz),
