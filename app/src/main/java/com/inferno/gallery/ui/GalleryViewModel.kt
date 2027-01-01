@@ -3324,6 +3324,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         }
 
         viewModelScope.launch(Dispatchers.IO) {
+            nativeTimelineRepository.beginBatchUpdates()
             try {
                 val mediaDao = database.mediaDao()
                 val total = mediaDao.getMediaNeedingGpsCount()
@@ -3387,6 +3388,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             } catch (e: Exception) {
                 Log.e("GalleryViewModel", "GPS metadata scan failed: ${e.message}", e)
             } finally {
+                nativeTimelineRepository.endBatchUpdates()
                 _gpsScanState.value = GpsScanState.Done
             }
         }
