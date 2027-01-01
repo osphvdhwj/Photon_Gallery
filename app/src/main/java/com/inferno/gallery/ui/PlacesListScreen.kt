@@ -98,6 +98,11 @@ fun PlacesListScreen(
     val haptic = LocalHapticFeedback.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val searchFocusRequester = remember { FocusRequester() }
+    val numberFormat = remember { NumberFormat.getIntegerInstance() }
+    var sortMode by rememberSaveable { mutableStateOf(PlacesSortMode.MOST_PHOTOS) }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+    var isPlaceSearchActive by rememberSaveable { mutableStateOf(false) }
+    var placeSearchQuery by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(isPlaceSearchActive) {
         if (isPlaceSearchActive) {
@@ -105,11 +110,6 @@ fun PlacesListScreen(
             keyboardController?.show()
         }
     }
-    val numberFormat = remember { NumberFormat.getIntegerInstance() }
-    var sortMode by rememberSaveable { mutableStateOf(PlacesSortMode.MOST_PHOTOS) }
-    var sortMenuExpanded by remember { mutableStateOf(false) }
-    var isPlaceSearchActive by rememberSaveable { mutableStateOf(false) }
-    var placeSearchQuery by rememberSaveable { mutableStateOf("") }
 
     // Ensure geotagged data is loaded and scanned on entry so Places is never stuck empty
     LaunchedEffect(Unit) {
