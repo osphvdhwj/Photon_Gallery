@@ -234,6 +234,10 @@ fun VideoTrimmerScreen(
     )
 
     LaunchedEffect(editSnapshot) {
+        if (lastRecordedSnapshot == null) {
+            lastRecordedSnapshot = editSnapshot
+            return@LaunchedEffect
+        }
         delay(220L)
         if (pendingHistoryRestore == editSnapshot) {
             pendingHistoryRestore = null
