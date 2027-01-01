@@ -172,8 +172,31 @@ fun AlbumsScreen(
     val customShapes by viewModel.albumCustomShapes.collectAsState()
     var shapePickerBucket by remember { mutableStateOf<AlbumBucket?>(null) }
     var albumToRename by remember { mutableStateOf<String?>(null) }
+    var pendingAlbumRename by remember { mutableStateOf<Pair<String, String>?>(null) }
     var albumToDelete by remember { mutableStateOf<AlbumBucket?>(null) }
     val context = LocalContext.current
+    val renameConsentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val pending = pendingAlbumRename
+        pendingAlbumRename = null
+        if (result.resultCode == android.app.Activity.RESULT_OK && pending != null) {
+            viewModel.renameAlbum(
+                pending.first,
+                pending.second,
+                onComplete = { success, _ -> if (success) albumToRename = null },
+                onResult = { retryResult ->
+                    when (retryResult) {
+                        is com.inferno.gallery.data.media.MediaOpResult.Failed ->
+                            Toast.makeText(context, retryResult.message, Toast.LENGTH_LONG).show()
+                        is com.inferno.gallery.data.media.MediaOpResult.NeedsConsent ->
+                            Toast.makeText(context, "Android did not grant permission to rename this album", Toast.LENGTH_LONG).show()
+                        else -> Unit
+                    }
+                }
+            )
+        }
+    }
     val resources = androidx.compose.ui.platform.LocalResources.current
     val haptic = LocalHapticFeedback.current
     val showEmptyAlbums by viewModel.showEmptyAlbums.collectAsState()
@@ -526,7 +549,24 @@ fun AlbumsScreen(
             currentName = targetAlbum,
             onDismissRequest = { albumToRename = null },
             onConfirm = { newName ->
-                viewModel.renameAlbum(targetAlbum, newName)
+                viewModel.renameAlbum(
+                    targetAlbum,
+                    newName,
+                    onComplete = { success, _ -> if (success) albumToRename = null },
+                    onResult = { result ->
+                        when (result) {
+                            is com.inferno.gallery.data.media.MediaOpResult.NeedsConsent -> {
+                                pendingAlbumRename = targetAlbum to newName
+                                renameConsentLauncher.launch(
+                                    androidx.activity.result.IntentSenderRequest.Builder(result.intentSender).build()
+                                )
+                            }
+                            is com.inferno.gallery.data.media.MediaOpResult.Failed ->
+                                Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
+                            else -> Unit
+                        }
+                    }
+                )
             }
         )
     }
