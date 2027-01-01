@@ -315,6 +315,7 @@ fun DisplayAndSortBottomSheet(
                 )
                 Surface(
                     onClick = { onSelectSort(directionToggle.second) },
+                    modifier = Modifier.heightIn(min = 48.dp),
                     shape = ShapeFull,
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer
@@ -441,7 +442,7 @@ private fun ViewModePill(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight()
-                .heightIn(min = if (subtitle != null) 58.dp else 44.dp)
+                .heightIn(min = if (subtitle != null) 58.dp else 48.dp)
                 .padding(vertical = 10.dp, horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -510,10 +511,12 @@ private fun SortPill(
         color = backgroundColor,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
-        modifier = modifier.semantics {
-            selected = isSelected
-            role = Role.RadioButton
-        }
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .semantics {
+                selected = isSelected
+                role = Role.RadioButton
+            }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
