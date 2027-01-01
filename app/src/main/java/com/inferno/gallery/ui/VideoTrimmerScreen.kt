@@ -1753,6 +1753,13 @@ fun VideoTrimmerScreen(
                                             modifier = Modifier.width(34.dp)
                                         )
                                     }
+                                    if (activeColorParam == ColorAdjustParam.SHARPNESS) {
+                                        Text(
+                                            "Sharpness is applied during export.",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                     OutlinedTextField(
                                         value = overlayText,
                                         onValueChange = { overlayText = it.take(80) },
