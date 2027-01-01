@@ -27,7 +27,7 @@ import kotlin.math.max
 object ClipAestheticModelManager {
     const val MODEL_SIZE_BYTES = 176L * 1024L * 1024L
     const val MODEL_SHA256 = "4832beee5a952acc433de18443db675fe6eb196dfe84efdef86f8bea9a88d664"
-    const val MODEL_URL = "https://huggingface.co/Binjia/clip-aesthetic-litert/resolve/main/clip_aesthetic.tflite"
+    const val MODEL_URL = "https://huggingface.co/Binjia/clip-aesthetic-litert/resolve/115146b/clip_aesthetic.tflite"
     const val MODEL_LICENSE = "MIT"
 
     fun modelFile(context: Context): File =
