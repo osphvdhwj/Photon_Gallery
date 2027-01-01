@@ -342,7 +342,8 @@ object DatabaseProvider {
             }
         }
 
-        // v24: Ensure index schema matches Room expectations exactly
+        // v24: Ensure index schema matches Room expectations exactly and remove face
+        // tables that were removed from schema v24.
         val MIGRATION_23_24 = object : androidx.room.migration.Migration(23, 24) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("DROP INDEX IF EXISTS index_core_media_dateAdded_id")
@@ -352,6 +353,8 @@ object DatabaseProvider {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_uriString ON core_media(uriString)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_filePath ON core_media(filePath)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_isVideo_bucketName ON core_media(isVideo, bucketName)")
+                db.execSQL("DROP TABLE IF EXISTS faces")
+                db.execSQL("DROP TABLE IF EXISTS person_clusters")
             }
         }
 
@@ -364,6 +367,8 @@ object DatabaseProvider {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_uriString ON core_media(uriString)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_filePath ON core_media(filePath)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_core_media_isVideo_bucketName ON core_media(isVideo, bucketName)")
+                db.execSQL("DROP TABLE IF EXISTS faces")
+                db.execSQL("DROP TABLE IF EXISTS person_clusters")
             }
         }
 
