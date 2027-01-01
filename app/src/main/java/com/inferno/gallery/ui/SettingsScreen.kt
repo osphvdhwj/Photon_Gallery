@@ -2724,7 +2724,7 @@ fun SettingsScreen(
                                     },
                                     {
                                         SwitchSettingItem(
-                                            title = stringResource(R.string.layout_filmstrip),
+                                            title = stringResource(R.string.setting_viewer_filmstrip_title),
                                             subtitle = stringResource(R.string.setting_viewer_filmstrip_sub),
                                             icon = ImageVector.vectorResource(R.drawable.ic_ms_image),
                                             checked = viewerFilmstripEnabled,
