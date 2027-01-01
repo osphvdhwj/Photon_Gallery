@@ -221,6 +221,14 @@ class VideoTrimMathTest {
     }
 
     @Test
+    fun whiteBalanceAdjustmentsAreNonNeutralAndRemainNeutralByDefault() {
+        assertTrue(VideoColorAdjustments().isNeutral)
+        assertFalse(VideoColorAdjustments(temperature = 0.25f).isNeutral)
+        assertFalse(VideoColorAdjustments(tint = -0.25f).isNeutral)
+        assertFalse(VideoColorAdjustments(temperature = 0.25f, tint = -0.25f).isNeutral)
+    }
+
+    @Test
     fun toMedia3CropNdc_mapsTopDownNormalizedRectToOpenGlNdc() {
         val ndc = VideoTrimMath.toMedia3CropNdc(VideoCropRect(left = 0.25f, top = 0.25f, right = 0.75f, bottom = 0.75f))
         assertEquals(-0.5f, ndc[0], 0.001f) // left
