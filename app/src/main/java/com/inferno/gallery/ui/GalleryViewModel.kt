@@ -2045,6 +2045,20 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Rebuilds the active viewer's backing list after MediaStore reconciliation.
+     * Without this, a file deleted outside the app can remain in the in-memory
+     * pager list even though it has already disappeared from the gallery grid.
+     */
+    private fun refreshActiveDetailMediaAfterMediaStoreChange() {
+        val activeQuery = currentDetailQueryKey ?: return
+        if (_detailMedia.value.isEmpty() || activeQuery.bucket == "External") return
+
+        loadDetailJob?.cancel()
+        currentDetailQueryKey = null
+        loadDetailMedia(mediaId = null, bucketName = activeQuery.bucket)
+    }
+
     private fun createExternalGalleryItem(mediaId: String, parsedUri: Uri): GalleryItem {
         val app = getApplication<android.app.Application>()
         val isVideo = runCatching {
