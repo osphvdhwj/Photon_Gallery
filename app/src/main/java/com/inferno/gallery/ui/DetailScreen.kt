@@ -4466,14 +4466,14 @@ private fun ViewerFilmstripRow(
                 label = "filmstrip_alpha"
             )
             val borderStroke = if (isSelected) {
-                BorderStroke(2.dp, Color.White)
+                BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
             } else {
                 null
             }
 
             Box(
                 modifier = Modifier
-                    .size(width = 38.dp, height = 50.dp)
+                    .size(width = 48.dp, height = 50.dp)
                     .clip(ShapeExtraSmall)
                     .then(
                         if (borderStroke != null) Modifier.border(borderStroke, ShapeExtraSmall)
@@ -4486,7 +4486,7 @@ private fun ViewerFilmstripRow(
             ) {
                 AsyncImage(
                     model = item.uri,
-                    contentDescription = null,
+                    contentDescription = if (isSelected) "${item.name}, current item" else item.name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
