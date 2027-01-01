@@ -742,6 +742,7 @@ fun VideoTrimmerScreen(
                     externalAudioVolume = externalAudioVolume,
                     drawingStrokes = drawingStrokes.toList(),
                     crossfadeDurationMs = if (montageCrossfadeEnabled) 350L else 0L,
+                    stabilizationStrength = stabilizationStrength,
                     onProgress = { progress -> trimProgress = progress }
                 )
             } catch (ce: CancellationException) {
