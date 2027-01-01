@@ -401,7 +401,7 @@ class NativeTimelineRepository(
         viewMode: ViewMode = _viewMode.value,
         groupBy: TimelineGroupBy = _groupBy.value
     ): List<NativeTimelineItem> {
-        return transformStubs(stubs, sortOrder, viewMode, uriResolver, groupBy)
+        return transformStubs(stubs, sortOrder, viewMode, uriResolver, groupBy, _currentBucket.value)
     }
 
     /**
@@ -570,14 +570,17 @@ class NativeTimelineRepository(
             sortOrder: SortOrder = SortOrder.NewToOld,
             viewMode: ViewMode = ViewMode.Grouped,
             uriResolver: (String) -> Uri = { Uri.parse(it) },
-            groupBy: TimelineGroupBy = TimelineGroupBy.Day
+            groupBy: TimelineGroupBy = TimelineGroupBy.Day,
+            bucket: String? = null
         ): List<NativeTimelineItem> {
             if (stubs.isEmpty()) return emptyList()
 
             val isDateSort = (sortOrder == SortOrder.NewToOld ||
                              sortOrder == SortOrder.OldToNew ||
                              sortOrder == SortOrder.DateModifiedNewToOld ||
-                             sortOrder == SortOrder.DateModifiedOldToNew) && (viewMode == ViewMode.Grouped)
+                             sortOrder == SortOrder.DateModifiedOldToNew) &&
+                             viewMode == ViewMode.Grouped &&
+                             !BucketNames.isFlatGridBucket(bucket)
 
             val estimatedCapacity = if (isDateSort) stubs.size + (stubs.size shr 4).coerceAtLeast(32) else stubs.size
             val timeline = ArrayList<NativeTimelineItem>(estimatedCapacity)
@@ -620,9 +623,10 @@ class NativeTimelineRepository(
         fun transformStubs(
             stubs: List<MediaStub>,
             sortOrder: SortOrder = SortOrder.NewToOld,
-            uriResolver: (String) -> Uri = { Uri.parse(it) }
+            uriResolver: (String) -> Uri = { Uri.parse(it) },
+            bucket: String? = null
         ): List<NativeTimelineItem> {
-            return transformStubs(stubs, sortOrder, ViewMode.Grouped, uriResolver)
+            return transformStubs(stubs, sortOrder, ViewMode.Grouped, uriResolver, bucket = bucket)
         }
     }
 }
