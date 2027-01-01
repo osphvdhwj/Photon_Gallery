@@ -81,6 +81,7 @@ object VideoMontageEngine {
         externalAudioVolume: Float = 1f,
         drawingStrokes: List<VideoDrawStroke> = emptyList(),
         crossfadeDurationMs: Long = 0L,
+        stabilizationStrength: Float = 0f,
         onProgress: (Float) -> Unit = {}
     ): Result<Uri> {
         if (sourceUris.size < 2) {
@@ -139,6 +140,19 @@ object VideoMontageEngine {
             )
         }
         val useCrossfade = crossfadeRequested
+        val stabilizationPlans = if (stabilizationStrength > 0.01f) {
+            clipInfos.map { (uri, info) ->
+                VideoStabilizationAnalyzer.analyze(
+                    context = context.applicationContext,
+                    sourceUri = uri,
+                    startMs = 0L,
+                    endMs = info.durationMs,
+                    strength = stabilizationStrength
+                )
+            }
+        } else {
+            List(clipInfos.size) { null }
+        }
         var drawingOverlayBitmap: Bitmap? = null
         var gapPlaceholderFile: File? = null
         try {
@@ -184,6 +198,7 @@ object VideoMontageEngine {
                         audioVolume = audioVolume,
                         drawingOverlayBitmap = drawingOverlayBitmap,
                         outputDurationMs = outputDurationsMs[index],
+                        stabilizationPlan = stabilizationPlans[index],
                         fadeInDurationMs = transitionDurationsMs.getOrElse(index - 1) { 0L },
                         fadeOutDurationMs = transitionDurationsMs.getOrNull(index) ?: 0L,
                         overlayText = overlayText
@@ -449,12 +464,16 @@ object VideoMontageEngine {
         audioVolume: Float,
         drawingOverlayBitmap: Bitmap?,
         outputDurationMs: Long,
+        stabilizationPlan: VideoStabilizationPlan?,
         fadeInDurationMs: Long,
         fadeOutDurationMs: Long,
         overlayText: String?
     ): EditedMediaItem {
         val videoEffects = mutableListOf<Effect>()
         val audioProcessors = mutableListOf<AudioProcessor>()
+        stabilizationPlan?.let { plan ->
+            videoEffects.add(VideoStabilizationTransformation(plan))
+        }
         val normalizedRotation = ((rotationDegreesCw % 360) + 360) % 360
         val safeStraighten = straightenDegrees.coerceIn(-15f, 15f)
 
