@@ -3735,25 +3735,44 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                             val cleanQuery = query.trim()
                             val smartSearchEnabled = settingsRepository.smartSearchAutoIndexFlow.first()
                             if (!smartSearchEnabled) return@async emptyList()
-                            val searchEngine = com.inferno.gallery.data.ai.SmartSearchEngine.getInstance(getApplication())
-
                             if (cleanQuery.length >= 2) {
                                 var searchedCount = 0
-                                val scoringResult = run {
-                                    if (!searchEngine.isModelDownloaded()) return@async emptyList()
-                                    val allEmbeddings = database.embeddingDao().getAllEmbeddings()
-                                    if (allEmbeddings.isEmpty()) return@async emptyList()
-                                    searchedCount = allEmbeddings.size
-                                    searchEngine.loadTextModel()
-                                    val queryVector = searchEngine.encodeText(cleanQuery)
-                                    val scored = allEmbeddings.map { record ->
-                                        record.mediaId to searchEngine.dotProduct(queryVector, record.embedding)
+                                val activeBackend = settingsRepository.smartSearchBackendFlow.first()
+                                val scoringResult = when (activeBackend) {
+                                    com.inferno.gallery.data.SmartSearchBackend.MOBILECLIP2 -> {
+                                        val searchEngine = com.inferno.gallery.data.ai.SmartSearchEngine.getInstance(getApplication())
+                                        if (!searchEngine.isModelDownloaded()) return@async emptyList()
+                                        val allEmbeddings = database.embeddingDao().getAllEmbeddings()
+                                        if (allEmbeddings.isEmpty()) return@async emptyList()
+                                        searchedCount = allEmbeddings.size
+                                        searchEngine.loadTextModel()
+                                        val queryVector = searchEngine.encodeText(cleanQuery)
+                                        val scored = allEmbeddings.map { record ->
+                                            record.mediaId to searchEngine.dotProduct(queryVector, record.embedding)
+                                        }
+                                        com.inferno.gallery.data.ai.SemanticSearchScorer.filterMatches(
+                                            scored = scored,
+                                            query = cleanQuery,
+                                            profile = com.inferno.gallery.data.ai.SearchScorerProfile.CLIP
+                                        )
                                     }
-                                    com.inferno.gallery.data.ai.SemanticSearchScorer.filterMatches(
-                                        scored = scored,
-                                        query = cleanQuery,
-                                        profile = com.inferno.gallery.data.ai.SearchScorerProfile.CLIP
-                                    )
+                                    com.inferno.gallery.data.SmartSearchBackend.EMBEDDING_GEMMA2 -> {
+                                        val gemmaEngine = com.inferno.gallery.data.ai.EmbeddingGemmaEngine.getInstance(getApplication())
+                                        if (!gemmaEngine.isModelDownloaded()) return@async emptyList()
+                                        val allEmbeddings = database.gemma2EmbeddingDao().getAllEmbeddings()
+                                        if (allEmbeddings.isEmpty()) return@async emptyList()
+                                        searchedCount = allEmbeddings.size
+                                        val queryVector = gemmaEngine.encodeText(cleanQuery) ?: return@async emptyList()
+                                        val scored = allEmbeddings.map { record ->
+                                            record.mediaId to gemmaEngine.dotProduct(queryVector, record.embedding)
+                                        }
+                                        gemmaEngine.releaseMediaEncoders()
+                                        com.inferno.gallery.data.ai.SemanticSearchScorer.filterMatches(
+                                            scored = scored,
+                                            query = cleanQuery,
+                                            profile = com.inferno.gallery.data.ai.SearchScorerProfile.GEMMA2
+                                        )
+                                    }
                                 }
                                 android.util.Log.i(
                                     "GalleryViewModel",
