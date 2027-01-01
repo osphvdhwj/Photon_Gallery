@@ -24,6 +24,22 @@ class ExifFormattingTest {
     }
 
     @Test
+    fun revealInvisiblePathCharacters_marksInvisibleCodePointsWithoutChangingVisibleText() {
+        assertEquals(
+            "DCIM/<U+200B>Photos/<U+000A>image.jpg",
+            revealInvisiblePathCharacters("DCIM/\u200BPhotos/\nimage.jpg")
+        )
+        assertEquals(
+            "旅行/📷.jpg",
+            revealInvisiblePathCharacters("旅行/📷.jpg")
+        )
+        assertEquals(
+            "A<U+00A0>B",
+            revealInvisiblePathCharacters("A\u00A0B")
+        )
+    }
+
+    @Test
     fun formatCameraDisplayName_dedupesMakerAndParentheticalModel() {
         assertEquals("vivo I2214", formatCameraDisplayName("vivo", "I2214 (I2214)"))
         assertEquals("vivo I2214", formatCameraDisplayName("I2214 (I2214)", "vivo"))
