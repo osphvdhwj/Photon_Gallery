@@ -32,6 +32,8 @@ import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextOverlay
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.RgbAdjustment
+import androidx.media3.effect.ConvolutionFunction1D
+import androidx.media3.effect.SeparableConvolution
 import java.nio.ByteBuffer
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.SpeedChangeEffect
@@ -982,6 +984,13 @@ object VideoTrimEngine {
                 )
             }
 
+            // 3c. Spatial unsharp-mask convolution. A normalized three-tap kernel
+            // boosts local edges without changing overall brightness.
+            val sharpness = colorAdjustments.sharpness.coerceIn(0f, 1f)
+            if (sharpness >= 0.01f && android.os.Build.VERSION.SDK_INT >= 26) {
+                videoEffects.add(SharpenConvolution(sharpness))
+            }
+
             // 4. Resolution downscale (never upscales; preserves cropped aspect ratio with even dimensions)
             val targetRes = VideoTrimMath.computeTargetResolution(
                 sourceWidth = sourceWidth,
@@ -1189,6 +1198,26 @@ object VideoTrimEngine {
                 // Never leave a broken or permanently pending video in the user's gallery.
                 runCatching { context.contentResolver.delete(destUri, null, null) }
                 throw error
+            }
+        }
+    }
+}
+
+@OptIn(UnstableApi::class)
+@androidx.annotation.RequiresApi(26)
+private class SharpenConvolution(
+    private val amount: Float
+) : SeparableConvolution() {
+    override fun getConvolution(presentationTimeUs: Long): ConvolutionFunction1D {
+        val edgeWeight = amount.coerceIn(0f, 1f) * 0.075f
+        val centerWeight = 1f + 2f * edgeWeight
+        return object : ConvolutionFunction1D {
+            override fun domainStart(): Float = -1.5f
+            override fun domainEnd(): Float = 1.5f
+            override fun value(samplePosition: Float): Float = when {
+                kotlin.math.abs(samplePosition) < 0.5f -> centerWeight
+                kotlin.math.abs(samplePosition) < 1.5f -> -edgeWeight
+                else -> 0f
             }
         }
     }
