@@ -92,3 +92,54 @@ data class VideoEditSnapshot(
     val audioVolume: Float,
     val selectedResolution: VideoExportResolution
 )
+
+/**
+ * Lightweight frame-statistics auto-enhancement. It improves exposure, contrast and
+ * saturation without uploading media or requiring another model.
+ */
+object VideoAutoEnhance {
+    fun analyze(bitmap: android.graphics.Bitmap): VideoColorAdjustments {
+        val stepX = (bitmap.width / 48).coerceAtLeast(1)
+        val stepY = (bitmap.height / 48).coerceAtLeast(1)
+        var count = 0
+        var luminanceSum = 0.0
+        var luminanceSquaredSum = 0.0
+        var saturationSum = 0.0
+
+        var y = 0
+        while (y < bitmap.height) {
+            var x = 0
+            while (x < bitmap.width) {
+                val pixel = bitmap.getPixel(x, y)
+                val red = ((pixel shr 16) and 0xFF) / 255.0
+                val green = ((pixel shr 8) and 0xFF) / 255.0
+                val blue = (pixel and 0xFF) / 255.0
+                val luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+                val maximum = maxOf(red, green, blue)
+                val minimum = minOf(red, green, blue)
+                val saturation = if (maximum <= 0.001) 0.0 else (maximum - minimum) / maximum
+                luminanceSum += luminance
+                luminanceSquaredSum += luminance * luminance
+                saturationSum += saturation
+                count++
+                x += stepX
+            }
+            y += stepY
+        }
+
+        if (count == 0) return VideoColorAdjustments()
+        val mean = luminanceSum / count
+        val variance = (luminanceSquaredSum / count - mean * mean).coerceAtLeast(0.0)
+        val deviation = kotlin.math.sqrt(variance)
+        val averageSaturation = saturationSum / count
+
+        val brightness = ((0.48 - mean) * 0.35).toFloat().coerceIn(-0.12f, 0.12f)
+        val contrast = ((0.28 - deviation) * 0.55).toFloat().coerceIn(-0.18f, 0.18f)
+        val saturation = ((0.42 - averageSaturation) * 0.28).toFloat().coerceIn(-0.12f, 0.14f)
+        return VideoColorAdjustments(
+            brightness = brightness,
+            contrast = contrast,
+            saturation = saturation
+        )
+    }
+}
