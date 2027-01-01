@@ -20,6 +20,14 @@ class MontageFadeMathTest {
     }
 
     @Test
+    fun fadeAlphaIsLinearAndClampedToTheClipTimeline() {
+        assertEquals(128, MontageFadeMath.alphaAt(175L, 4_000L, 350L))
+        assertEquals(128, MontageFadeMath.alphaAt(3_825L, 4_000L, 350L))
+        assertEquals(255, MontageFadeMath.alphaAt(-100L, 4_000L, 350L))
+        assertEquals(255, MontageFadeMath.alphaAt(5_000L, 4_000L, 350L))
+    }
+
+    @Test
     fun disabledFadeIsTransparentAtEveryTimestamp() {
         assertEquals(0, MontageFadeMath.alphaAt(0L, 4_000L, 0L))
         assertEquals(0, MontageFadeMath.alphaAt(2_000L, 4_000L, 0L))
