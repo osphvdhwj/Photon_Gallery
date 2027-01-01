@@ -139,6 +139,7 @@ class NativeTimelineRepository(
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     private var reloadJob: Job? = null
+    private val reloadGeneration = java.util.concurrent.atomic.AtomicLong(0L)
 
     private val invalidationObserver = object : InvalidationTracker.Observer("core_media", "vault_media") {
         override fun onInvalidated(tables: Set<String>) {
@@ -356,6 +357,8 @@ class NativeTimelineRepository(
                     )
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("NativeTimelineRepo", "Query error", e)
         }
@@ -482,6 +485,8 @@ class NativeTimelineRepository(
                     )
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("NativeTimelineRepo", "Query direct error", e)
         }
@@ -502,6 +507,7 @@ class NativeTimelineRepository(
     }
 
     private suspend fun reload() {
+        val generation = reloadGeneration.incrementAndGet()
         _isLoading.value = true
         try {
             val targetBucket = _currentBucket.value
@@ -518,12 +524,19 @@ class NativeTimelineRepository(
                 groupBy = _groupBy.value,
                 excludedPaths = _excludedPathRules.value
             )
-            bucketCache[cacheKey(targetBucket)] = items
-            _timelineSnapshot.value = TimelineSnapshot(bucket = targetBucket, items = items, isLoaded = true)
-            _timelineItems.value = items
+            // A cancelled/older reload must never replace a newer bucket or filter snapshot.
+            if (generation == reloadGeneration.get()) {
+                bucketCache[cacheKey(targetBucket)] = items
+                _timelineSnapshot.value = TimelineSnapshot(bucket = targetBucket, items = items, isLoaded = true)
+                _timelineItems.value = items
+            }
         } finally {
-            _isLoading.value = false
-            _isInitialLoaded.value = true
+            // Older jobs can finish their finally block after a newer reload has started.
+            // Only the current generation owns the shared loading flags.
+            if (generation == reloadGeneration.get()) {
+                _isLoading.value = false
+                _isInitialLoaded.value = true
+            }
         }
     }
 
