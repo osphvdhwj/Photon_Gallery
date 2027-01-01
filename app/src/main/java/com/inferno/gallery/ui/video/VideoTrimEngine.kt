@@ -748,7 +748,6 @@ object VideoTrimEngine {
             return Result.failure(IllegalArgumentException("Choose a split point away from the trim edges"))
         }
         val baseName = originalDisplayName?.substringBeforeLast('.', originalDisplayName) ?: "PhotonVideo"
-        val baseName = originalDisplayName?.substringBeforeLast('.', originalDisplayName) ?: "PhotonVideo"
         val first = trimVideo(
             context = context,
             sourceUri = sourceUri,
