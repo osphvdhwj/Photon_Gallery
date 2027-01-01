@@ -459,7 +459,7 @@ fun PlacesListScreen(
                                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium)
                                         )
                                         Icon(
-                                            imageVector = ImageVector.vectorResource(R.drawable.ic_ms_expand_more),
+                                            imageVector = ImageVector.vectorResource(R.drawable.ic_ms_keyboard_arrow_down),
                                             contentDescription = null,
                                             modifier = Modifier.size(16.dp)
                                         )
