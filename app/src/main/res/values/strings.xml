@@ -1821,6 +1821,14 @@ You will not be able to scan new photos for text until you download them again. 
     <string name="layout_triptych">Triptych</string>
     <string name="layout_filmstrip">Filmstrip</string>
     <string name="setting_viewer_filmstrip_sub">Show a thumbnail strip at the bottom of the viewer for quick navigation between photos and videos.</string>
+    <string name="viewer_scan_codes">Scan QR / barcode links</string>
+    <string name="viewer_scanning_codes">Scanning codes…</string>
+    <string name="viewer_scan_failed">Unable to scan this image</string>
+    <string name="viewer_scan_no_links">No QR or barcode links found</string>
+    <string name="viewer_detected_links_title">Detected links</string>
+    <string name="viewer_detected_links_description">Choose a detected link to open it in the relevant app.</string>
+    <string name="viewer_link_no_handler">No app can open this link</string>
+    <string name="viewer_current_item">%1$s, current item</string>
     <string name="layout_center_stage">Center Stage</string>
     <string name="layout_2x2_grid">2x2 Grid</string>
     <string name="layout_bento_box">Bento Box</string>
