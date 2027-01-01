@@ -219,34 +219,39 @@ class SmartSearchIndexWorker(
 
             val db = DatabaseProvider.getDatabase(applicationContext)
 
-            // Clean up any zero-vector embeddings in paged cursor chunks so large libraries don't OOM
-            if (!useGemma2) {
-                withContext(Dispatchers.IO) {
-                    val zeroIds = mutableListOf<Long>()
-                    val converter = com.inferno.gallery.data.db.EmbeddingConverter()
-                    val rawDb = db.openHelper.readableDatabase
-                    var lastMediaId = Long.MIN_VALUE
-                    while (true) {
-                        var rowCount = 0
-                        rawDb.query(
-                            "SELECT mediaId, embedding FROM media_embeddings WHERE mediaId > ? ORDER BY mediaId ASC LIMIT 500",
-                            arrayOf(lastMediaId.toString())
-                        ).use { cursor ->
-                            while (cursor.moveToNext()) {
-                                rowCount++
-                                val id = cursor.getLong(0)
-                                lastMediaId = id
-                                val blob = cursor.getBlob(1)
-                                val vec = converter.toFloatArray(blob)
-                                if (vec == null || vec.isEmpty() || vec.all { it == 0f }) {
-                                    zeroIds.add(id)
-                                }
+            // Remove malformed embeddings before scheduling work. A zero, non-finite, or
+            // truncated vector must never count as indexed: otherwise that media item would
+            // be permanently skipped by the modified-date/size check.
+            withContext(Dispatchers.IO) {
+                val tableName = if (useGemma2) "media_embeddings_gemma2" else "media_embeddings"
+                val zeroIds = mutableListOf<Long>()
+                val converter = com.inferno.gallery.data.db.EmbeddingConverter()
+                val rawDb = db.openHelper.readableDatabase
+                var lastMediaId = Long.MIN_VALUE
+                while (true) {
+                    var rowCount = 0
+                    rawDb.query(
+                        "SELECT mediaId, embedding FROM $tableName WHERE mediaId > ? ORDER BY mediaId ASC LIMIT 500",
+                        arrayOf(lastMediaId.toString())
+                    ).use { cursor ->
+                        while (cursor.moveToNext()) {
+                            rowCount++
+                            val id = cursor.getLong(0)
+                            lastMediaId = id
+                            val blob = cursor.getBlob(1)
+                            val vec = runCatching { converter.toFloatArray(blob) }.getOrNull()
+                            if (vec == null || vec.isEmpty() || vec.all { it == 0f } || vec.any { !it.isFinite() }) {
+                                zeroIds.add(id)
                             }
                         }
-                        if (rowCount < 500) break
                     }
-                    if (zeroIds.isNotEmpty()) {
-                        Log.d(TAG, "Cleaning up ${zeroIds.size} zero-vector embeddings from DB...")
+                    if (rowCount < 500) break
+                }
+                if (zeroIds.isNotEmpty()) {
+                    Log.w(TAG, "Cleaning up ${zeroIds.size} invalid embeddings from $tableName...")
+                    if (useGemma2) {
+                        db.gemma2EmbeddingDao().deleteEmbeddingsByMediaIdsChunked(zeroIds)
+                    } else {
                         db.embeddingDao().deleteEmbeddingsByMediaIdsChunked(zeroIds)
                     }
                 }
