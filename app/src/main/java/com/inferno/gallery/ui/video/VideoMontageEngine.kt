@@ -112,7 +112,6 @@ object VideoMontageEngine {
         val transitionDurationsMs = montageTimeline.transitionDurationsMs
         val clipStartOffsetsMs = montageTimeline.clipStartOffsetsMs
         val totalOutputDurationMs = montageTimeline.totalDurationMs
-        val useCrossfade = transitionDurationsMs.any { it > 0L }
         val outputSize = firstDimensions?.let { dimensions ->
             VideoTrimMath.computeTargetResolution(
                 sourceWidth = dimensions.width,
@@ -127,6 +126,13 @@ object VideoMontageEngine {
                 crop
             )
         }
+        val crossfadeRequested = transitionDurationsMs.any { it > 0L }
+        if (crossfadeRequested && outputSize == null) {
+            return Result.failure(
+                IllegalArgumentException("Could not determine output dimensions for montage crossfade")
+            )
+        }
+        val useCrossfade = crossfadeRequested
         var drawingOverlayBitmap: Bitmap? = null
         var gapPlaceholderFile: File? = null
         try {
@@ -192,7 +198,12 @@ object VideoMontageEngine {
                     createBlackGapPlaceholder(context.cacheDir)
                 }
                 gapPlaceholderFile = placeholder
-                clipInfos.indices.map { index ->
+                val backgroundItem = createGapPlaceholderItem(
+                    placeholder,
+                    totalOutputDurationMs,
+                    outputSize
+                )
+                val clipSequences = clipInfos.indices.map { index ->
                     val offsetMs = clipStartOffsetsMs[index]
                     if (offsetMs > 0L) {
                         EditedMediaItemSequence(
@@ -204,7 +215,8 @@ object VideoMontageEngine {
                     } else {
                         EditedMediaItemSequence(listOf(editedItems[index]))
                     }
-                }.toMutableList()
+                }
+                (listOf(EditedMediaItemSequence(listOf(backgroundItem))) + clipSequences).toMutableList()
             } else {
                 mutableListOf(EditedMediaItemSequence(editedItems))
             }
@@ -648,7 +660,12 @@ private class MontageCrossfadeCompositorSettings(
     }
 
     override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings {
-        val index = inputId.coerceIn(0, clipStartOffsetsMs.lastIndex)
+        // The first, full-duration image sequence is a transparent compositor clock. It
+        // keeps the primary input alive for the complete montage timeline.
+        if (inputId == 0) {
+            return StaticOverlaySettings.Builder().setAlphaScale(0f).build()
+        }
+        val index = (inputId - 1).coerceIn(0, clipStartOffsetsMs.lastIndex)
         val alpha = MontageCrossfadeMath.alphaScaleAt(
             timeMs = (presentationTimeUs / 1_000L).coerceAtLeast(0L),
             clipStartMs = clipStartOffsetsMs[index],
