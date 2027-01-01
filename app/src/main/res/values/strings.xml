@@ -2152,6 +2152,8 @@ You will not be able to scan new photos for text until you download them again. 
     <string name="collections_places_count_many">%1$d places</string>
     <string name="places_map_view_title">Map view</string>
     <string name="places_sort_most_short">Most</string>
+    <string name="places_sort_fewest">Fewest photos</string>
+    <string name="places_sort_fewest_short">Fewest</string>
     <string name="places_scanning_gps_sub">Scanning location metadata…</string>
     <string name="places_items_count_one">1 item</string>
     <string name="places_items_count_many">%1$s items</string>
