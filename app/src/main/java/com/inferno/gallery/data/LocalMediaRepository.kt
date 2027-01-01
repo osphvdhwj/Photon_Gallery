@@ -391,7 +391,11 @@ class LocalMediaRepository(
                         // Do not assume every OEM populated MEDIA_TYPE correctly for
                         // downloaded files. Fall back to MIME type and known media suffixes.
                         isVideo = classifyTrashedMedia(mediaType, mimeType, name, path) ?: continue
-                        uriKind = if (isVideo) TrashedUriKind.VIDEO else TrashedUriKind.IMAGE
+                        uriKind = when {
+                            mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_NONE -> TrashedUriKind.FILE
+                            isVideo -> TrashedUriKind.VIDEO
+                            else -> TrashedUriKind.IMAGE
+                        }
                     }
 
                     val dateModified = if (rawDateModified > 0) rawDateModified else rawDateAdded
