@@ -959,15 +959,15 @@ private fun SearchResultsList(
     val locationCount = remember(ftsResults) { ftsResults.count { it.matchType == "LOCATION" } }
     val dateCount = remember(ftsResults) { ftsResults.count { it.matchType == "DATE" } }
 
-    val ocrItems = remember(ftsResults) { ftsResults.filter { it.matchType == "OCR" } }
-    val nameItems = remember(ftsResults) { ftsResults.filter { it.matchType == "NAME" } }
-    val formatItems = remember(ftsResults) { ftsResults.filter { it.matchType == "FORMAT" } }
+    val ocrItems = remember(ftsResults) { ftsResults.filter { it.matchType == "OCR" }.distinctBy { it.id } }
+    val nameItems = remember(ftsResults) { ftsResults.filter { it.matchType == "NAME" }.distinctBy { it.id } }
+    val formatItems = remember(ftsResults) { ftsResults.filter { it.matchType == "FORMAT" }.distinctBy { it.id } }
     val allSemanticItems = remember(smartResults, ftsResults) {
-        smartResults + ftsResults.filter { it.matchType == "SEMANTIC" }
+        (smartResults + ftsResults.filter { it.matchType == "SEMANTIC" }).distinctBy { it.id }
     }
-    val albumMedia = remember(ftsResults) { ftsResults.filter { it.matchType == "ALBUM" } }
-    val locItems = remember(ftsResults) { ftsResults.filter { it.matchType == "LOCATION" } }
-    val dateItems = remember(ftsResults) { ftsResults.filter { it.matchType == "DATE" } }
+    val albumMedia = remember(ftsResults) { ftsResults.filter { it.matchType == "ALBUM" }.distinctBy { it.id } }
+    val locItems = remember(ftsResults) { ftsResults.filter { it.matchType == "LOCATION" }.distinctBy { it.id } }
+    val dateItems = remember(ftsResults) { ftsResults.filter { it.matchType == "DATE" }.distinctBy { it.id } }
 
     val catAllLabel = stringResource(R.string.search_cat_all)
     val catPeopleLabel = stringResource(R.string.people_title)
