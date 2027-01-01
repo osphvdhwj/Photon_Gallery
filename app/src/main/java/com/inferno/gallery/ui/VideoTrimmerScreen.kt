@@ -232,8 +232,12 @@ fun VideoTrimmerScreen(
             lastRecordedSnapshot = editSnapshot
             return@LaunchedEffect
         }
+        if (durationMs <= 0L) {
+            lastRecordedSnapshot = editSnapshot
+            return@LaunchedEffect
+        }
         val previous = lastRecordedSnapshot
-        if (previous != null && previous != editSnapshot) {
+        if (previous != null && previous.endMs > 0L && previous != editSnapshot) {
             undoHistory.add(previous)
             if (undoHistory.size > 50) undoHistory.removeAt(0)
             redoHistory.clear()
@@ -257,7 +261,6 @@ fun VideoTrimmerScreen(
         audioVolume = snapshot.audioVolume
         selectedResolution = snapshot.selectedResolution
         currentPosMs = snapshot.startMs
-        exoPlayer.pause()
     }
 
     fun undoEdit() {
@@ -289,6 +292,13 @@ fun VideoTrimmerScreen(
             setSeekParameters(SeekParameters.EXACT)
             prepare()
             playWhenReady = false
+        }
+    }
+
+    LaunchedEffect(pendingHistoryRestore) {
+        if (pendingHistoryRestore != null) {
+            exoPlayer.pause()
+            exoPlayer.seekTo(startMs.coerceAtLeast(0L))
         }
     }
 
@@ -1520,12 +1530,12 @@ fun VideoTrimmerScreen(
                             CompactActionChip(
                                 label = "Undo",
                                 enabled = undoHistory.isNotEmpty(),
-                                onClick = { undoEdit() }
+                                onClick = { exoPlayer.pause(); undoEdit() }
                             )
                             CompactActionChip(
                                 label = "Redo",
                                 enabled = redoHistory.isNotEmpty(),
-                                onClick = { redoEdit() }
+                                onClick = { exoPlayer.pause(); redoEdit() }
                             )
                             EditorTabPill(
                                 label = stringResource(R.string.video_trim_tab_trim),
