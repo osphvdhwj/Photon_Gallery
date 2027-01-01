@@ -142,7 +142,7 @@ class SemanticSearchScoringTest {
         val scores = listOf(
             1L to 0.295f,
             2L to 0.256f,
-            3L to 0.250f,
+            3L to 0.260f,
             4L to 0.242f,
             5L to 0.231f,
             6L to 0.222f
@@ -153,7 +153,7 @@ class SemanticSearchScoringTest {
         assertEquals(3, accumulator.topCandidates.size)
 
         val result = SemanticSearchScorer.filterMatches(accumulator, "cat", maxResults = 3)
-        assertEquals(listOf(1L, 2L, 3L), result.matches.map { it.mediaId })
+        assertEquals(listOf(1L, 3L, 2L), result.matches.map { it.mediaId })
         assertEquals(0.295f, result.topScore, 0f)
     }
 
