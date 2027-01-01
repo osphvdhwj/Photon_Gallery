@@ -104,7 +104,8 @@ class CloudSyncManager private constructor(private val appContext: Context) {
         return WebDavClient(
             baseUrl = settings.serverUrl,
             credentials = credentialStore.loadCredentials(),
-            allowSelfSignedCerts = settings.allowSelfSignedCerts
+            allowSelfSignedCerts = settings.allowSelfSignedCerts,
+            providerType = settings.providerType
         )
     }
 
