@@ -4376,7 +4376,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-        fun moveMediaToPath(
+    fun moveMediaToPath(
         uris: List<Uri>,
         targetDirectoryPath: String,
         onComplete: ((Boolean) -> Unit)? = null,
@@ -4404,7 +4404,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-        fun renameAlbum(
+    fun renameAlbum(
         oldBucketName: String,
         newBucketName: String,
         onComplete: ((Boolean, String?) -> Unit)? = null
@@ -4727,7 +4727,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-        fun copyMediaToPath(
+    fun copyMediaToPath(
         uris: List<Uri>,
         targetDirectoryPath: String,
         onComplete: ((Boolean) -> Unit)? = null,
@@ -4755,7 +4755,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-        fun copySelectedMediaToPath(targetDirectoryPath: String) {
+    fun copySelectedMediaToPath(targetDirectoryPath: String) {
         val selected = _selectedUris.value.toList()
         if (selected.isEmpty()) return
         copyMediaToPath(selected.map { Uri.parse(it) }, targetDirectoryPath) {
