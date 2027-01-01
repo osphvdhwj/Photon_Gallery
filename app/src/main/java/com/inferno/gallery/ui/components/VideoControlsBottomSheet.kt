@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
@@ -37,6 +38,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -186,6 +190,7 @@ fun VideoControlsBottomSheet(
                                     color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
                                     contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier
+                                        .semantics { selected = isSelected; role = Role.RadioButton }
                                         .clip(ShapeFull)
                                         .clickable { onPlaybackSpeedChange(speed) }
                                 ) {
@@ -209,7 +214,11 @@ fun VideoControlsBottomSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(bottomCardShape)
-                        .clickable { onLoopingChange(!isLooping) }
+                        .toggleable(
+                            value = isLooping,
+                            role = Role.Switch,
+                            onValueChange = onLoopingChange
+                        )
                 ) {
                     Row(
                         modifier = Modifier
@@ -245,7 +254,7 @@ fun VideoControlsBottomSheet(
 
                         Switch(
                             checked = isLooping,
-                            onCheckedChange = onLoopingChange,
+                            onCheckedChange = null,
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                                 checkedTrackColor = MaterialTheme.colorScheme.primary,
@@ -321,6 +330,7 @@ fun VideoControlsBottomSheet(
                                     contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier
                                         .weight(1f)
+                                        .semantics { selected = isSelected; role = Role.RadioButton }
                                         .clip(ShapeFull)
                                         .clickable { onRotationDegreesChange(deg) }
                                 ) {
@@ -407,6 +417,7 @@ fun VideoControlsBottomSheet(
                                 color = if (isFit) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
                                 contentColor = if (isFit) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier
+                                    .semantics { selected = isFit; role = Role.RadioButton }
                                     .clip(ShapeFull)
                                     .clickable { onResizeModeChange(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
                             ) {
@@ -425,6 +436,7 @@ fun VideoControlsBottomSheet(
                                 color = if (isZoom) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
                                 contentColor = if (isZoom) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier
+                                    .semantics { selected = isZoom; role = Role.RadioButton }
                                     .clip(ShapeFull)
                                     .clickable { onResizeModeChange(AspectRatioFrameLayout.RESIZE_MODE_ZOOM) }
                             ) {
