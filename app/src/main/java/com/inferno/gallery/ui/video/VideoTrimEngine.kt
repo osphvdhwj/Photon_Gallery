@@ -33,6 +33,7 @@ import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.SpeedChangeEffect
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
@@ -624,6 +625,9 @@ object VideoTrimEngine {
         colorAdjustments: VideoColorAdjustments = VideoColorAdjustments(),
         audioVolume: Float = 1.0f,
         overlayText: String? = null,
+        externalAudioUri: Uri? = null,
+        externalAudioVolume: Float = 1.0f,
+        externalAudioStartMs: Long = 0L,
         overwrite: Boolean = false,
         originalDisplayName: String? = null,
         onProgress: (Float) -> Unit = {}
@@ -654,6 +658,10 @@ object VideoTrimEngine {
                 colorAdjustments = colorAdjustments,
                 audioVolume = audioVolume,
                 overlayText = overlayText,
+                externalAudioUri = externalAudioUri,
+                externalAudioVolume = externalAudioVolume,
+                externalAudioStartMs = externalAudioStartMs,
+                outputDurationMs = outputDurationMs,
                 outputPath = tempFile.absolutePath,
                 onProgress = onProgress
             )
@@ -780,6 +788,10 @@ object VideoTrimEngine {
         colorAdjustments: VideoColorAdjustments,
         audioVolume: Float,
         overlayText: String?,
+        externalAudioUri: Uri?,
+        externalAudioVolume: Float,
+        externalAudioStartMs: Long,
+        outputDurationMs: Long,
         outputPath: String,
         onProgress: (Float) -> Unit
     ) = withContext(Dispatchers.Main) {
@@ -958,7 +970,35 @@ object VideoTrimEngine {
                 } catch (_: Throwable) {}
             }
 
-            transformer.start(editedItem, outputPath)
+            val videoSequence = EditedMediaItemSequence(editedItem)
+            val composition = if (externalAudioUri != null) {
+                val audioStart = externalAudioStartMs.coerceAtLeast(0L)
+                val audioEnd = (audioStart + outputDurationMs.coerceAtLeast(1L))
+                    .coerceAtMost(Long.MAX_VALUE - 1L)
+                val audioClipping = MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(audioStart)
+                    .setEndPositionMs(audioEnd)
+                    .build()
+                val audioMediaItem = MediaItem.Builder()
+                    .setUri(externalAudioUri)
+                    .setClippingConfiguration(audioClipping)
+                    .build()
+                val externalAudioProcessors = if (abs(externalAudioVolume - 1f) > 0.01f) {
+                    listOf(VolumeGainAudioProcessor(externalAudioVolume.coerceIn(0f, 1.5f)))
+                } else {
+                    emptyList()
+                }
+                val audioItem = EditedMediaItem.Builder(audioMediaItem)
+                    .setRemoveVideo(true)
+                    .setEffects(Effects(externalAudioProcessors, emptyList()))
+                    .build()
+                Composition.Builder(
+                    ImmutableList.of(videoSequence, EditedMediaItemSequence(audioItem))
+                ).build()
+            } else {
+                Composition.Builder(videoSequence).build()
+            }
+            transformer.start(composition, outputPath)
 
             val holder = ProgressHolder()
             progressJob = launch(Dispatchers.Main) {
