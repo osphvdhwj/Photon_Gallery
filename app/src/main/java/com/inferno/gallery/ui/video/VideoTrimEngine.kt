@@ -730,7 +730,7 @@ object VideoTrimEngine {
 
             // 1. Rotate / Flip (GPU matrix transformation)
             val normalizedCw = ((rotationDegreesCw % 360) + 360) % 360
-            if (normalizedCw != 0 || flipHorizontal || flipVertical) {
+            if (normalizedCw != 0 || abs(straightenDegrees) > 0.01f || flipHorizontal || flipVertical) {
                 val scaleX = if (flipHorizontal) -1f else 1f
                 val scaleY = if (flipVertical) -1f else 1f
                 val safeStraighten = straightenDegrees.coerceIn(-15f, 15f)
