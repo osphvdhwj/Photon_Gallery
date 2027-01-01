@@ -1800,6 +1800,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     private val _geotaggedMedia = MutableStateFlow<List<GalleryItem>>(emptyList())
     val geotaggedMedia: StateFlow<List<GalleryItem>> = _geotaggedMedia.asStateFlow()
     private val geotaggedMediaLoadGeneration = java.util.concurrent.atomic.AtomicLong(0L)
+    private var geotaggedMediaLoadJob: kotlinx.coroutines.Job? = null
 
     private val _isSearching = MutableStateFlow(false)
     val isSearching: StateFlow<Boolean> = _isSearching.asStateFlow()
@@ -3379,9 +3380,11 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    @Synchronized
     fun loadGeotaggedMedia() {
         val generation = geotaggedMediaLoadGeneration.incrementAndGet()
-        viewModelScope.launch(Dispatchers.IO) {
+        geotaggedMediaLoadJob?.cancel()
+        geotaggedMediaLoadJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 val rows = database.mediaDao().getGeotaggedMediaRows()
                 // This StateFlow uses WhileSubscribed and may still hold its initial
