@@ -136,8 +136,8 @@ object VideoStabilizationAnalyzer {
                 val correctionY = ((smoothY[index] - pathY[index]) / sampleHeight) * safeStrength
                 VideoStabilizationKeyframe(
                     timeMs = previousTimes[index],
-                    translationX = correctionX.coerceIn(-0.04f, 0.04f),
-                    translationY = correctionY.coerceIn(-0.04f, 0.04f)
+                    translationX = correctionX.coerceIn(-0.025f, 0.025f),
+                    translationY = correctionY.coerceIn(-0.025f, 0.025f)
                 )
             }
             val maximumCorrection = keyframes.maxOfOrNull {
