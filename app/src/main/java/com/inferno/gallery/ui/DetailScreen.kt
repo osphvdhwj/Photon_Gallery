@@ -3419,7 +3419,7 @@ fun DetailScreen(
                             isCurrentItemUltraHdr -> stringResource(R.string.badge_ultra_hdr)
                             !currentItem.isVideo && extUpper in setOf("DNG", "RAW", "CR2", "NEF", "ARW") -> "RAW"
                             motionPhotoInfo?.isMotionPhoto == true -> stringResource(R.string.badge_live_photo)
-                            isPhotoSphere -> "360° Photo"
+                            isPhotoSphere -> stringResource(R.string.badge_360_photo)
                             else -> null
                         }
 
