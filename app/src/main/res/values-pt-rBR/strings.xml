@@ -587,4 +587,5 @@ Você não poderá detectar novos rostos até baixá-lo novamente. As pessoas e 
     <string name="viewer_link_no_handler">Nenhum aplicativo pode abrir este link</string>
     <string name="viewer_current_item">%1$s, item atual</string>
     <string name="badge_360_photo">Foto 360°</string>
+    <string name="setting_viewer_filmstrip_title">Faixa de miniaturas do visualizador</string>
 </resources>
