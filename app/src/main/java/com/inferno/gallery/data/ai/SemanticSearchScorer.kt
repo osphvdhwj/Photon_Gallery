@@ -60,7 +60,13 @@ object SemanticSearchScorer {
             return ScoringResult(emptyList(), 0f, absItemFloor, 0f)
         }
 
-        val sorted = scored.sortedByDescending { it.second }
+        // A malformed embedding can produce NaN/Infinity. Sorting those values is not
+        // deterministic across runtimes and can poison median/threshold calculations.
+        val validScores = scored.filter { it.second.isFinite() }
+        if (validScores.isEmpty()) {
+            return ScoringResult(emptyList(), 0f, absItemFloor, 0f)
+        }
+        val sorted = validScores.sortedByDescending { it.second }
         val n = sorted.size
         val topScore = sorted[0].second
         val median = sorted[n / 2].second
