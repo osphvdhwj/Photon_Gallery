@@ -20,6 +20,9 @@ import com.inferno.gallery.data.VaultAuthManager
 import com.inferno.gallery.data.BucketNames
 import com.inferno.gallery.data.AlbumLayoutMode
 import com.inferno.gallery.data.MediaQueryBuilder
+import com.inferno.gallery.data.media.MediaOperationsController
+import com.inferno.gallery.data.media.MediaOpResult
+import com.inferno.gallery.data.media.ScopedStorageFolders
 import com.inferno.gallery.data.db.PersonEntity
 import android.util.Log
 
@@ -208,6 +211,8 @@ sealed class DuplicateScanState {
 }
 
 class GalleryViewModel(application: Application) : AndroidViewModel(application) {
+
+    internal val mediaOps = MediaOperationsController(application)
 
     private val repository = LocalMediaRepository(application.contentResolver, application.packageName)
     val settingsRepository = SettingsRepository.getInstance(application)
@@ -4343,6 +4348,49 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                     onComplete?.invoke(false)
                 }
             }
+        }
+    }
+
+    fun copyMediaToTreeUri(
+        uris: List<Uri>,
+        treeUri: Uri,
+        onComplete: ((Boolean) -> Unit)? = null
+    ) {
+        if (uris.isEmpty()) { onComplete?.invoke(false); return }
+        viewModelScope.launch(Dispatchers.IO) {
+            val app = getApplication<android.app.Application>()
+            val copied = runCatching {
+                ScopedStorageFolders.copyUrisToDocumentTree(app.contentResolver, uris, treeUri)
+            }.getOrDefault(emptyList())
+            if (copied.isNotEmpty()) {
+                runCatching { com.inferno.gallery.data.MediaSyncEngine.getInstance(app).syncDelta() }
+            }
+            withContext(Dispatchers.Main) { onComplete?.invoke(copied.isNotEmpty()) }
+        }
+    }
+
+    fun moveMediaToTreeUri(
+        uris: List<Uri>,
+        treeUri: Uri,
+        onResult: (MediaOpResult) -> Unit
+    ) {
+        if (uris.isEmpty()) { onResult(MediaOpResult.NothingToDo()); return }
+        viewModelScope.launch(Dispatchers.IO) {
+            val app = getApplication<android.app.Application>()
+            val copied = runCatching {
+                ScopedStorageFolders.copyUrisToDocumentTree(app.contentResolver, uris, treeUri)
+            }.getOrElse { emptyList() }
+            val result = when {
+                copied.isEmpty() -> MediaOpResult.Failed("Could not copy media to the selected folder")
+                else -> mediaOps.deletePermanently(copied)
+            }
+            if (result is MediaOpResult.Completed) {
+                withContext(Dispatchers.Main) {
+                    copied.forEach { removeMediaOptimistically(it.toString()) }
+                }
+                runCatching { com.inferno.gallery.data.MediaSyncEngine.getInstance(app).syncDelta() }
+            }
+            withContext(Dispatchers.Main) { onResult(result) }
         }
     }
 
