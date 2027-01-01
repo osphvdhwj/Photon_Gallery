@@ -2004,7 +2004,7 @@ fun VideoTrimmerScreen(
                                             onValueChange = { stabilizationStrength = it },
                                             valueRange = 0f..1f,
                                             modifier = Modifier.weight(1f).height(28.dp),
-                                            enabled = durationMs >= 500L
+                                            enabled = durationMs >= 500L && !isTrimming
                                         )
                                         Text(
                                             if (stabilizationStrength <= 0.01f) "Off"
@@ -2013,7 +2013,7 @@ fun VideoTrimmerScreen(
                                         )
                                     }
                                     Text(
-                                        "Motion analysis runs locally and is applied during export.",
+                                        "Reduces small camera shifts locally; a slight crop is applied during export.",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
