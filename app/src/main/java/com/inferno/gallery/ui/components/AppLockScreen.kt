@@ -377,7 +377,7 @@ fun AppLockPinFlowDialog(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(horizontal = 16.dp, vertical = 10.dp)
-                        .size(40.dp)
+                        .size(48.dp)
                 ) {
                     Icon(
                         imageVector = ImageVector.vectorResource(R.drawable.ic_ms_arrow_back),
