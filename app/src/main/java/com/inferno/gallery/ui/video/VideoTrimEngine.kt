@@ -672,6 +672,86 @@ object VideoTrimEngine {
         }
     }
 
+    suspend fun splitVideo(
+        context: Context,
+        sourceUri: Uri,
+        startMs: Long,
+        splitAtMs: Long,
+        endMs: Long,
+        muteAudio: Boolean = false,
+        speed: Float = 1.0f,
+        rotationDegreesCw: Int = 0,
+        straightenDegrees: Float = 0f,
+        flipHorizontal: Boolean = false,
+        flipVertical: Boolean = false,
+        resolution: VideoExportResolution = VideoExportResolution.ORIGINAL,
+        sourceWidth: Int = 0,
+        sourceHeight: Int = 0,
+        crop: VideoCropRect = VideoCropRect(),
+        colorAdjustments: VideoColorAdjustments = VideoColorAdjustments(),
+        audioVolume: Float = 1.0f,
+        overlayText: String? = null,
+        originalDisplayName: String? = null,
+        onProgress: (Float) -> Unit = {}
+    ): Result<List<Uri>> {
+        if (splitAtMs <= startMs + 500L || splitAtMs >= endMs - 500L) {
+            return Result.failure(IllegalArgumentException("Choose a split point away from the trim edges"))
+        }
+        val baseName = originalDisplayName?.substringBeforeLast('.', originalDisplayName) ?: "PhotonVideo"
+        val first = trimVideo(
+            context = context,
+            sourceUri = sourceUri,
+            startMs = startMs,
+            endMs = splitAtMs,
+            muteAudio = muteAudio,
+            speed = speed,
+            rotationDegreesCw = rotationDegreesCw,
+            straightenDegrees = straightenDegrees,
+            flipHorizontal = flipHorizontal,
+            flipVertical = flipVertical,
+            resolution = resolution,
+            sourceWidth = sourceWidth,
+            sourceHeight = sourceHeight,
+            crop = crop,
+            colorAdjustments = colorAdjustments,
+            audioVolume = audioVolume,
+            overlayText = overlayText,
+            overwrite = false,
+            originalDisplayName = "${baseName}_Part1.mp4",
+            onProgress = { onProgress(it * 0.5f) }
+        )
+        val firstUri = first.getOrElse {
+            return Result.failure(it)
+        }
+        val second = trimVideo(
+            context = context,
+            sourceUri = sourceUri,
+            startMs = splitAtMs,
+            endMs = endMs,
+            muteAudio = muteAudio,
+            speed = speed,
+            rotationDegreesCw = rotationDegreesCw,
+            straightenDegrees = straightenDegrees,
+            flipHorizontal = flipHorizontal,
+            flipVertical = flipVertical,
+            resolution = resolution,
+            sourceWidth = sourceWidth,
+            sourceHeight = sourceHeight,
+            crop = crop,
+            colorAdjustments = colorAdjustments,
+            audioVolume = audioVolume,
+            overlayText = overlayText,
+            overwrite = false,
+            originalDisplayName = "${baseName}_Part2.mp4",
+            onProgress = { onProgress(0.5f + it * 0.5f) }
+        )
+        val secondUri = second.getOrElse {
+            runCatching { context.contentResolver.delete(firstUri, null, null) }
+            return Result.failure(it)
+        }
+        return Result.success(listOf(firstUri, secondUri))
+    }
+
     @OptIn(UnstableApi::class)
     private suspend fun runTransformerOnMain(
         context: Context,
