@@ -1722,6 +1722,9 @@ fun VideoTrimmerScreen(
                                                 selectedFilter = VideoFilterPreset.NONE
                                                 filterIntensity = 1f
                                                 overlayText = ""
+                                                drawingStrokes.clear()
+                                                currentDrawPoints = emptyList()
+                                                isDrawingMode = false
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             }
                                         )
