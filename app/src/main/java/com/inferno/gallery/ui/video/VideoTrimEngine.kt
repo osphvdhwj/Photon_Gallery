@@ -665,6 +665,7 @@ object VideoTrimEngine {
             speed = speed
         )
         var drawingOverlay: Bitmap? = null
+        var committedUri: Uri? = null
         return try {
             if (drawingStrokes.isNotEmpty() && sourceWidth > 0 && sourceHeight > 0) {
                 // Assign inside the dispatched block so finally can still recycle the bitmap if
@@ -710,10 +711,15 @@ object VideoTrimEngine {
                     overwrite = overwrite,
                     originalDisplayName = originalDisplayName,
                     trimmedDurationMs = outputDurationMs
-                )
+                ).also { committedUri = it }
             }
             Result.success(destUri)
         } catch (ce: CancellationException) {
+            if (!overwrite) {
+                committedUri?.let { uri ->
+                    runCatching { appContext.contentResolver.delete(uri, null, null) }
+                }
+            }
             throw ce
         } catch (t: Throwable) {
             Result.failure(t)
