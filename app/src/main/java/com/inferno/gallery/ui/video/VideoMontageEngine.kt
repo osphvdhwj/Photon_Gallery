@@ -18,8 +18,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
-import java.io.FileOutputStream
-import java.util.concurrent.atomic.AtomicBoolean
 
 /** Sequential multi-clip export using Media3 Composition. No source files are modified. */
 object VideoMontageEngine {
@@ -43,7 +41,6 @@ object VideoMontageEngine {
         val sequence = EditedMediaItemSequence.Builder(editedItems).build()
         val composition = Composition.Builder(ImmutableList.of(sequence)).build()
         val completion = CompletableDeferred<Result<File>>()
-        val cancelled = AtomicBoolean(false)
 
         val transformer = withContext(Dispatchers.Main.immediate) {
             Transformer.Builder(context.applicationContext)
@@ -66,8 +63,9 @@ object VideoMontageEngine {
 
         try {
             val exported = completion.await().getOrElse { throw it }
-            check(exported.isFile && exported.length() > 0L) { "The montage export was empty" }
-            val values = ContentValues().apply {
+            val destination = withContext(Dispatchers.IO) {
+                check(exported.isFile && exported.length() > 0L) { "The montage export was empty" }
+                val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, "Photon_Montage_${System.currentTimeMillis()}.mp4")
                 put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
                 put(
@@ -76,35 +74,34 @@ object VideoMontageEngine {
                 )
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
-            val destination = resolver.insert(
-                MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
-                values
-            ) ?: throw IllegalStateException("Could not create montage in MediaStore")
-            try {
-                FileInputStream(exported).use { input ->
-                    resolver.openOutputStream(destination, "w")?.use { output ->
-                        input.copyTo(output)
-                    } ?: throw IllegalStateException("Could not write montage to MediaStore")
-                }
-                resolver.update(
-                    destination,
-                    ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
-                    null,
-                    null
-                )
-                withContext(Dispatchers.IO) {
+                val destination = resolver.insert(
+                    MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+                    values
+                ) ?: throw IllegalStateException("Could not create montage in MediaStore")
+                try {
+                    FileInputStream(exported).use { input ->
+                        resolver.openOutputStream(destination, "w")?.use { output ->
+                            input.copyTo(output)
+                        } ?: throw IllegalStateException("Could not write montage to MediaStore")
+                    }
+                    resolver.update(
+                        destination,
+                        ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
+                        null,
+                        null
+                    )
                     MediaSyncEngine.getInstance(context.applicationContext).syncDelta()
+                    destination
+                } catch (error: Throwable) {
+                    runCatching { resolver.delete(destination, null, null) }
+                    throw error
                 }
-                onProgress(1f)
-                Result.success(destination)
-            } catch (error: Throwable) {
-                runCatching { resolver.delete(destination, null, null) }
-                throw error
             }
+            onProgress(1f)
+            Result.success(destination)
         } catch (error: Throwable) {
             Result.failure(error)
         } finally {
-            cancelled.set(true)
             withContext(Dispatchers.IO) { tempFile.delete() }
             if (!completion.isCompleted) {
                 withContext(Dispatchers.Main.immediate) { transformer.cancel() }
