@@ -21,6 +21,7 @@ class OcrQueryMatcherTest {
     @Test
     fun supportsUnicodeNormalizationAndCurrencyDigits() {
         assertTrue(OcrQueryMatcher.matches("total 500", "TOTAL: ₹500"))
+        assertFalse(OcrQueryMatcher.matches("total 500", "TOTAL: ₹5000"))
         assertTrue(OcrQueryMatcher.matches("café", "Cafe\u0301 menu"))
     }
 
