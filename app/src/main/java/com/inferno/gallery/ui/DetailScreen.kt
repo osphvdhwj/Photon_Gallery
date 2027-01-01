@@ -3830,16 +3830,17 @@ fun DetailScreen(
                                                 throw cancelled
                                             } catch (_: Exception) {
                                                 Toast.makeText(context, "Unable to scan this image", Toast.LENGTH_SHORT).show()
-                                                emptyList()
+                                                null
                                             } finally {
                                                 isScanningBarcode = false
                                             }
-                                            if (links.isEmpty()) {
-                                                // A scan failure already displayed its own message.
-                                                // Empty successful scans use the normal no-code feedback.
-                                            } else {
-                                                detectedBarcodeLinks = links
-                                                showBarcodeResults = true
+                                            if (links != null) {
+                                                if (links.isEmpty()) {
+                                                    Toast.makeText(context, "No QR or barcode links found", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    detectedBarcodeLinks = links
+                                                    showBarcodeResults = true
+                                                }
                                             }
                                         }
                                     }
