@@ -186,7 +186,13 @@ object VideoMontageEngine {
                         null
                     )
                     check(published > 0) { "Could not publish the montage" }
-                    MediaSyncEngine.getInstance(context.applicationContext).syncDelta()
+                    try {
+                        MediaSyncEngine.getInstance(context.applicationContext).syncDelta()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Throwable) {
+                        // The exported file is already published; indexing can retry independently.
+                    }
                     destination
                 } catch (error: Throwable) {
                     runCatching { resolver.delete(destination, null, null) }
