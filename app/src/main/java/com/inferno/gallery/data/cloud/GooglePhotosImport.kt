@@ -49,12 +49,12 @@ object GooglePhotosImport {
                     }
                     val extension = if (isVideo) "mp4" else "jpg"
                     val rawName = displayName?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
-                        ?: "GooglePhotos_\${System.currentTimeMillis()}_$index.$extension"
+                        ?: "GooglePhotos_${System.currentTimeMillis()}_$index.$extension"
                     val safeName = rawName.replace(Regex("[\\\\/:*?\"<>|]"), "_")
                     val relativePath = if (isVideo) {
-                        "\${android.os.Environment.DIRECTORY_MOVIES}/Photon Gallery/Google Photos/"
+                        "${android.os.Environment.DIRECTORY_MOVIES}/Photon Gallery/Google Photos/"
                     } else {
-                        "\${android.os.Environment.DIRECTORY_PICTURES}/Photon Gallery/Google Photos/"
+                        "${android.os.Environment.DIRECTORY_PICTURES}/Photon Gallery/Google Photos/"
                     }
                     val values = ContentValues().apply {
                         put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
