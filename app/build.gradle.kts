@@ -102,11 +102,6 @@ android {
         buildConfig = true
     }
 
-    baselineProfile {
-        saveInSrc = true
-        dexLayoutOptimization = true
-    }
-
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
@@ -114,6 +109,11 @@ android {
     lint {
         warning += "MissingTranslation"
     }
+}
+
+baselineProfile {
+    saveInSrc = true
+    dexLayoutOptimization = true
 }
 
 androidComponents {
