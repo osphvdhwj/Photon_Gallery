@@ -875,7 +875,7 @@ fun PhotoMapScreen(
                                     if (searchQuery.isNotEmpty()) {
                                         IconButton(
                                             onClick = { searchQuery = ""; isSearchActive = false },
-                                            modifier = Modifier.size(22.dp)
+                                            modifier = Modifier.size(48.dp)
                                         ) {
                                             Icon(
                                                 ImageVector.vectorResource(R.drawable.ic_ms_close),
