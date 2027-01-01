@@ -149,6 +149,7 @@ dependencies {
     // Installs src/main/baseline-prof.txt on first run (AOT-compiles the grid hot path).
     // Without this the profile is packaged but never installed, i.e. a no-op.
     implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":benchmark"))
 
     // ── DataStore ──
     implementation(libs.androidx.datastore.preferences)
