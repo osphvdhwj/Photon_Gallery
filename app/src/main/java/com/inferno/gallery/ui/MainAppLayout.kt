@@ -375,6 +375,7 @@ fun MainAppLayout(
 
     var pendingTrashUris by remember { mutableStateOf<List<String>>(emptyList()) }
     var pendingMovePath by remember { mutableStateOf<String?>(null) }
+    var pendingRenameAlbum by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     val trashLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
@@ -424,6 +425,35 @@ fun MainAppLayout(
                     else -> Unit
                 }
             }
+        }
+    }
+
+    val renameAlbumLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val pending = pendingRenameAlbum
+        pendingRenameAlbum = null
+        if (result.resultCode == android.app.Activity.RESULT_OK && pending != null) {
+            viewModel.renameAlbum(
+                pending.first,
+                pending.second,
+                onComplete = { success, finalName ->
+                    if (success && finalName != null) {
+                        val encoded = android.net.Uri.encode(finalName)
+                        nestedNavController.popBackStack()
+                        nestedNavController.navigate("album/$encoded")
+                    }
+                },
+                onResult = { retryResult ->
+                    when (retryResult) {
+                        is com.inferno.gallery.data.media.MediaOpResult.Failed ->
+                            android.widget.Toast.makeText(context, retryResult.message, android.widget.Toast.LENGTH_LONG).show()
+                        is com.inferno.gallery.data.media.MediaOpResult.NeedsConsent ->
+                            android.widget.Toast.makeText(context, "Android did not grant permission to rename this album", android.widget.Toast.LENGTH_LONG).show()
+                        else -> Unit
+                    }
+                }
+            )
         }
     }
 
@@ -3206,13 +3236,30 @@ fun MainAppLayout(
             currentName = albumNameArg,
             onDismissRequest = { showRenameAlbumDialog = false },
             onConfirm = { newName ->
-                viewModel.renameAlbum(albumNameArg, newName) { success, finalName ->
-                    if (success && finalName != null) {
-                        val encoded = android.net.Uri.encode(finalName)
-                        nestedNavController.popBackStack()
-                        nestedNavController.navigate("album/$encoded")
+                viewModel.renameAlbum(
+                    albumNameArg,
+                    newName,
+                    onComplete = { success, finalName ->
+                        if (success && finalName != null) {
+                            val encoded = android.net.Uri.encode(finalName)
+                            nestedNavController.popBackStack()
+                            nestedNavController.navigate("album/$encoded")
+                        }
+                    },
+                    onResult = { renameResult ->
+                        when (renameResult) {
+                            is com.inferno.gallery.data.media.MediaOpResult.NeedsConsent -> {
+                                pendingRenameAlbum = albumNameArg to newName
+                                renameAlbumLauncher.launch(
+                                    androidx.activity.result.IntentSenderRequest.Builder(renameResult.intentSender).build()
+                                )
+                            }
+                            is com.inferno.gallery.data.media.MediaOpResult.Failed ->
+                                android.widget.Toast.makeText(context, renameResult.message, android.widget.Toast.LENGTH_LONG).show()
+                            else -> Unit
+                        }
                     }
-                }
+                )
             }
         )
     }
