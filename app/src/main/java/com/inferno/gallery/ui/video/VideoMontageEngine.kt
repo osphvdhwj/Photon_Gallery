@@ -81,28 +81,28 @@ object VideoMontageEngine {
         val clipInfos = withContext(Dispatchers.IO) {
             uniqueUris.map { uri -> uri to readVideoInfo(context.applicationContext, uri) }
         }
-        val firstDimensions = clipInfos.first().second.let { it.width to it.height }
+        val firstDimensions = clipInfos.firstOrNull { (_, info) ->
+            info.width > 0 && info.height > 0
+        }?.second
         val totalOutputDurationMs = clipInfos.fold(0L) { total, (_, info) ->
             VideoTrimMath.safeAddDurationMs(
                 total,
                 VideoTrimMath.computeOutputDurationMs(info.durationMs, speed)
             )
         }
-        val outputSize = if (firstDimensions.first > 0 && firstDimensions.second > 0) {
+        val outputSize = firstDimensions?.let { dimensions ->
             VideoTrimMath.computeTargetResolution(
-                sourceWidth = firstDimensions.first,
-                sourceHeight = firstDimensions.second,
+                sourceWidth = dimensions.width,
+                sourceHeight = dimensions.height,
                 rotationDegreesCw = rotationDegreesCw,
                 preset = resolution,
                 crop = crop
             ) ?: VideoTrimMath.computeCroppedDimensions(
-                firstDimensions.first,
-                firstDimensions.second,
+                dimensions.width,
+                dimensions.height,
                 rotationDegreesCw,
                 crop
             )
-        } else {
-            null
         }
         val editedItems = withContext(Dispatchers.IO) {
             clipInfos.map { (uri, info) ->
