@@ -4184,7 +4184,7 @@ private fun AiEngineSettingsCard(
                 }
                 IconButton(
                     onClick = { specsExpanded = !specsExpanded },
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Surface(
                         shape = ShapeFull,
@@ -4387,7 +4387,7 @@ private fun AiEngineSettingsCard(
                         )
                         IconButton(
                             onClick = onOpenOverflow,
-                            modifier = Modifier.size(36.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = ImageVector.vectorResource(R.drawable.ic_ms_more_vert),
@@ -5924,7 +5924,7 @@ fun FontScaleSettingItem(
                     onFontScaleChange(clamped)
                 },
                 enabled = sliderPosition > 0.705f,
-                modifier = Modifier.size(36.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = ImageVector.vectorResource(R.drawable.ic_ms_remove),
@@ -5965,7 +5965,7 @@ fun FontScaleSettingItem(
                     onFontScaleChange(clamped)
                 },
                 enabled = sliderPosition < 1.495f,
-                modifier = Modifier.size(36.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = ImageVector.vectorResource(R.drawable.ic_ms_add),
