@@ -1172,9 +1172,10 @@ fun PinnedAlbumsShelf(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     items(
-                        items = pinnedAlbums,
-                        key = { "shelf_portrait_${it.routeKey}_${it.directoryPath}" }
-                    ) { bucket ->
+                        items = pinnedAlbums.mapIndexed { index, album -> index to album },
+                        key = { "shelf_portrait_${it.first}_${it.second.routeKey}_${it.second.directoryPath}" }
+                    ) { indexedBucket ->
+                        val bucket = indexedBucket.second
                         PinnedAlbumOverlayCard(
                             bucket = bucket,
                             showAlbumSize = showAlbumSize,
@@ -1263,10 +1264,11 @@ fun PinnedAlbumsShelf(
             modifier = Modifier.fillMaxWidth()
         ) {
             items(
-                items = pinnedAlbums,
-                key = { "shelf_pinned_${it.routeKey}_${it.directoryPath}" },
+                items = pinnedAlbums.mapIndexed { index, album -> index to album },
+                key = { "shelf_pinned_${it.first}_${it.second.routeKey}_${it.second.directoryPath}" },
                 contentType = { "pinned_shelf_card" }
-            ) { bucket ->
+            ) { indexedBucket ->
+                val bucket = indexedBucket.second
                 val screenRecName = stringResource(R.string.album_screen_recordings)
                 val displayBucketName = when (bucket.bucketName) {
                     "Screenrecordings", "Screenrecords", "ScreenRecord" -> screenRecName
@@ -1284,7 +1286,7 @@ fun PinnedAlbumsShelf(
                         showAlbumSize = showAlbumSize,
                         cardWidth = cardWidth,
                         gridCellsCount = gridCellsCount,
-                        onClick = { onAlbumClick(bucket.bucketName) },
+                        onClick = { onAlbumClick(bucket.routeKey) },
                         onLongPress = { showCardMenu = true }
                     )
 
