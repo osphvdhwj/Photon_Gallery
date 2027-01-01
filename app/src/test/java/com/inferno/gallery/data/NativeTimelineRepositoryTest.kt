@@ -193,6 +193,52 @@ class NativeTimelineRepositoryTest {
     }
 
     @Test
+    fun yearGroupingCreatesOneHeaderPerYear() {
+        val dec2023 = java.time.Instant.parse("2023-12-20T12:00:00Z").epochSecond
+        val jan2024 = java.time.Instant.parse("2024-01-05T12:00:00Z").epochSecond
+        val nov2024 = java.time.Instant.parse("2024-11-18T12:00:00Z").epochSecond
+        val stubs = listOf(
+            MediaStub(1L, "/p/1.jpg", "uri/1", jan2024, jan2024, false, null, "Camera"),
+            MediaStub(2L, "/p/2.jpg", "uri/2", nov2024, nov2024, false, null, "Camera"),
+            MediaStub(3L, "/p/3.jpg", "uri/3", dec2023, dec2023, false, null, "Camera")
+        )
+
+        val timeline = NativeTimelineRepository.transformStubs(
+            stubs = stubs,
+            sortOrder = SortOrder.NewToOld,
+            uriResolver = fakeUriResolver,
+            groupBy = TimelineGroupBy.Year
+        )
+
+        val headers = timeline.filterIsInstance<NativeTimelineItem.Header>()
+        assertEquals(2, headers.size)
+        assertEquals(GalleryViewModel.formatGroupHeader(jan2024, TimelineGroupBy.Year), headers[0].title)
+        assertEquals(GalleryViewModel.formatGroupHeader(dec2023, TimelineGroupBy.Year), headers[1].title)
+        assertEquals(jan2024, headers[0].timestamp)
+        assertEquals(dec2023, headers[1].timestamp)
+    }
+
+    @Test
+    fun immersiveViewDoesNotInsertDateHeaders() {
+        val newer = java.time.Instant.parse("2024-02-02T12:00:00Z").epochSecond
+        val older = java.time.Instant.parse("2024-01-02T12:00:00Z").epochSecond
+        val stubs = listOf(
+            MediaStub(1L, "/p/1.jpg", "uri/1", newer, newer, false, null, "Camera"),
+            MediaStub(2L, "/p/2.jpg", "uri/2", older, older, false, null, "Camera")
+        )
+
+        val timeline = NativeTimelineRepository.transformStubs(
+            stubs = stubs,
+            sortOrder = SortOrder.NewToOld,
+            viewMode = com.inferno.gallery.ui.ViewMode.Immersive,
+            uriResolver = fakeUriResolver
+        )
+
+        assertEquals(2, timeline.size)
+        assertTrue(timeline.all { it is NativeTimelineItem.Media })
+    }
+
+    @Test
     fun testBenchmark50kItemsProcessesUnder50msAndConsumesApprox2_5MB() {
         // Prepare 50,000 stubs across 200 calendar days
         val itemCount = 50_000
