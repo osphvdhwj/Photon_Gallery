@@ -679,6 +679,7 @@ fun ExifDetailsSheet(
     var isStripping by remember { mutableStateOf(false) }
     var localExifData by remember(exifData) { mutableStateOf(exifData) }
     var revealInvisiblePath by remember(galleryItem.path) { mutableStateOf(false) }
+    var revealInvisibleFileName by remember(galleryItem.name) { mutableStateOf(false) }
 
     val settingsRepo = remember { com.inferno.gallery.data.SettingsRepository.getInstance(context) }
     val stripActionPreference by settingsRepo.exifStripActionFlow.collectAsState(initial = ExifStripAction.ASK_EVERY_TIME)
@@ -864,8 +865,14 @@ fun ExifDetailsSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = galleryItem.name,
-                            style = MaterialTheme.typography.bodySmall,
+                            text = if (revealInvisibleFileName) {
+                                revealInvisiblePathCharacters(galleryItem.name)
+                            } else {
+                                galleryItem.name
+                            },
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = if (revealInvisibleFileName) FontFamily.Monospace else FontFamily.Default
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -876,6 +883,18 @@ fun ExifDetailsSheet(
                                     copyFieldValue(resources.getString(R.string.exif_details_title), galleryItem.name)
                                 }
                         )
+                        TextButton(
+                            onClick = { revealInvisibleFileName = !revealInvisibleFileName },
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (revealInvisibleFileName) R.string.exif_hide_invisible_chars
+                                    else R.string.exif_reveal_invisible_chars
+                                ),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
                         if (isHdr) {
                             Surface(
                                 shape = ShapeFull,
