@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -74,6 +76,8 @@ import com.inferno.gallery.ui.theme.ShapeFull
 import com.inferno.gallery.ui.utils.pressScale
 import java.text.NumberFormat
 
+private enum class PlacesSortMode { MOST_PHOTOS, NAME, FEWEST_PHOTOS }
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PlacesListScreen(
@@ -86,7 +90,8 @@ fun PlacesListScreen(
     val gpsScanState by viewModel.gpsScanState.collectAsState()
     val haptic = LocalHapticFeedback.current
     val numberFormat = remember { NumberFormat.getIntegerInstance() }
-    var sortAlphabetical by remember { mutableStateOf(false) }
+    var sortMode by remember { mutableStateOf(PlacesSortMode.MOST_PHOTOS) }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
 
     // Ensure geotagged data is loaded and scanned on entry so Places is never stuck empty
     LaunchedEffect(Unit) {
@@ -96,9 +101,16 @@ fun PlacesListScreen(
         }
     }
 
-    val sortedPlaces = remember(placesClusters, sortAlphabetical) {
-        if (sortAlphabetical) placesClusters.sortedBy { it.bucketName.lowercase() }
-        else placesClusters.sortedByDescending { it.itemCount }
+    val sortedPlaces = remember(placesClusters, sortMode) {
+        when (sortMode) {
+            PlacesSortMode.MOST_PHOTOS -> placesClusters.sortedWith(
+                compareByDescending<BucketInfo> { it.itemCount }.thenBy { it.bucketName.lowercase() }
+            )
+            PlacesSortMode.NAME -> placesClusters.sortedBy { it.bucketName.lowercase() }
+            PlacesSortMode.FEWEST_PHOTOS -> placesClusters.sortedWith(
+                compareBy<BucketInfo> { it.itemCount }.thenBy { it.bucketName.lowercase() }
+            )
+        }
     }
     val scanState = gpsScanState as? GalleryViewModel.GpsScanState.Scanning
     val isScanning = scanState != null
@@ -419,31 +431,76 @@ fun PlacesListScreen(
                                 color = MaterialTheme.colorScheme.primary
                             )
 
-                            Surface(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    sortAlphabetical = !sortAlphabetical
-                                },
-                                shape = ShapeFull,
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                contentColor = MaterialTheme.colorScheme.onSurface
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            Box {
+                                Surface(
+                                    onClick = { sortMenuExpanded = true },
+                                    shape = ShapeFull,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    contentColor = MaterialTheme.colorScheme.onSurface
                                 ) {
-                                    Icon(
-                                        imageVector = ImageVector.vectorResource(R.drawable.ic_ms_sort),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(15.dp)
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = ImageVector.vectorResource(R.drawable.ic_ms_sort),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(
+                                                when (sortMode) {
+                                                    PlacesSortMode.MOST_PHOTOS -> R.string.places_sort_most_short
+                                                    PlacesSortMode.NAME -> R.string.places_sort_az
+                                                    PlacesSortMode.FEWEST_PHOTOS -> R.string.places_sort_fewest_short
+                                                }
+                                            ),
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium)
+                                        )
+                                        Icon(
+                                            imageVector = ImageVector.vectorResource(R.drawable.ic_ms_expand_more),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                                DropdownMenu(
+                                    expanded = sortMenuExpanded,
+                                    onDismissRequest = { sortMenuExpanded = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.places_sort_most)) },
+                                        trailingIcon = {
+                                            if (sortMode == PlacesSortMode.MOST_PHOTOS) Text("✓")
+                                        },
+                                        onClick = {
+                                            sortMode = PlacesSortMode.MOST_PHOTOS
+                                            sortMenuExpanded = false
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
                                     )
-                                    Text(
-                                        text = stringResource(
-                                            if (sortAlphabetical) R.string.places_sort_az
-                                            else R.string.places_sort_most_short
-                                        ),
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium)
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.places_sort_az)) },
+                                        trailingIcon = {
+                                            if (sortMode == PlacesSortMode.NAME) Text("✓")
+                                        },
+                                        onClick = {
+                                            sortMode = PlacesSortMode.NAME
+                                            sortMenuExpanded = false
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.places_sort_fewest)) },
+                                        trailingIcon = {
+                                            if (sortMode == PlacesSortMode.FEWEST_PHOTOS) Text("✓")
+                                        },
+                                        onClick = {
+                                            sortMode = PlacesSortMode.FEWEST_PHOTOS
+                                            sortMenuExpanded = false
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
                                     )
                                 }
                             }
