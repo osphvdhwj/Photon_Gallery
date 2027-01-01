@@ -39,7 +39,7 @@ fun NamePersonDialog(
     onDismissRequest: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
-    var nameText by remember { mutableStateOf(initialName ?: "") }
+    var nameText by remember(initialName) { mutableStateOf(initialName ?: "") }
     val focusRequester = remember { FocusRequester() }
     val haptic = LocalHapticFeedback.current
 
