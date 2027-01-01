@@ -215,10 +215,17 @@ fun MainAppLayout(
     val showVideosInDock by viewModel.showVideosInDock.collectAsState()
     val pillLabelMode by viewModel.pillLabelMode.collectAsState()
     val defaultStartupTab by settingsViewModel.defaultStartupTab.collectAsState()
-    val initialStartDestination = remember {
-        SettingsRepository.sanitizeStartupTab(defaultStartupTab, showVideosInDock)
+    val settingsLoading by settingsViewModel.isLoading.collectAsState()
+    // Wait for DataStore-backed startup preferences before creating the nested graph.
+    // defaultStartupTabFlow already sanitizes the saved tab against the persisted video-dock setting.
+    val initialStartDestination = remember(settingsLoading) {
+        if (settingsLoading) "photos" else SettingsRepository.sanitizeStartupTab(defaultStartupTab)
     }
-    val nestedNavController = rememberNavController()
+    // Recreate the controller once when startup preferences finish loading so NavHost
+    // receives the actual saved start destination, not the temporary default.
+    val nestedNavController = androidx.compose.runtime.key(initialStartDestination) {
+        rememberNavController()
+    }
 
     var showMenu by remember { mutableStateOf(false) }
     var showCreateAlbumDialog by remember { mutableStateOf(false) }
