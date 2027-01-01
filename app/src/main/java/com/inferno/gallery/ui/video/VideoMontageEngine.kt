@@ -528,6 +528,21 @@ object VideoMontageEngine {
     }
 }
 
+internal object MontageFadeMath {
+    fun alphaAt(timeMs: Long, durationMs: Long, fadeDurationMs: Long): Int {
+        if (durationMs <= 0L || fadeDurationMs <= 0L) return 0
+        val time = timeMs.coerceIn(0L, durationMs)
+        val fade = minOf(fadeDurationMs, durationMs / 2L)
+        if (fade <= 0L) return 0
+        val fadeIn = if (time < fade) 1f - time.toFloat() / fade.toFloat() else 0f
+        val fadeOutStart = durationMs - fade
+        val fadeOut = if (time > fadeOutStart) {
+            (time - fadeOutStart).toFloat() / fade.toFloat()
+        } else 0f
+        return (maxOf(fadeIn, fadeOut).coerceIn(0f, 1f) * 255f).roundToInt()
+    }
+}
+
 @OptIn(UnstableApi::class)
 private class MontageFadeOverlay(
     width: Int,
@@ -542,15 +557,7 @@ private class MontageFadeOverlay(
 
     override fun getBitmap(presentationTimeUs: Long): Bitmap {
         val timeMs = (presentationTimeUs / 1_000L).coerceAtLeast(0L)
-        val fadeMs = minOf(fadeDurationMs.coerceAtLeast(0L), durationMs / 2L)
-        val fadeInAlpha = if (fadeMs > 0L && timeMs < fadeMs) {
-            1f - timeMs.toFloat() / fadeMs.toFloat()
-        } else 0f
-        val fadeOutStart = (durationMs - fadeMs).coerceAtLeast(0L)
-        val fadeOutAlpha = if (fadeMs > 0L && timeMs > fadeOutStart) {
-            (timeMs - fadeOutStart).toFloat() / fadeMs.toFloat()
-        } else 0f
-        val alpha = (maxOf(fadeInAlpha, fadeOutAlpha).coerceIn(0f, 1f) * 255f).roundToInt()
+        val alpha = MontageFadeMath.alphaAt(timeMs, durationMs, fadeDurationMs)
         bitmap.eraseColor(Color.argb(alpha, 0, 0, 0))
         return bitmap
     }
