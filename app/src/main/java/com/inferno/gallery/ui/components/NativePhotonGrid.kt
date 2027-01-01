@@ -1474,8 +1474,6 @@ private class MediaViewHolder(
             else R.string.media_item_accessibility_photo,
             accessibleName
         )
-        itemView.isSelected = isSelected
-
         updateSelection(isSelected)
         updateFavorite(isFavorite)
         updateCloudBadge(cloudBadgeState)
@@ -1549,6 +1547,8 @@ private class MediaViewHolder(
     }
 
     fun updateSelection(isSelected: Boolean) {
+        // Keep the native selected state in sync for TalkBack, including payload-only updates.
+        itemView.isSelected = isSelected
         val targetBadgeVis = if (isSelected) View.VISIBLE else View.GONE
         if (components.selectionBadge.visibility != targetBadgeVis) {
             components.selectionBadge.visibility = targetBadgeVis
