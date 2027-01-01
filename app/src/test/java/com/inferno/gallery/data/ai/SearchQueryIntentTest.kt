@@ -12,6 +12,9 @@ class SearchQueryIntentTest {
         assertEquals(2, SearchQueryIntent.parse("photos of 2 girls").requestedPersonCount)
         assertEquals(4, SearchQueryIntent.parse("find 4 faces").requestedPersonCount)
         assertEquals(3, SearchQueryIntent.parse("show three girls in anime art").requestedPersonCount)
+        assertEquals(3, SearchQueryIntent.parse("show 3 anime girls wearing white school uniforms").requestedPersonCount)
+        assertEquals(2, SearchQueryIntent.parse("find two beautiful young women").requestedPersonCount)
+        assertEquals(4, SearchQueryIntent.parse("four anime characters").requestedPersonCount)
         assertEquals(12, SearchQueryIntent.parse("twelve people at a concert").requestedPersonCount)
     }
 
