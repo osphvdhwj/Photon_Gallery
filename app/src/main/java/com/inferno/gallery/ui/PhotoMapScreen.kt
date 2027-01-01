@@ -203,6 +203,7 @@ fun PhotoMapScreen(
             // Theme-aware default map style (0=Standard, 1=Terrain, 2=Dark)
             val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
             var mapStyle by remember(isDarkSurface) { mutableIntStateOf(if (isDarkSurface) 2 else 0) }
+            var isMapStyleMenuExpanded by remember { mutableStateOf(false) }
             val darkTileSource = remember {
                 org.osmdroid.tileprovider.tilesource.XYTileSource(
                     "CartoDB_Dark", 0, 19, 256, ".png",
@@ -893,40 +894,76 @@ fun PhotoMapScreen(
                             }
                         }
 
-                        // Map style toggle pill moved cleanly to top-right
-                        Surface(
-                            onClick = { mapStyle = (mapStyle + 1) % 3 },
-                            shape = com.inferno.gallery.ui.theme.ShapeFull,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            contentColor = MaterialTheme.colorScheme.primary,
-                            border = chipBorder,
-                            modifier = Modifier.height(42.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        // Explicit map layer choices are easier to discover than cycling styles.
+                        Box {
+                            Surface(
+                                onClick = { isMapStyleMenuExpanded = true },
+                                shape = com.inferno.gallery.ui.theme.ShapeFull,
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                contentColor = MaterialTheme.colorScheme.primary,
+                                border = chipBorder,
+                                modifier = Modifier.height(42.dp)
                             ) {
-                                Icon(
-                                    imageVector = ImageVector.vectorResource(
-                                        when (mapStyle) {
-                                            1 -> R.drawable.ic_ms_terrain
-                                            2 -> R.drawable.ic_ms_dark_mode
-                                            else -> R.drawable.ic_ms_map
-                                        }
-                                    ),
-                                    contentDescription = stringResource(R.string.cd_map_style),
-                                    modifier = Modifier.size(17.dp)
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = ImageVector.vectorResource(
+                                            when (mapStyle) {
+                                                1 -> R.drawable.ic_ms_terrain
+                                                2 -> R.drawable.ic_ms_dark_mode
+                                                else -> R.drawable.ic_ms_map
+                                            }
+                                        ),
+                                        contentDescription = stringResource(R.string.cd_map_style),
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            when (mapStyle) {
+                                                1 -> R.string.map_style_topo_short
+                                                2 -> R.string.map_style_dark
+                                                else -> R.string.map_style_standard_short
+                                            }
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium)
+                                    )
+                                    Icon(
+                                        imageVector = ImageVector.vectorResource(R.drawable.ic_ms_keyboard_arrow_down),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                            DropdownMenu(
+                                expanded = isMapStyleMenuExpanded,
+                                onDismissRequest = { isMapStyleMenuExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.map_style_standard)) },
+                                    trailingIcon = { if (mapStyle == 0) Text("✓") },
+                                    onClick = {
+                                        mapStyle = 0
+                                        isMapStyleMenuExpanded = false
+                                    }
                                 )
-                                Text(
-                                    text = stringResource(
-                                        when (mapStyle) {
-                                            1 -> R.string.map_style_topo_short
-                                            2 -> R.string.map_style_dark
-                                            else -> R.string.map_style_standard_short
-                                        }
-                                    ),
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium)
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.map_style_topo)) },
+                                    trailingIcon = { if (mapStyle == 1) Text("✓") },
+                                    onClick = {
+                                        mapStyle = 1
+                                        isMapStyleMenuExpanded = false
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.map_style_dark)) },
+                                    trailingIcon = { if (mapStyle == 2) Text("✓") },
+                                    onClick = {
+                                        mapStyle = 2
+                                        isMapStyleMenuExpanded = false
+                                    }
                                 )
                             }
                         }
