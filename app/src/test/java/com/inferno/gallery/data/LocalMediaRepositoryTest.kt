@@ -275,9 +275,13 @@ class LocalMediaRepositoryTest {
     fun `buildMediaSyncSelection includes trashed rows for all-media sync`() {
         val allSelection = LocalMediaRepository.buildMediaSyncSelection(null)
         org.junit.Assert.assertTrue(allSelection != null && allSelection.contains(MediaStore.MediaColumns.IS_TRASHED))
+        org.junit.Assert.assertTrue(allSelection != null && allSelection.contains(MediaStore.MediaColumns.MIME_TYPE))
+        org.junit.Assert.assertTrue(allSelection != null && allSelection.contains("image/%"))
+        org.junit.Assert.assertTrue(allSelection != null && allSelection.contains("video/%"))
         assertNull(LocalMediaRepository.buildMediaSyncSelection("Trash"))
         val folderSelection = LocalMediaRepository.buildMediaSyncSelection("Camera")
         org.junit.Assert.assertTrue(folderSelection != null && !folderSelection.contains(MediaStore.MediaColumns.IS_TRASHED))
+        org.junit.Assert.assertTrue(folderSelection != null && folderSelection.contains(MediaStore.MediaColumns.MIME_TYPE))
     }
 
     @Test
