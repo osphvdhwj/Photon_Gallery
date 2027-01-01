@@ -576,4 +576,14 @@ Neue Gesichter können erst nach erneutem Download erkannt werden. Vorhandene Pe
     <string name="indexing_channel_name">Indexierungsfortschritt</string>
     <string name="indexing_channel_desc">Zeigt den Fortschritt beim Indexieren von Fotos</string>
     <string name="indexing_progress">Medien werden indexiert: %1$d / %2$d</string>
+    <string name="layout_filmstrip">Filmstreifen</string>
+    <string name="setting_viewer_filmstrip_sub">Eine Miniaturleiste unten im Viewer anzeigen, um schnell zwischen Fotos und Videos zu wechseln.</string>
+    <string name="viewer_scan_codes">QR- und Barcode-Links scannen</string>
+    <string name="viewer_scanning_codes">Codes werden gescannt…</string>
+    <string name="viewer_scan_failed">Dieses Bild konnte nicht gescannt werden</string>
+    <string name="viewer_scan_no_links">Keine QR- oder Barcode-Links gefunden</string>
+    <string name="viewer_detected_links_title">Gefundene Links</string>
+    <string name="viewer_detected_links_description">Wähle einen Link aus, um ihn in der passenden App zu öffnen.</string>
+    <string name="viewer_link_no_handler">Keine App kann diesen Link öffnen</string>
+    <string name="viewer_current_item">%1$s, aktuelles Element</string>
 </resources>
