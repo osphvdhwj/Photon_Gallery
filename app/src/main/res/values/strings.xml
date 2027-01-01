@@ -2052,6 +2052,8 @@ You will not be able to scan new photos for text until you download them again. 
     <string name="toast_items_perm_deleted_one">1 item permanently deleted</string>
     <string name="toast_items_perm_deleted_many">%1$d items permanently deleted</string>
     <string name="media_default_name">Media</string>
+    <string name="media_item_accessibility_photo">Photo: %1$s</string>
+    <string name="media_item_accessibility_video">Video: %1$s</string>
     <string name="toast_renamed_to">Renamed to %1$s</string>
     <string name="toast_rename_no_rows">Failed to rename: 0 rows updated</string>
     <string name="toast_error_renaming">Error renaming: %1$s</string>
