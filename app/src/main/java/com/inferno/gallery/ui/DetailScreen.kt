@@ -186,6 +186,7 @@ import com.inferno.gallery.data.PhotoSphereHelper
 import com.inferno.gallery.data.MotionPhotoHelper
 import com.inferno.gallery.data.MotionPhotoInfo
 import com.inferno.gallery.ui.components.MotionPhotoPlayerOverlay
+import com.inferno.gallery.ui.components.PhotoSphereViewerDialog
 import com.inferno.gallery.ui.components.FloatingTipCard
 import com.inferno.gallery.ui.utils.resolveDisplayDateSeconds
 import androidx.activity.compose.BackHandler
@@ -1638,11 +1639,21 @@ fun DetailScreen(
         )
     }
 
+    if (showPhotoSphereViewer) {
+        currentItem?.let { item ->
+            PhotoSphereViewerDialog(
+                uri = item.uri,
+                onDismiss = { showPhotoSphereViewer = false }
+            )
+        }
+    }
+
     var currentExif by remember { mutableStateOf<DetailedExifData?>(null) }
     
     var motionPhotoInfo by remember { mutableStateOf<MotionPhotoInfo?>(null) }
     var extractedMotionVideo by remember { mutableStateOf<java.io.File?>(null) }
     var isPhotoSphere by remember { mutableStateOf(false) }
+    var showPhotoSphereViewer by remember { mutableStateOf(false) }
 
     androidx.compose.runtime.LaunchedEffect(currentItem) {
         isMotionPlaying = false
@@ -1650,6 +1661,7 @@ fun DetailScreen(
         extractedMotionVideo = null
         motionPhotoInfo = null
         isPhotoSphere = false
+        showPhotoSphereViewer = false
         if (currentItem != null && !currentItem.isVideo) {
             val sphereDetected = withContext(Dispatchers.IO) {
                 PhotoSphereHelper.isPhotoSphere(context, currentItem.path, currentItem.uri.toString())
@@ -3423,11 +3435,12 @@ fun DetailScreen(
                             else -> null
                         }
 
-                        Box(
+                        Column(
                             modifier = Modifier
                                 .align(Alignment.Center)
                                 .padding(horizontal = if (showTopTextIcon) 96.dp else 54.dp),
-                            contentAlignment = Alignment.Center
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Surface(
                                 onClick = { showInfoCard = true },
@@ -3486,6 +3499,31 @@ fun DetailScreen(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
+                                    }
+                                }
+                            }
+                            if (isPhotoSphere) {
+                                Surface(
+                                    onClick = { showPhotoSphereViewer = true },
+                                    shape = ShapeFull,
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.94f),
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = ImageVector.vectorResource(R.drawable.ic_ms_360),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.photo_sphere_open_viewer),
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
                                     }
                                 }
                             }
