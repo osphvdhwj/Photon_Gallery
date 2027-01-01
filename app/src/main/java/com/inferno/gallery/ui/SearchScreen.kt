@@ -47,6 +47,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -1117,7 +1118,7 @@ private fun SearchResultsList(
                         .fillMaxWidth()
                         .padding(bottom = 8.dp)
                 ) {
-                    items(categories, key = { it.key }) { cat ->
+                    itemsIndexed(categories, key = { index, category -> "search_category_${category.key}_$index" }) { _, cat ->
                         val isSelected = selectedFilter == cat.key
                         val containerColor = if (isSelected) {
                             MaterialTheme.colorScheme.secondaryContainer
