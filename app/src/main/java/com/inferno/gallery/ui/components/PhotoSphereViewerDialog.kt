@@ -25,6 +25,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.graphics.createBitmap
 import com.inferno.gallery.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -56,17 +57,18 @@ fun PhotoSphereViewerDialog(
     uri: Uri,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
     var loadFailed by remember(uri) { mutableStateOf(false) }
+    var glView by remember(uri) { mutableStateOf<PhotoSphereGLView?>(null) }
 
     LaunchedEffect(uri) {
         val decoded = withContext(Dispatchers.IO) {
             runCatching {
-                val source = ImageDecoder.createSource(
-                    androidx.compose.ui.platform.LocalContext.current.contentResolver,
-                    uri
-                )
-                ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
+                val source = ImageDecoder.createSource(context.contentResolver, uri)
+                ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    val sample = (maxOf(info.size.width, info.size.height) / 4096).coerceAtLeast(1)
+                    decoder.setTargetSampleSize(sample)
                     decoder.isMutableRequired = false
                     decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                 }
@@ -89,8 +91,14 @@ fun PhotoSphereViewerDialog(
                 val image = bitmap
                 if (image != null) {
                     AndroidView(
-                        factory = { context -> PhotoSphereGLView(context).apply { setBitmap(image) } },
-                        update = { it.setBitmap(image) },
+                        factory = { viewContext -> PhotoSphereGLView(viewContext).also { view ->
+                            glView = view
+                            view.setBitmap(image)
+                        } },
+                        update = { view ->
+                            glView = view
+                            view.setBitmap(image)
+                        },
                         modifier = Modifier.fillMaxSize()
                     )
                 } else if (!loadFailed) {
@@ -117,7 +125,7 @@ fun PhotoSphereViewerDialog(
                 ) {
                     IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_ms_arrow_back),
                             contentDescription = stringResource(R.string.action_close),
                             tint = Color.White
                         )
@@ -141,6 +149,11 @@ fun PhotoSphereViewerDialog(
                 )
             }
         }
+    }
+
+    DisposableEffect(glView) {
+        glView?.onResume()
+        onDispose { glView?.onPause() }
     }
 }
 
@@ -229,6 +242,7 @@ private class PhotoSphereRenderer : GLSurfaceView.Renderer {
     @Volatile private var yaw = 0f
     @Volatile private var pitch = 0f
     @Volatile private var fieldOfView = 72f
+    private var surfaceRatio = 1f
 
     init {
         val mesh = buildSphereMesh(72, 48)
@@ -256,6 +270,7 @@ private class PhotoSphereRenderer : GLSurfaceView.Renderer {
         val safeHeight = height.coerceAtLeast(1)
         GLES20.glViewport(0, 0, safeWidth, safeHeight)
         val ratio = safeWidth.toFloat() / safeHeight
+        surfaceRatio = ratio
         val near = 0.05f
         val top = (near * kotlin.math.tan(Math.toRadians(fieldOfView.toDouble() / 2.0))).toFloat()
         val right = top * ratio
@@ -293,10 +308,9 @@ private class PhotoSphereRenderer : GLSurfaceView.Renderer {
 
     fun adjustFieldOfView(factor: Float) {
         fieldOfView = (fieldOfView * factor).coerceIn(28f, 100f)
-        val ratio = 1f
         val near = 0.05f
         val top = (near * kotlin.math.tan(Math.toRadians(fieldOfView.toDouble() / 2.0))).toFloat()
-        val right = top * ratio
+        val right = top * surfaceRatio
         // Rebuilt with the actual viewport aspect on the next surface change.
         android.opengl.Matrix.frustumM(projection, 0, -right, right, -top, top, near, 20f)
     }
