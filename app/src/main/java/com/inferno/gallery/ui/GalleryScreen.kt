@@ -213,19 +213,16 @@ fun GalleryScreen(
     }
 
     val timelineSnapshot by viewModel.nativeTimelineSnapshot.collectAsState()
-    val scopedTimelineItems = remember(bucketName) {
-        mutableStateOf(
-            if (timelineSnapshot.isLoaded && timelineSnapshot.bucket == bucketName) {
-                timelineSnapshot.items
-            } else {
-                viewModel.getCachedTimelineItems(bucketName)
-            }
-        )
+    // Derive the visible bucket snapshot directly from the current repository state.
+    // Avoid writing Compose state during composition: doing so can schedule redundant
+    // recompositions and briefly expose a stale bucket snapshot after navigation.
+    val nativeTimelineItemsRaw = remember(bucketName, timelineSnapshot) {
+        if (timelineSnapshot.isLoaded && timelineSnapshot.bucket == bucketName) {
+            timelineSnapshot.items
+        } else {
+            viewModel.getCachedTimelineItems(bucketName)
+        }
     }
-    if (timelineSnapshot.isLoaded && timelineSnapshot.bucket == bucketName) {
-        scopedTimelineItems.value = timelineSnapshot.items
-    }
-    val nativeTimelineItemsRaw = scopedTimelineItems.value
     val photoStacksEnabled by viewModel.photoStacksEnabled.collectAsState()
     val photoStackIndex by viewModel.photoStackIndex.collectAsState()
     val nativeTimelineItems = remember(nativeTimelineItemsRaw, photoStacksEnabled, photoStackIndex, bucketName, selectedFilterIndex) {
