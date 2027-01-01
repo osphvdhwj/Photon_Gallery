@@ -152,15 +152,15 @@ object DatabaseProvider {
 
         val MIGRATION_8_9 = object : androidx.room.migration.Migration(8, 9) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE core_media ADD COLUMN pHash INTEGER")
-                db.execSQL("ALTER TABLE core_media ADD COLUMN latitude REAL")
-                db.execSQL("ALTER TABLE core_media ADD COLUMN longitude REAL")
+                addColumnIfMissing(db, "core_media", "pHash", "INTEGER")
+                addColumnIfMissing(db, "core_media", "latitude", "REAL")
+                addColumnIfMissing(db, "core_media", "longitude", "REAL")
             }
         }
 
         val MIGRATION_9_10 = object : androidx.room.migration.Migration(9, 10) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE core_media ADD COLUMN fileHash TEXT")
+                addColumnIfMissing(db, "core_media", "fileHash", "TEXT")
                 // Reset pHash so dHash is recomputed (aHash -> dHash algorithm change)
                 db.execSQL("UPDATE core_media SET pHash = NULL")
             }
@@ -168,8 +168,8 @@ object DatabaseProvider {
 
         val MIGRATION_10_11 = object : androidx.room.migration.Migration(10, 11) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE media_embeddings ADD COLUMN dateModified INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("ALTER TABLE media_embeddings ADD COLUMN size INTEGER NOT NULL DEFAULT 0")
+                addColumnIfMissing(db, "media_embeddings", "dateModified", "INTEGER NOT NULL DEFAULT 0")
+                addColumnIfMissing(db, "media_embeddings", "size", "INTEGER NOT NULL DEFAULT 0")
             }
         }
 
