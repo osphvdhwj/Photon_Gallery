@@ -1459,7 +1459,7 @@ fun VideoTrimmerScreen(
                                     FilledIconButton(
                                         onClick = { togglePlayPause() },
                                         shape = CircleShape,
-                                        modifier = Modifier.size(44.dp),
+                                        modifier = Modifier.size(48.dp),
                                         colors = IconButtonDefaults.filledIconButtonColors(
                                             containerColor = MaterialTheme.colorScheme.primary,
                                             contentColor = MaterialTheme.colorScheme.onPrimary
@@ -1514,7 +1514,7 @@ fun VideoTrimmerScreen(
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         },
                                         shape = CircleShape,
-                                        modifier = Modifier.size(40.dp),
+                                        modifier = Modifier.size(48.dp),
                                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                                             containerColor = if (muteAudio) MaterialTheme.colorScheme.errorContainer
                                             else MaterialTheme.colorScheme.surfaceContainerHighest,
