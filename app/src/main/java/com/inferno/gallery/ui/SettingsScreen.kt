@@ -1766,7 +1766,7 @@ fun SettingsScreen(
                                                             contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                                             modifier = Modifier
                                                                 .weight(1f)
-                                                                .height(40.dp)
+                                                                .heightIn(min = 48.dp)
                                                                 .clip(RoundedCornerShape(12.dp))
                                                                 .pressScale()
                                                                 .clickable {
@@ -1847,7 +1847,7 @@ fun SettingsScreen(
                                                         contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                                         modifier = Modifier
                                                             .weight(1f)
-                                                            .height(36.dp)
+                                                            .heightIn(min = 48.dp)
                                                             .clip(chipShape)
                                                             .pressScale()
                                                             .clickable {
@@ -1981,7 +1981,7 @@ fun SettingsScreen(
                                                         contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                                         modifier = Modifier
                                                             .weight(1f)
-                                                            .height(34.dp)
+                                                            .heightIn(min = 48.dp)
                                                             .clip(chipShape)
                                                             .pressScale()
                                                             .clickable {
