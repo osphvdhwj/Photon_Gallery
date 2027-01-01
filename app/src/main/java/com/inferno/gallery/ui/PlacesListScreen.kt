@@ -114,7 +114,7 @@ fun PlacesListScreen(
     // Ensure geotagged data is loaded and scanned on entry so Places is never stuck empty
     LaunchedEffect(Unit) {
         viewModel.loadGeotaggedMedia()
-        if (placesClusters.isEmpty() && gpsScanState !is GalleryViewModel.GpsScanState.Scanning) {
+        if (placesClusters.isEmpty() && gpsScanState is GalleryViewModel.GpsScanState.Idle) {
             viewModel.scanGpsMetadata()
         }
     }
@@ -249,42 +249,42 @@ fun PlacesListScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
-                        FilledTonalIconButton(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.scanGpsMetadata()
-                            },
-                            enabled = !isScanning,
-                            shape = CircleShape,
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = if (isScanning) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                },
-                                contentColor = if (isScanning) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                }
-                            ),
-                            modifier = Modifier
-                                .padding(end = 10.dp)
-                                .size(40.dp)
-                        ) {
-                            if (isScanning) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
+                    }
+                    FilledTonalIconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.scanGpsMetadata()
+                        },
+                        enabled = !isScanning,
+                        shape = CircleShape,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = if (isScanning) {
+                                MaterialTheme.colorScheme.primaryContainer
                             } else {
-                                Icon(
-                                    imageVector = ImageVector.vectorResource(R.drawable.ic_ms_refresh),
-                                    contentDescription = stringResource(R.string.places_rescan_cd),
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            contentColor = if (isScanning) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
                             }
+                        ),
+                        modifier = Modifier
+                            .padding(end = 10.dp)
+                            .size(40.dp)
+                    ) {
+                        if (isScanning) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        } else {
+                            Icon(
+                                imageVector = ImageVector.vectorResource(R.drawable.ic_ms_refresh),
+                                contentDescription = stringResource(R.string.places_rescan_cd),
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
                 },
