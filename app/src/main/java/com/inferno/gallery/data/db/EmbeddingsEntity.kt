@@ -267,6 +267,16 @@ interface Gemma2EmbeddingDao {
     @Query("SELECT COUNT(*) FROM media_embeddings_gemma2")
     fun observeIndexedCount(): kotlinx.coroutines.flow.Flow<Int>
 
+    @Query("DELETE FROM media_embeddings_gemma2 WHERE mediaId IN (:mediaIds)")
+    suspend fun deleteEmbeddingsByMediaIds(mediaIds: List<Long>)
+
+    @Transaction
+    suspend fun deleteEmbeddingsByMediaIdsChunked(mediaIds: List<Long>) {
+        mediaIds.distinct().chunked(500).forEach { chunk ->
+            deleteEmbeddingsByMediaIds(chunk)
+        }
+    }
+
     @Query("DELETE FROM media_embeddings_gemma2")
     suspend fun deleteAll()
 }
