@@ -260,6 +260,9 @@ class NativeTimelineRepository(
             _groupBy.value != groupBy ||
             _excludedFolders.value != excluded ||
             _excludedPathRules.value != excludedPaths ||
+            _favIds.value != favIds ||
+            _ftsIds.value != ftsIds ||
+            _smartIds.value != smartIds ||
             _albumMediaFilter.value != albumMediaFilter ||
             _homepageAlbums.value != homepageAlbums) {
             bucketCache.clear()
