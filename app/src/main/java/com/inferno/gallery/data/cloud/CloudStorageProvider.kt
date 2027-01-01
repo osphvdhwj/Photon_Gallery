@@ -28,6 +28,16 @@ enum class CloudProviderType(
         serverPreviewToggleSubtitle = "Fetch uncropped WebP/JPEG thumbnails from Copyparty (?th=fw); falls back to on-device WebP",
         serverUrlPlaceholder = "https://files.example.com",
         supportsSelfSignedCerts = true
+    ),
+    WEBDAV(
+        storageKey = "webdav",
+        displayName = "Generic WebDAV",
+        protocolLabel = "HTTPS / WebDAV",
+        supportsServerPreviews = false,
+        serverPreviewToggleTitle = "Server previews unavailable",
+        serverPreviewToggleSubtitle = "Generic WebDAV servers use local preview generation",
+        serverUrlPlaceholder = "https://dav.example.com/remote.php/dav/files/user/",
+        supportsSelfSignedCerts = true
     );
 
     val fullLabel: String
