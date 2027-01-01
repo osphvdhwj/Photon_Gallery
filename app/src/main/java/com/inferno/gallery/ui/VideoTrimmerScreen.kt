@@ -579,6 +579,57 @@ fun VideoTrimmerScreen(
         }
     }
 
+    fun launchSplit() {
+        val splitPoint = currentPosMs
+        if (isTrimming || durationMs <= 0L ||
+            splitPoint <= startMs + 500L || splitPoint >= endMs - 500L
+        ) return
+
+        exoPlayer.pause()
+        isTrimming = true
+        trimProgress = 0f
+        trimJob = coroutineScope.launch {
+            val result = try {
+                VideoTrimEngine.splitVideo(
+                    context = context,
+                    sourceUri = videoUri,
+                    startMs = startMs,
+                    splitAtMs = splitPoint,
+                    endMs = endMs,
+                    muteAudio = muteAudio,
+                    speed = playbackSpeed,
+                    rotationDegreesCw = rotationDegreesCw,
+                    straightenDegrees = straightenDegrees,
+                    flipHorizontal = flipHorizontal,
+                    flipVertical = flipVertical,
+                    resolution = selectedResolution,
+                    sourceWidth = sourceWidth,
+                    sourceHeight = sourceHeight,
+                    crop = cropRect,
+                    colorAdjustments = colorAdjustments,
+                    audioVolume = audioVolume,
+                    overlayText = overlayText.takeIf { it.isNotBlank() },
+                    originalDisplayName = originalName,
+                    onProgress = { progress -> trimProgress = progress }
+                )
+            } catch (ce: CancellationException) {
+                isTrimming = false
+                return@launch
+            }
+            isTrimming = false
+            result.onSuccess { parts ->
+                parts.forEach { onSaved(it, false) }
+                Toast.makeText(context, "Saved both split clips", Toast.LENGTH_LONG).show()
+            }.onFailure { error ->
+                Toast.makeText(
+                    context,
+                    "Split failed: ${error.localizedMessage ?: resources.getString(R.string.err_unknown)}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
     // Android 11+ write permission flow for "Replace Original"
     val overwritePermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
@@ -1212,6 +1263,14 @@ fun VideoTrimmerScreen(
                                             seekPreview(next, exact = true)
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         }
+                                    )
+
+                                    CompactActionChip(
+                                        label = "Split at playhead",
+                                        enabled = durationMs > 0L && !isTrimming &&
+                                            currentPosMs > startMs + 500L &&
+                                            currentPosMs < endMs - 500L,
+                                        onClick = { launchSplit() }
                                     )
 
                                     // Mute / Sound toggle
