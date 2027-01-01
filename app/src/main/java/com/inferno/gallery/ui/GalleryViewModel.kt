@@ -697,6 +697,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
 
     override fun onCleared() {
         super.onCleared()
+        nativeTimelineRepository.close()
         getApplication<Application>().contentResolver.unregisterContentObserver(mediaStoreObserver)
         mediaStoreChangeChannel.close()
         observerThread.quitSafely()
