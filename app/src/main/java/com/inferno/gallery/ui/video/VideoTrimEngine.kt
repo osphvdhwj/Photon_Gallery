@@ -667,8 +667,10 @@ object VideoTrimEngine {
         var drawingOverlay: Bitmap? = null
         return try {
             if (drawingStrokes.isNotEmpty() && sourceWidth > 0 && sourceHeight > 0) {
-                drawingOverlay = withContext(Dispatchers.Default) {
-                    createDrawingOverlayBitmap(drawingStrokes, sourceWidth, sourceHeight)
+                // Assign inside the dispatched block so finally can still recycle the bitmap if
+                // cancellation races with the return from withContext.
+                withContext(Dispatchers.Default) {
+                    drawingOverlay = createDrawingOverlayBitmap(drawingStrokes, sourceWidth, sourceHeight)
                 }
             }
             // 1. Execute hardware-accelerated trim + effects via Media3 Transformer on Main Looper
