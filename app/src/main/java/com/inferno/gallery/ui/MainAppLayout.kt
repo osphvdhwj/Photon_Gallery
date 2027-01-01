@@ -449,7 +449,7 @@ fun MainAppLayout(
                     }
                 } ?: true
 
-                if (hasRequestedMediaOnce && !photosGranted && !showRationale) {
+                if (hasRequestedMediaOnce && (!photosGranted || !videosGranted) && !showRationale) {
                     Toast.makeText(context, resources.getString(R.string.toast_perms_denied_settings), Toast.LENGTH_LONG).show()
                     val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                         data = Uri.fromParts("package", context.packageName, null)
