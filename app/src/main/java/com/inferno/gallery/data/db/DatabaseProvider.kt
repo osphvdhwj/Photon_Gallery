@@ -97,10 +97,10 @@ object DatabaseProvider {
                             fileName TEXT NOT NULL,
                             vaultFileName TEXT NOT NULL,
                             mimeType TEXT,
-                            isVideo INTEGER NOT NULL DEFAULT 0,
+                            isVideo INTEGER NOT NULL,
                             durationMs INTEGER,
                             size INTEGER NOT NULL DEFAULT 0,
-                            dateAdded INTEGER NOT NULL DEFAULT 0,
+                            dateAdded INTEGER NOT NULL,
                             dateHidden INTEGER NOT NULL DEFAULT 0
                         )
                     """.trimIndent())
@@ -110,7 +110,7 @@ object DatabaseProvider {
             val MIGRATION_7_8 = object : androidx.room.migration.Migration(7, 8) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL("ALTER TABLE vault_media ADD COLUMN originalRelativePath TEXT NOT NULL DEFAULT ''")
-                    db.execSQL("ALTER TABLE vault_media ADD COLUMN dateModified INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE vault_media ADD COLUMN dateModified INTEGER NOT NULL")
                 }
             }
 
@@ -146,7 +146,7 @@ object DatabaseProvider {
                             status TEXT NOT NULL,
                             dateModified INTEGER NOT NULL DEFAULT 0,
                             size INTEGER NOT NULL DEFAULT 0,
-                            updatedAt INTEGER NOT NULL DEFAULT 0
+                            updatedAt INTEGER NOT NULL
                         )
                         """.trimIndent()
                     )
@@ -192,8 +192,8 @@ object DatabaseProvider {
 
             val MIGRATION_15_16 = object : androidx.room.migration.Migration(15, 16) {
                 override fun migrate(db: SupportSQLiteDatabase) {
-                    db.execSQL("ALTER TABLE telegram_backups ADD COLUMN retryCount INTEGER NOT NULL DEFAULT 0")
-                    db.execSQL("ALTER TABLE telegram_backups ADD COLUMN nextRetryAt INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE telegram_backups ADD COLUMN retryCount INTEGER NOT NULL")
+                    db.execSQL("ALTER TABLE telegram_backups ADD COLUMN nextRetryAt INTEGER NOT NULL")
                 }
             }
 
@@ -367,7 +367,7 @@ object DatabaseProvider {
                             isPromoted INTEGER NOT NULL DEFAULT 0,
                             faceCount INTEGER NOT NULL DEFAULT 0,
                             centroid BLOB,
-                            createdAt INTEGER NOT NULL DEFAULT 0
+                            createdAt INTEGER NOT NULL
                         )
                         """.trimIndent()
                     )
@@ -413,7 +413,7 @@ object DatabaseProvider {
                             personIdA INTEGER NOT NULL,
                             personIdB INTEGER NOT NULL,
                             similarity REAL NOT NULL,
-                            status TEXT NOT NULL DEFAULT 'PENDING',
+                            status TEXT NOT NULL,
                             createdAt INTEGER NOT NULL,
                             PRIMARY KEY(personIdA, personIdB),
                             FOREIGN KEY(personIdA) REFERENCES persons(id) ON DELETE CASCADE,
@@ -536,20 +536,20 @@ object DatabaseProvider {
                             mimeType TEXT,
                             isVideo INTEGER NOT NULL DEFAULT 0,
                             durationMs INTEGER,
-                            sizeBytes INTEGER NOT NULL DEFAULT 0,
+                            sizeBytes INTEGER NOT NULL,
                             dateAdded INTEGER NOT NULL DEFAULT 0,
                             dateModified INTEGER NOT NULL DEFAULT 0,
                             sha256 TEXT,
                             remoteEtag TEXT,
                             remoteSizeBytes INTEGER,
                             previewPath TEXT,
-                            previewSizeBytes INTEGER NOT NULL DEFAULT 0,
+                            previewSizeBytes INTEGER NOT NULL,
                             cachedOriginalPath TEXT,
-                            cachedOriginalSizeBytes INTEGER NOT NULL DEFAULT 0,
-                            cachedLastAccessedAt INTEGER NOT NULL DEFAULT 0,
-                            syncState TEXT NOT NULL DEFAULT 'LOCAL_ONLY',
-                            isPinned INTEGER NOT NULL DEFAULT 0,
-                            lastSyncedAt INTEGER NOT NULL DEFAULT 0,
+                            cachedOriginalSizeBytes INTEGER NOT NULL,
+                            cachedLastAccessedAt INTEGER NOT NULL,
+                            syncState TEXT NOT NULL,
+                            isPinned INTEGER NOT NULL,
+                            lastSyncedAt INTEGER NOT NULL,
                             retryCount INTEGER NOT NULL DEFAULT 0,
                             lastError TEXT,
                             latitude REAL,
@@ -574,10 +574,10 @@ object DatabaseProvider {
                             transferType TEXT NOT NULL,
                             localPath TEXT NOT NULL,
                             remotePath TEXT NOT NULL,
-                            totalBytes INTEGER NOT NULL DEFAULT 0,
-                            bytesTransferred INTEGER NOT NULL DEFAULT 0,
+                            totalBytes INTEGER NOT NULL,
+                            bytesTransferred INTEGER NOT NULL,
                             status TEXT NOT NULL DEFAULT 'PENDING',
-                            priority INTEGER NOT NULL DEFAULT 0,
+                            priority INTEGER NOT NULL,
                             retryCount INTEGER NOT NULL DEFAULT 0,
                             nextRetryAt INTEGER NOT NULL DEFAULT 0,
                             createdAt INTEGER NOT NULL DEFAULT 0,
@@ -592,8 +592,8 @@ object DatabaseProvider {
                     db.execSQL("""
                         CREATE TABLE IF NOT EXISTS cloud_album_rules (
                             bucketName TEXT NOT NULL PRIMARY KEY,
-                            syncEnabled INTEGER NOT NULL DEFAULT 1,
-                            isPinnedOffline INTEGER NOT NULL DEFAULT 0,
+                            syncEnabled INTEGER NOT NULL,
+                            isPinnedOffline INTEGER NOT NULL,
                             retentionDaysOverride INTEGER,
                             photoOffloadPolicy TEXT,
                             videoOffloadPolicy TEXT,
