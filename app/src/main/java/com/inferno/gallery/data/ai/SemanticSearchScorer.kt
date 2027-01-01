@@ -107,7 +107,6 @@ object SemanticSearchScorer {
         profile: SearchScorerProfile = SearchScorerProfile.CLIP
     ): ScoringResult {
         val absMinTop = if (profile == SearchScorerProfile.GEMMA2) GEMMA_MIN_ABSOLUTE_TOP else MIN_ABSOLUTE_TOP_SCORE
-        if (maxResults <= 0) return ScoringResult(emptyList(), 0f, absMinTop, 0f)
         val absStrong = if (profile == SearchScorerProfile.GEMMA2) GEMMA_STRONG_ABSOLUTE else STRONG_ABSOLUTE_SCORE
         val absItemFloor = if (profile == SearchScorerProfile.GEMMA2) GEMMA_MIN_ITEM_FLOOR else MIN_ITEM_FLOOR
         if (accumulator.isEmpty() || maxResults <= 0) {
