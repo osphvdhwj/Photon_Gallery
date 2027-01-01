@@ -588,4 +588,8 @@ Você não poderá detectar novos rostos até baixá-lo novamente. As pessoas e 
     <string name="viewer_current_item">%1$s, item atual</string>
     <string name="badge_360_photo">Foto 360°</string>
     <string name="setting_viewer_filmstrip_title">Faixa de miniaturas do visualizador</string>
+    <string name="photo_sphere_open_viewer">Abrir visualização 360°</string>
+    <string name="photo_sphere_viewer_title">Foto esférica 360°</string>
+    <string name="photo_sphere_gesture_hint">Arraste para olhar ao redor · Pinça para ampliar</string>
+    <string name="photo_sphere_load_failed">Não foi possível carregar esta foto esférica. Abra a imagem original novamente.</string>
 </resources>
