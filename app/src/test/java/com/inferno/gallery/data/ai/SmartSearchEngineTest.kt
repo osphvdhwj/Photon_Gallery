@@ -215,6 +215,16 @@ class SmartSearchEngineTest {
     }
 
     @Test
+    fun testAnimeArtworkPromptReinforcesRequestedCharacterCount() {
+        val prompts = SmartSearchEngine.buildWeightedPrompts(
+            "3 anime girls wearing white colour school uniforms"
+        )
+        assertTrue(prompts.any {
+            it.text == "anime artwork showing exactly 3 characters: 3 anime girls wearing white school uniform outfit clothing"
+        })
+    }
+
+    @Test
     fun testNonArtworkQueriesKeepPhotoPromptTemplates() {
         val prompts = SmartSearchEngine.buildWeightedPrompts("three people wearing white shirts")
         assertTrue(prompts.any { it.text.startsWith("a photo of") })
