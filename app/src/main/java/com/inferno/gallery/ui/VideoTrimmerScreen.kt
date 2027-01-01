@@ -719,6 +719,8 @@ fun VideoTrimmerScreen(
                     audioVolume = audioVolume,
                     resolution = selectedResolution,
                     overlayText = overlayText.takeIf { it.isNotBlank() },
+                    externalAudioUri = externalAudioUri,
+                    externalAudioVolume = externalAudioVolume,
                     onProgress = { progress -> trimProgress = progress }
                 )
             } catch (ce: CancellationException) {
