@@ -1840,6 +1840,11 @@ fun VideoTrimmerScreen(
                                     }
                                 }
                                 if (externalAudioUri != null) {
+                                    Text(
+                                        "Mixed with the video's audio. Mute source audio above to keep only this track.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
