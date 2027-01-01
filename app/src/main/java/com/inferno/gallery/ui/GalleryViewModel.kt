@@ -4916,6 +4916,14 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 )
             }
             database.mediaDao().updateBucketByUrisChunked(allPossibleUris, "Trash")
+            withContext(Dispatchers.Main) {
+                _detailMedia.value = _detailMedia.value.filter { it.uri.toString() !in allPossibleUris }
+                _ftsSearchResults.value = _ftsSearchResults.value.filter { it.uri.toString() !in allPossibleUris }
+                _smartSearchResults.value = _smartSearchResults.value.filter { it.uri.toString() !in allPossibleUris }
+                if (_initialDetailItem.value?.uri?.toString() in allPossibleUris) {
+                    _initialDetailItem.value = null
+                }
+            }
         }
     }
 
@@ -4943,6 +4951,13 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
             database.mediaDao().restoreMediaToBuckets(updatesByBucket)
+            // A restored item must leave the Trash viewer's pager immediately.
+            withContext(Dispatchers.Main) {
+                _detailMedia.value = _detailMedia.value.filter { it.uri.toString() !in allPossibleUris }
+                if (_initialDetailItem.value?.uri?.toString() in allPossibleUris) {
+                    _initialDetailItem.value = null
+                }
+            }
         }
     }
 
@@ -4957,6 +4972,14 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 )
             }.distinct()
             database.mediaDao().deleteByUrisChunked(allPossibleUris)
+            withContext(Dispatchers.Main) {
+                _detailMedia.value = _detailMedia.value.filter { it.uri.toString() !in allPossibleUris }
+                _ftsSearchResults.value = _ftsSearchResults.value.filter { it.uri.toString() !in allPossibleUris }
+                _smartSearchResults.value = _smartSearchResults.value.filter { it.uri.toString() !in allPossibleUris }
+                if (_initialDetailItem.value?.uri?.toString() in allPossibleUris) {
+                    _initialDetailItem.value = null
+                }
+            }
         }
     }
 
