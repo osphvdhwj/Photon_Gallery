@@ -2033,4 +2033,5 @@
     <string name="viewer_detected_links_description">选择一个链接，在相应的应用中打开。</string>
     <string name="viewer_link_no_handler">没有应用可以打开此链接</string>
     <string name="viewer_current_item">%1$s，当前项目</string>
+    <string name="badge_360_photo">360° 全景照片</string>
 </resources>
