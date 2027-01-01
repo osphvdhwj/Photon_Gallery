@@ -184,12 +184,14 @@ fun VideoTrimmerScreen(
     var muteAudio by remember { mutableStateOf(false) }
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
     var rotationTurns by remember { mutableIntStateOf(0) }
+    var straightenDegrees by remember { mutableFloatStateOf(0f) }
     var flipHorizontal by remember { mutableStateOf(false) }
     var flipVertical by remember { mutableStateOf(false) }
     var cropRect by remember { mutableStateOf(VideoCropRect()) }
     var cropAspectPreset by remember { mutableStateOf<Float?>(null) }
     var colorAdjustments by remember { mutableStateOf(VideoColorAdjustments()) }
     var selectedFilter by remember { mutableStateOf(VideoFilterPreset.NONE) }
+    var filterIntensity by remember { mutableFloatStateOf(1f) }
     var overlayText by remember { mutableStateOf("") }
     var activeColorParam by remember { mutableStateOf(ColorAdjustParam.BRIGHTNESS) }
     var audioVolume by remember { mutableFloatStateOf(1.0f) }
@@ -214,12 +216,14 @@ fun VideoTrimmerScreen(
         muteAudio = muteAudio,
         playbackSpeed = playbackSpeed,
         rotationTurns = rotationTurns,
+        straightenDegrees = straightenDegrees,
         flipHorizontal = flipHorizontal,
         flipVertical = flipVertical,
         cropRect = cropRect,
         cropAspectPreset = cropAspectPreset,
         colorAdjustments = colorAdjustments,
         selectedFilter = selectedFilter,
+        filterIntensity = filterIntensity,
         overlayText = overlayText,
         audioVolume = audioVolume,
         selectedResolution = selectedResolution
@@ -251,12 +255,14 @@ fun VideoTrimmerScreen(
         muteAudio = snapshot.muteAudio
         playbackSpeed = snapshot.playbackSpeed
         rotationTurns = snapshot.rotationTurns
+        straightenDegrees = snapshot.straightenDegrees
         flipHorizontal = snapshot.flipHorizontal
         flipVertical = snapshot.flipVertical
         cropRect = snapshot.cropRect
         cropAspectPreset = snapshot.cropAspectPreset
         colorAdjustments = snapshot.colorAdjustments
         selectedFilter = snapshot.selectedFilter
+        filterIntensity = snapshot.filterIntensity
         overlayText = snapshot.overlayText
         audioVolume = snapshot.audioVolume
         selectedResolution = snapshot.selectedResolution
@@ -478,12 +484,14 @@ fun VideoTrimmerScreen(
         muteAudio = false
         playbackSpeed = 1.0f
         rotationTurns = 0
+        straightenDegrees = 0f
         flipHorizontal = false
         flipVertical = false
         cropRect = VideoCropRect()
         cropAspectPreset = null
         colorAdjustments = VideoColorAdjustments()
         selectedFilter = VideoFilterPreset.NONE
+        filterIntensity = 1f
         overlayText = ""
         audioVolume = 1.0f
         selectedResolution = VideoExportResolution.ORIGINAL
@@ -534,6 +542,7 @@ fun VideoTrimmerScreen(
                     muteAudio = muteAudio,
                     speed = playbackSpeed,
                     rotationDegreesCw = rotationDegreesCw,
+                    straightenDegrees = straightenDegrees,
                     flipHorizontal = flipHorizontal,
                     flipVertical = flipVertical,
                     resolution = selectedResolution,
@@ -629,7 +638,7 @@ fun VideoTrimmerScreen(
     val isCropChanged = !cropRect.normalized().isUncropped
     val isAdjustChanged = !colorAdjustments.isNeutral || selectedFilter != VideoFilterPreset.NONE || overlayText.isNotBlank()
     val isSpeedChanged = abs(playbackSpeed - 1.0f) > 0.01f
-    val isTransformChanged = rotationDegreesCw != 0 || flipHorizontal || flipVertical
+    val isTransformChanged = rotationDegreesCw != 0 || abs(straightenDegrees) > 0.01f || flipHorizontal || flipVertical
     val isAudioChanged = muteAudio || abs(audioVolume - 1.0f) > 0.01f
     val isQualityChanged = targetResolution != null
     val isModified = VideoTrimMath.isEditModified(
@@ -1283,7 +1292,8 @@ fun VideoTrimmerScreen(
                                                 enabled = durationMs > 0L,
                                                 onClick = {
                                                     selectedFilter = preset
-                                                    colorAdjustments = preset.adjustments
+                                                    filterIntensity = 1f
+                                                    colorAdjustments = preset.atIntensity(filterIntensity)
                                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 }
                                             )
@@ -1322,6 +1332,7 @@ fun VideoTrimmerScreen(
                                             onClick = {
                                                 colorAdjustments = VideoColorAdjustments()
                                                 selectedFilter = VideoFilterPreset.NONE
+                                                filterIntensity = 1f
                                                 overlayText = ""
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             }
