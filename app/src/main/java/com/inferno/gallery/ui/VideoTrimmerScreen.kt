@@ -1108,6 +1108,7 @@ fun VideoTrimmerScreen(
                                     scaleX = animatedFitScale * animatedFlipX
                                     scaleY = animatedFitScale * animatedFlipY
                                     rotationZ = animatedRotation + straightenDegrees
+                                    renderEffect = liveColorEffect
                                 }
                         ) {
                             val visibleStrokes = drawingStrokes.toList() +
