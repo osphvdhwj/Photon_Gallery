@@ -6,6 +6,7 @@
 package com.inferno.gallery.ui
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -198,8 +199,40 @@ fun VideoTrimmerScreen(
     val montageUris = remember(videoUri) { mutableStateListOf(videoUri) }
     var activeColorParam by remember { mutableStateOf(ColorAdjustParam.BRIGHTNESS) }
     var audioVolume by remember { mutableFloatStateOf(1.0f) }
+    var externalAudioUri by remember(videoUri) { mutableStateOf<Uri?>(null) }
+    var externalAudioName by remember(videoUri) { mutableStateOf<String?>(null) }
+    var externalAudioVolume by remember { mutableFloatStateOf(1.0f) }
     var selectedResolution by remember { mutableStateOf(VideoExportResolution.ORIGINAL) }
     var activeTab by remember { mutableStateOf(VideoEditorTab.TRIM) }
+
+    val audioPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { pickedUri ->
+        if (pickedUri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    pickedUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            externalAudioUri = pickedUri
+            externalAudioName = runCatching {
+                context.contentResolver.query(
+                    pickedUri,
+                    arrayOf(MediaStore.MediaColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val index = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
+                        if (index >= 0) cursor.getString(index) else null
+                    } else null
+                }
+            }.getOrNull() ?: pickedUri.lastPathSegment ?: "Audio track"
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
 
     val rotationDegreesCw = ((rotationTurns % 4) + 4) % 4 * 90
 
@@ -229,7 +262,9 @@ fun VideoTrimmerScreen(
         filterIntensity = filterIntensity,
         overlayText = overlayText,
         audioVolume = audioVolume,
-        selectedResolution = selectedResolution
+        selectedResolution = selectedResolution,
+        externalAudioUri = externalAudioUri,
+        externalAudioVolume = externalAudioVolume
     )
 
     LaunchedEffect(editSnapshot) {
@@ -273,6 +308,9 @@ fun VideoTrimmerScreen(
         overlayText = snapshot.overlayText
         audioVolume = snapshot.audioVolume
         selectedResolution = snapshot.selectedResolution
+        externalAudioUri = snapshot.externalAudioUri
+        externalAudioName = snapshot.externalAudioUri?.lastPathSegment
+        externalAudioVolume = snapshot.externalAudioVolume
         currentPosMs = snapshot.startMs
     }
 
@@ -501,6 +539,9 @@ fun VideoTrimmerScreen(
         filterIntensity = 1f
         overlayText = ""
         audioVolume = 1.0f
+        externalAudioUri = null
+        externalAudioName = null
+        externalAudioVolume = 1.0f
         selectedResolution = VideoExportResolution.ORIGINAL
         exoPlayer.pause()
         seekPreview(0L, exact = true)
@@ -559,6 +600,8 @@ fun VideoTrimmerScreen(
                     colorAdjustments = colorAdjustments,
                     audioVolume = audioVolume,
                     overlayText = overlayText.takeIf { it.isNotBlank() },
+                    externalAudioUri = externalAudioUri,
+                    externalAudioVolume = externalAudioVolume,
                     overwrite = overwrite,
                     originalDisplayName = originalName,
                     onProgress = { progress -> trimProgress = progress }
@@ -615,6 +658,8 @@ fun VideoTrimmerScreen(
                     colorAdjustments = colorAdjustments,
                     audioVolume = audioVolume,
                     overlayText = overlayText.takeIf { it.isNotBlank() },
+                    externalAudioUri = externalAudioUri,
+                    externalAudioVolume = externalAudioVolume,
                     originalDisplayName = originalName,
                     onProgress = { progress -> trimProgress = progress }
                 )
@@ -733,7 +778,10 @@ fun VideoTrimmerScreen(
     val isAdjustChanged = !colorAdjustments.isNeutral || selectedFilter != VideoFilterPreset.NONE || overlayText.isNotBlank()
     val isSpeedChanged = abs(playbackSpeed - 1.0f) > 0.01f
     val isTransformChanged = rotationDegreesCw != 0 || abs(straightenDegrees) > 0.01f || flipHorizontal || flipVertical
-    val isAudioChanged = muteAudio || abs(audioVolume - 1.0f) > 0.01f
+    val isAudioChanged = muteAudio ||
+        abs(audioVolume - 1.0f) > 0.01f ||
+        externalAudioUri != null ||
+        abs(externalAudioVolume - 1.0f) > 0.01f
     val isQualityChanged = targetResolution != null
     val isModified = VideoTrimMath.isEditModified(
         startMs = startMs,
@@ -750,7 +798,8 @@ fun VideoTrimmerScreen(
         crop = cropRect,
         colorAdjustments = colorAdjustments,
         audioVolume = audioVolume
-    ) || !colorAdjustments.isNeutral || selectedFilter != VideoFilterPreset.NONE || overlayText.isNotBlank() || abs(straightenDegrees) > 0.01f
+    ) || !colorAdjustments.isNeutral || selectedFilter != VideoFilterPreset.NONE ||
+        overlayText.isNotBlank() || abs(straightenDegrees) > 0.01f || isAudioChanged
 
     val flipHLabel = stringResource(R.string.video_trim_flip_h)
     val flipVLabel = stringResource(R.string.video_trim_flip_v)
@@ -1627,6 +1676,54 @@ fun VideoTrimmerScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.width(42.dp)
                                     )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { audioPickerLauncher.launch(arrayOf("audio/*")) },
+                                        enabled = durationMs > 0L,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            text = externalAudioName?.take(22) ?: "Add audio track",
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (externalAudioUri != null) {
+                                        CompactActionChip(
+                                            label = "Remove",
+                                            enabled = !isTrimming,
+                                            onClick = {
+                                                externalAudioUri = null
+                                                externalAudioName = null
+                                                externalAudioVolume = 1f
+                                            }
+                                        )
+                                    }
+                                }
+                                if (externalAudioUri != null) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("Track volume", style = MaterialTheme.typography.labelMedium)
+                                        Slider(
+                                            value = externalAudioVolume,
+                                            onValueChange = { externalAudioVolume = it },
+                                            valueRange = 0f..1.5f,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            "${(externalAudioVolume * 100).roundToInt()}%",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            modifier = Modifier.width(40.dp)
+                                        )
+                                    }
                                 }
                             }
                             VideoEditorTab.SPEED -> {
