@@ -587,6 +587,14 @@ fun PlacesListScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
                                 )
+                                FilledTonalButton(
+                                    onClick = {
+                                        placeSearchQuery = ""
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                ) {
+                                    Text(stringResource(R.string.action_clear))
+                                }
                             }
                         }
                     } else {
