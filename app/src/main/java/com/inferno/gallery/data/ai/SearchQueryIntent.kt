@@ -43,8 +43,9 @@ data class SearchQueryIntent(
         fun parse(query: String): SearchQueryIntent {
             val clean = query.trim()
             val rawCount = PERSON_COUNT.find(clean)?.groupValues?.getOrNull(1)
-            val count = rawCount?.toIntOrNull()
-                ?: rawCount?.lowercase(java.util.Locale.ROOT)?.let(COUNT_WORDS::get)
+            val count = (rawCount?.toIntOrNull()
+                ?: rawCount?.lowercase(java.util.Locale.ROOT)?.let(COUNT_WORDS::get))
+                ?.takeIf { it in 1..20 }
             return SearchQueryIntent(
                 requestedPersonCount = count,
                 isArtworkQuery = ARTWORK.containsMatchIn(clean)
