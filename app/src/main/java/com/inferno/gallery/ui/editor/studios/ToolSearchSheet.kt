@@ -547,7 +547,7 @@ fun ToolSearchSheet(
             ) {
                 IconButton(
                     onClick = onDismiss,
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_ms_thin_arrow_back),
