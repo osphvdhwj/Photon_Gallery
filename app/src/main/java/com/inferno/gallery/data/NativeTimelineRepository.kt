@@ -143,10 +143,22 @@ class NativeTimelineRepository(
     private var reloadJob: Job? = null
     private val reloadGeneration = java.util.concurrent.atomic.AtomicLong(0L)
     @Volatile private var isClosed = false
+    private var invalidationSuppressionCount = 0
+    private var invalidationPending = false
 
     private val invalidationObserver = object : InvalidationTracker.Observer("core_media", "vault_media") {
         override fun onInvalidated(tables: Set<String>) {
-            scheduleReload()
+            val shouldReload = synchronized(this@NativeTimelineRepository) {
+                when {
+                    isClosed -> false
+                    invalidationSuppressionCount > 0 -> {
+                        invalidationPending = true
+                        false
+                    }
+                    else -> true
+                }
+            }
+            if (shouldReload) scheduleReload()
         }
     }
 
@@ -168,6 +180,25 @@ class NativeTimelineRepository(
         reloadJob?.cancel()
         reloadJob = scope.launch(ioDispatcher) {
             reload(generation)
+        }
+    }
+
+    /**
+     * Coalesce Room invalidations during a known bulk metadata update. The timeline
+     * only needs one refresh after the batch, not one full query per page.
+     */
+    @Synchronized
+    fun beginBatchUpdates() {
+        if (!isClosed) invalidationSuppressionCount++
+    }
+
+    @Synchronized
+    fun endBatchUpdates() {
+        if (invalidationSuppressionCount == 0) return
+        invalidationSuppressionCount--
+        if (invalidationSuppressionCount == 0 && invalidationPending) {
+            invalidationPending = false
+            if (!isClosed) scheduleReload()
         }
     }
 
