@@ -127,6 +127,11 @@ object VideoMontageEngine {
             )
         }
         val crossfadeRequested = transitionDurationsMs.any { it > 0L }
+        if (crossfadeRequested && clipInfos.any { (_, info) -> info.isHdr }) {
+            return Result.failure(
+                IllegalArgumentException("Montage crossfade currently supports SDR clips only")
+            )
+        }
         if (crossfadeRequested && outputSize == null) {
             return Result.failure(
                 IllegalArgumentException("Could not determine output dimensions for montage crossfade")
@@ -567,7 +572,8 @@ object VideoMontageEngine {
     private data class MontageVideoInfo(
         val width: Int,
         val height: Int,
-        val durationMs: Long
+        val durationMs: Long,
+        val isHdr: Boolean
     )
 
     private fun readVideoInfo(context: Context, uri: Uri): MontageVideoInfo {
@@ -578,10 +584,13 @@ object VideoMontageEngine {
             val rawHeight = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
             val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
             val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            val colorTransfer = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_COLOR_TRANSFER)?.toIntOrNull()
+            val isHdr = colorTransfer == MediaFormat.COLOR_TRANSFER_ST2084 ||
+                colorTransfer == MediaFormat.COLOR_TRANSFER_HLG
             val (width, height) = if (rotation == 90 || rotation == 270) rawHeight to rawWidth else rawWidth to rawHeight
-            MontageVideoInfo(width, height, duration.coerceAtLeast(0L))
+            MontageVideoInfo(width, height, duration.coerceAtLeast(0L), isHdr)
         } catch (_: Throwable) {
-            MontageVideoInfo(0, 0, 0L)
+            MontageVideoInfo(0, 0, 0L, false)
         } finally {
             try { retriever.release() } catch (_: Throwable) {}
         }
