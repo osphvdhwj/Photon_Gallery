@@ -306,48 +306,88 @@ fun DetailScreen(
     val initialDetailItem by viewModel.initialDetailItem.collectAsState()
     val favoriteIds by viewModel.favoriteIds.collectAsState()
 
-    val externalItem = remember(mediaId) {
-        if (mediaId.startsWith("content://") || mediaId.startsWith("file://") || mediaId.startsWith("http://") || mediaId.startsWith("https://")) {
-            val parsedUri = android.net.Uri.parse(mediaId)
-            val isVid = try {
-                val mime = context.contentResolver.getType(parsedUri)
-                mime?.startsWith("video/") == true ||
-                    parsedUri.lastPathSegment?.lowercase()?.let { 
-                        it.endsWith(".mp4") || it.endsWith(".mkv") || it.endsWith(".mov") || it.endsWith(".webm") || it.endsWith(".avi") || it.endsWith(".3gp")
-                    } == true
-            } catch (_: Exception) {
-                false
-            }
-            val fileName = try {
-                var name: String? = null
-                if (parsedUri.scheme == "content") {
-                    context.contentResolver.query(parsedUri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                        if (cursor.moveToFirst()) {
-                            val nameIdx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                            if (nameIdx >= 0) name = cursor.getString(nameIdx)
-                        }
-                    }
-                }
-                name ?: parsedUri.lastPathSegment ?: "Media"
-            } catch (_: Exception) {
-                parsedUri.lastPathSegment ?: "Media"
-            }
-            GalleryItem(
-                id = mediaId,
-                uri = parsedUri,
-                bucketName = "External",
-                dateAdded = System.currentTimeMillis() / 1000L,
-                size = 0L,
-                name = fileName,
-                dateModified = System.currentTimeMillis() / 1000L,
-                path = if (parsedUri.scheme == "file") (parsedUri.path ?: "") else "",
-                isVideo = isVid,
-                localExists = true
-            )
+    val externalUri = remember(mediaId) {
+        if (
+            mediaId.startsWith("content://") ||
+            mediaId.startsWith("file://") ||
+            mediaId.startsWith("http://") ||
+            mediaId.startsWith("https://")
+        ) {
+            android.net.Uri.parse(mediaId)
         } else {
             null
         }
     }
+    // Keep a usable placeholder immediately, then resolve provider metadata off the
+    // main thread. Some document providers are slow or remote and must not block the
+    // first frame of the viewer.
+    val externalFallback = remember(mediaId, externalUri) {
+        externalUri?.let { uri ->
+            val fileName = uri.lastPathSegment ?: "Media"
+            val lowerName = fileName.lowercase()
+            val isVideo = lowerName.endsWith(".mp4") ||
+                lowerName.endsWith(".mkv") ||
+                lowerName.endsWith(".mov") ||
+                lowerName.endsWith(".webm") ||
+                lowerName.endsWith(".avi") ||
+                lowerName.endsWith(".3gp")
+            val now = System.currentTimeMillis() / 1000L
+            GalleryItem(
+                id = mediaId,
+                uri = uri,
+                bucketName = "External",
+                dateAdded = now,
+                size = 0L,
+                name = fileName,
+                dateModified = now,
+                path = if (uri.scheme == "file") (uri.path ?: "") else "",
+                isVideo = isVideo,
+                localExists = true
+            )
+        }
+    }
+    val externalItem by produceState(
+        initialValue = externalFallback,
+        mediaId,
+        externalUri,
+        context
+    ) {
+        val uri = externalUri ?: return@produceState
+        val fallback = externalFallback ?: return@produceState
+        value = withContext(Dispatchers.IO) {
+            val mime = try {
+                context.contentResolver.getType(uri)
+            } catch (_: Exception) {
+                null
+            }
+            val providerName = try {
+                if (uri.scheme == "content") {
+                    context.contentResolver.query(
+                        uri,
+                        arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                        null,
+                        null,
+                        null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                            if (nameIndex >= 0) cursor.getString(nameIndex) else null
+                        } else {
+                            null
+                        }
+                    }
+                } else {
+                    null
+                }
+            } catch (_: Exception) {
+                null
+            }
+            fallback.copy(
+                name = providerName?.takeIf { it.isNotBlank() } ?: fallback.name,
+                isVideo = mime?.startsWith("video/") == true || fallback.isVideo
+            )
+        }
+    }.value
 
     val galleryItems = remember(rawGalleryItems, initialDetailItem, externalItem) {
         if (externalItem != null) {
