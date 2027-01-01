@@ -4502,16 +4502,12 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 database.mediaDao().deleteByUrisChunked(uriStrings)
             }
             runCatching { MediaSyncEngine.getInstance(getApplication<Application>()).syncDelta() }
-            runCatching { settingsRepository.togglePinnedFolder(bucketName) }
+            if (userPinnedAlbums.value.any { it.bucketName == bucketName }) {
+                runCatching { settingsRepository.togglePinnedFolder(bucketName) }
+            }
             withContext(Dispatchers.Main) {
                 if (albumCustomShapes.value.containsKey(bucketName)) removeAlbumCustomShape(bucketName)
                 if (albumCustomCovers.value.containsKey(bucketName)) removeAlbumCustomCover(bucketName)
-                if (userPinnedAlbums.value.any { it.bucketName == bucketName }) {
-                    // The preference toggle above may already have removed the pin.
-                    if (userPinnedAlbums.value.any { it.bucketName == bucketName }) {
-                        settingsRepository.togglePinnedFolder(bucketName)
-                    }
-                }
                 refreshEmptyAlbums()
                 if (_currentBucket.value == bucketName) _currentBucket.value = null
                 showToast(getApplication<Application>().getString(R.string.toast_album_deleted, bucketName))
