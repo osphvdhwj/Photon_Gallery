@@ -586,4 +586,5 @@ Vous ne pourrez plus détecter de nouveaux visages sans le retélécharger. Les 
     <string name="viewer_detected_links_description">Choisissez un lien pour l’ouvrir dans l’application appropriée.</string>
     <string name="viewer_link_no_handler">Aucune application ne peut ouvrir ce lien</string>
     <string name="viewer_current_item">%1$s, élément actuel</string>
+    <string name="badge_360_photo">Photo à 360°</string>
 </resources>
