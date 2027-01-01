@@ -218,6 +218,18 @@ class VideoTrimMathTest {
                 audioVolume = 1.3f
             )
         )
+        assertTrue(
+            VideoTrimMath.isEditModified(
+                startMs = 0L, endMs = 10_000L, totalDurationMs = 10_000L, muteAudio = false,
+                colorAdjustments = VideoColorAdjustments(temperature = 0.2f)
+            )
+        )
+        assertTrue(
+            VideoTrimMath.isEditModified(
+                startMs = 0L, endMs = 10_000L, totalDurationMs = 10_000L, muteAudio = false,
+                colorAdjustments = VideoColorAdjustments(tint = -0.2f)
+            )
+        )
     }
 
     @Test
