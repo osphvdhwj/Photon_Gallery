@@ -786,6 +786,7 @@ fun NativePhotonGrid(
     isSelectionMode: Boolean = false,
     selectedUris: StableUriSet,
     favoriteIds: Set<String> = emptySet(),
+    cloudBadges: Map<Long, CloudBadgeState> = emptyMap(),
     onMediaClick: (GalleryItem) -> Unit = {},
     onToggleSelection: ((NativeTimelineItem.Media) -> Unit)? = null,
     onToggleDateGroup: ((List<String>) -> Unit)? = null,
