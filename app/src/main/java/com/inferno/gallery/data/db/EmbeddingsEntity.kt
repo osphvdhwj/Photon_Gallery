@@ -57,10 +57,14 @@ class EmbeddingConverter {
     @TypeConverter
     fun toFloatArray(bytes: ByteArray?): FloatArray? {
         if (bytes == null) return null
+        // A partial float at the end of a corrupt BLOB must not be silently discarded.
+        if (bytes.isEmpty() || bytes.size % Float.SIZE_BYTES != 0) return FloatArray(0)
         val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        val array = FloatArray(bytes.size / 4)
+        val array = FloatArray(bytes.size / Float.SIZE_BYTES)
         buffer.asFloatBuffer().get(array)
-        return array
+        // Treat NaN/Infinity as a corrupt vector. Search scoring and the index worker can then
+        // safely ignore/remove the row rather than allowing it to poison ranking calculations.
+        return if (array.all { it.isFinite() }) array else FloatArray(0)
     }
 }
 
