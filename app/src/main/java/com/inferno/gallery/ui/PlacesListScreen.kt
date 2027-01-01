@@ -181,7 +181,7 @@ fun PlacesListScreen(
                                         searchFocusRequester.requestFocus()
                                         keyboardController?.show()
                                     },
-                                    modifier = Modifier.size(32.dp),
+                                    modifier = Modifier.size(40.dp),
                                     shape = CircleShape,
                                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
