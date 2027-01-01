@@ -20,6 +20,7 @@ import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Brightness
+import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.Contrast
 import androidx.media3.effect.Crop
 import androidx.media3.effect.HslAdjustment
@@ -644,6 +645,7 @@ object VideoTrimEngine {
         externalAudioUri: Uri? = null,
         externalAudioVolume: Float = 1.0f,
         externalAudioStartMs: Long = 0L,
+        drawingOverlay: Bitmap? = null,
         overwrite: Boolean = false,
         originalDisplayName: String? = null,
         onProgress: (Float) -> Unit = {}
@@ -677,6 +679,7 @@ object VideoTrimEngine {
                 externalAudioUri = externalAudioUri,
                 externalAudioVolume = externalAudioVolume,
                 externalAudioStartMs = externalAudioStartMs,
+                drawingOverlay = drawingOverlay,
                 outputDurationMs = outputDurationMs,
                 outputPath = tempFile.absolutePath,
                 onProgress = onProgress
@@ -702,6 +705,9 @@ object VideoTrimEngine {
             try {
                 if (tempFile.exists()) tempFile.delete()
             } catch (_: Throwable) {}
+            if (drawingOverlay != null && !drawingOverlay.isRecycled) {
+                drawingOverlay.recycle()
+            }
         }
     }
 
@@ -819,6 +825,7 @@ object VideoTrimEngine {
         externalAudioUri: Uri?,
         externalAudioVolume: Float,
         externalAudioStartMs: Long,
+        drawingOverlay: Bitmap?,
         outputDurationMs: Long,
         outputPath: String,
         onProgress: (Float) -> Unit
@@ -856,6 +863,14 @@ object VideoTrimEngine {
 
             val videoEffects = mutableListOf<Effect>()
             val audioProcessors = mutableListOf<AudioProcessor>()
+
+            // Drawings are composited in source-frame coordinates before transforms, so
+            // rotation, crop and export sizing affect the annotation and video together.
+            drawingOverlay?.takeIf { !it.isRecycled }?.let { bitmap ->
+                videoEffects.add(
+                    OverlayEffect(ImmutableList.of(BitmapOverlay.createStaticBitmapOverlay(bitmap)))
+                )
+            }
 
             // 1. Rotate / Flip (GPU matrix transformation)
             val normalizedCw = ((rotationDegreesCw % 360) + 360) % 360
