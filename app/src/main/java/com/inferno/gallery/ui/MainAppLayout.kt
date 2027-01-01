@@ -296,9 +296,29 @@ fun MainAppLayout(
         }
     }
 
+    fun checkLimitedMediaAccess(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || checkAllFilesPermission()) {
+            return false
+        }
+        val selectedOnly = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+        ) == PackageManager.PERMISSION_GRANTED
+        val fullImages = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_MEDIA_IMAGES
+        ) == PackageManager.PERMISSION_GRANTED
+        val fullVideos = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_MEDIA_VIDEO
+        ) == PackageManager.PERMISSION_GRANTED
+        return selectedOnly && !(fullImages && fullVideos)
+    }
+
     var photosGranted by remember { mutableStateOf(checkPhotosPermission()) }
     var videosGranted by remember { mutableStateOf(checkVideosPermission()) }
     var allFilesGranted by remember { mutableStateOf(checkAllFilesPermission()) }
+    var limitedMediaAccess by remember { mutableStateOf(checkLimitedMediaAccess()) }
     var hasRequestedMediaOnce by remember { mutableStateOf(false) }
 
     val triggerSync = {
@@ -317,6 +337,7 @@ fun MainAppLayout(
         photosGranted = checkPhotosPermission()
         videosGranted = checkVideosPermission()
         allFilesGranted = checkAllFilesPermission()
+        limitedMediaAccess = checkLimitedMediaAccess()
 
         // Photos and videos are separate grants on Android 13+. A user may grant
         // one first and the other later from Settings or the system permission sheet.
@@ -324,6 +345,16 @@ fun MainAppLayout(
         // photo access changes.
         if ((!hadPhotos && photosGranted) || (!hadVideos && videosGranted)) {
             triggerSync()
+        }
+    }
+
+    LaunchedEffect(limitedMediaAccess) {
+        if (limitedMediaAccess) {
+            Toast.makeText(
+                context,
+                "Photon Gallery has limited photo/video access. Open App info → Photos and videos → Allow all to show your full library.",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
