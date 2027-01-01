@@ -2364,62 +2364,29 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                                   item.name.endsWith(".webp", ignoreCase = true)
 
                 if (isJpegOrHeic) {
-                    val filePath = if (item.path.isNotBlank()) {
-                        item.path
-                    } else {
-                        try {
-                            context.contentResolver.query(
-                                uri,
-                                arrayOf(android.provider.MediaStore.Images.Media.DATA),
-                                null, null, null
-                            )?.use { cursor ->
-                                if (cursor.moveToFirst()) {
-                                    val idx = cursor.getColumnIndex(android.provider.MediaStore.Images.Media.DATA)
-                                    if (idx >= 0) cursor.getString(idx) else null
-                                } else null
-                            }
-                        } catch (_: Exception) { null }
-                    }
-
-                    val file = if (!filePath.isNullOrBlank()) File(filePath) else null
-                    val hasAllFilesAccess = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R && android.os.Environment.isExternalStorageManager()
-                    val canWriteDirectly = file != null && file.exists() && (hasAllFilesAccess || file.canWrite())
-
-                    if (canWriteDirectly && file != null) {
-                        try {
-                            val exif = androidx.exifinterface.media.ExifInterface(file)
+                    // Scoped-storage path: mutate the granted MediaStore descriptor only.
+                    // No DATA-column lookup or direct filesystem path is required.
+                    try {
+                        val pfd = context.contentResolver.openFileDescriptor(uri, "rw")
+                            ?: throw IllegalStateException("Could not open media for EXIF update")
+                        pfd.use { fd ->
+                            val exif = androidx.exifinterface.media.ExifInterface(fd.fileDescriptor)
                             val currentOrient = exif.getAttributeInt(
                                 androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
                                 androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL
                             )
                             val newOrient = calculateRotatedOrientation(currentOrient, normDegrees)
-                            exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION, newOrient.toString())
+                            exif.setAttribute(
+                                androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
+                                newOrient.toString()
+                            )
                             exif.saveAttributes()
                             success = true
-                        } catch (_: Exception) {}
-                    }
-
-                    if (!success) {
-                        try {
-                            val pfd = context.contentResolver.openFileDescriptor(uri, "rw")
-                            if (pfd != null) {
-                                pfd.use { fd ->
-                                    val exif = androidx.exifinterface.media.ExifInterface(fd.fileDescriptor)
-                                    val currentOrient = exif.getAttributeInt(
-                                        androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
-                                        androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL
-                                    )
-                                    val newOrient = calculateRotatedOrientation(currentOrient, normDegrees)
-                                    exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION, newOrient.toString())
-                                    exif.saveAttributes()
-                                    success = true
-                                }
-                            }
-                        } catch (sec: SecurityException) {
-                            throw sec
-                        } catch (_: Exception) {
-                            // Fall back to bitmap rotation
                         }
+                    } catch (sec: SecurityException) {
+                        throw sec
+                    } catch (_: Exception) {
+                        // Fall back to the non-destructive image export path below.
                     }
                 }
 
@@ -2463,16 +2430,6 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                     }
                 }
             } catch (securityException: SecurityException) {
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R && !android.os.Environment.isExternalStorageManager()) {
-                    try {
-                        val manageIntent = android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-                            data = android.net.Uri.parse("package:${context.packageName}")
-                            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        context.startActivity(manageIntent)
-                        return@launch
-                    } catch (_: Exception) {}
-                }
                 val recoverable = securityException as? android.app.RecoverableSecurityException
                 if (recoverable != null) {
                     withContext(Dispatchers.Main) {
