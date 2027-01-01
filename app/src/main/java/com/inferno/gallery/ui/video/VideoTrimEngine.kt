@@ -1096,22 +1096,29 @@ object VideoTrimEngine {
                 values
             ) ?: throw IllegalStateException("MediaStore video insert failed")
 
-            val outStream = context.contentResolver.openOutputStream(destUri)
-                ?: throw IllegalStateException("Cannot open output stream for $destUri")
-            outStream.use { out ->
-                FileInputStream(tempFile).use { input ->
-                    input.copyTo(out, bufferSize = 64 * 1024)
-                }
-            }
-
-            values.clear()
-            values.put(MediaStore.Video.Media.IS_PENDING, 0)
-            context.contentResolver.update(destUri, values, null, null)
-
             try {
-                MediaSyncEngine.getInstance(context).syncDelta()
-            } catch (_: Throwable) {}
-            return destUri
+                val outStream = context.contentResolver.openOutputStream(destUri)
+                    ?: throw IllegalStateException("Cannot open output stream for $destUri")
+                outStream.use { out ->
+                    FileInputStream(tempFile).use { input ->
+                        input.copyTo(out, bufferSize = 64 * 1024)
+                    }
+                }
+
+                values.clear()
+                values.put(MediaStore.Video.Media.IS_PENDING, 0)
+                val published = context.contentResolver.update(destUri, values, null, null)
+                check(published > 0) { "Could not publish the exported video" }
+
+                try {
+                    MediaSyncEngine.getInstance(context).syncDelta()
+                } catch (_: Throwable) {}
+                destUri
+            } catch (error: Throwable) {
+                // Never leave a broken or permanently pending video in the user's gallery.
+                runCatching { context.contentResolver.delete(destUri, null, null) }
+                throw error
+            }
         }
     }
 }
