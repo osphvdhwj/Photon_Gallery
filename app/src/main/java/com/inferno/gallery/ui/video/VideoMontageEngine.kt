@@ -230,7 +230,6 @@ object VideoMontageEngine {
         crop: VideoCropRect,
         colorAdjustments: VideoColorAdjustments,
         audioVolume: Float,
-        resolution: VideoExportResolution,
         overlayText: String?
     ): EditedMediaItem {
         val videoEffects = mutableListOf<Effect>()
