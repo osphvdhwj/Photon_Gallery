@@ -455,7 +455,7 @@ fun PlacesListScreen(
                     }
 
                     // ── Tonal Vector Cartography Map View Card ──
-                    item(span = { GridItemSpan(2) }) {
+                    item(span = { GridItemSpan(placeColumns) }) {
                         val placesCountText = stringResource(
                             if (sortedPlaces.size == 1) R.string.collections_places_count_one
                             else R.string.collections_places_count_many,
@@ -479,7 +479,7 @@ fun PlacesListScreen(
                     }
 
                     // ── Places Count + Sort Toggle Row ──
-                    item(span = { GridItemSpan(2) }) {
+                    item(span = { GridItemSpan(placeColumns) }) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
