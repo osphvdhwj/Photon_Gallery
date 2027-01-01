@@ -705,9 +705,22 @@ fun VideoTrimmerScreen(
         trimProgress = 0f
         trimJob = coroutineScope.launch {
             val result = try {
-                VideoMontageEngine.concatenate(context, montageUris.toList()) { progress ->
-                    trimProgress = progress
-                }
+                VideoMontageEngine.concatenate(
+                    context = context,
+                    sourceUris = montageUris.toList(),
+                    muteAudio = muteAudio,
+                    speed = playbackSpeed,
+                    rotationDegreesCw = rotationDegreesCw,
+                    straightenDegrees = straightenDegrees,
+                    flipHorizontal = flipHorizontal,
+                    flipVertical = flipVertical,
+                    crop = cropRect,
+                    colorAdjustments = colorAdjustments,
+                    audioVolume = audioVolume,
+                    resolution = selectedResolution,
+                    overlayText = overlayText.takeIf { it.isNotBlank() },
+                    onProgress = { progress -> trimProgress = progress }
+                )
             } catch (ce: CancellationException) {
                 isTrimming = false
                 return@launch
