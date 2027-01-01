@@ -2197,4 +2197,13 @@ Non potrai più analizzare il testo delle nuove foto finché non li scarichi di 
     <string name="indexing_channel_name">Avanzamento indicizzazione</string>
     <string name="indexing_channel_desc">Mostra l’avanzamento durante l’indicizzazione delle foto</string>
     <string name="indexing_progress">Indicizzazione: %1$d / %2$d</string>
+    <string name="setting_viewer_filmstrip_sub">Mostra una striscia di miniature nella parte inferiore del visualizzatore per passare rapidamente tra foto e video.</string>
+    <string name="viewer_scan_codes">Scansiona link QR o codici a barre</string>
+    <string name="viewer_scanning_codes">Scansione dei codici…</string>
+    <string name="viewer_scan_failed">Impossibile analizzare questa immagine</string>
+    <string name="viewer_scan_no_links">Nessun link QR o codice a barre trovato</string>
+    <string name="viewer_detected_links_title">Link rilevati</string>
+    <string name="viewer_detected_links_description">Scegli un link per aprirlo nell’app appropriata.</string>
+    <string name="viewer_link_no_handler">Nessuna app può aprire questo link</string>
+    <string name="viewer_current_item">%1$s, elemento corrente</string>
 </resources>
