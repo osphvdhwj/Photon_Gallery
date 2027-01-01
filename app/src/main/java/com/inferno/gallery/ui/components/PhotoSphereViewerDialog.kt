@@ -190,7 +190,7 @@ private class PhotoSphereGLView(context: Context) : GLSurfaceView(context) {
     init {
         setEGLContextClientVersion(2)
         setRenderer(sphereRenderer)
-        renderMode = RENDERMODE_CONTINUOUSLY
+        renderMode = RENDERMODE_WHEN_DIRTY
         preserveEGLContextOnPause = true
     }
 
@@ -198,6 +198,7 @@ private class PhotoSphereGLView(context: Context) : GLSurfaceView(context) {
         if (sphereRenderer.currentBitmap === bitmap) return
         sphereRenderer.currentBitmap = bitmap
         queueEvent { sphereRenderer.uploadTexture() }
+        requestRender()
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
