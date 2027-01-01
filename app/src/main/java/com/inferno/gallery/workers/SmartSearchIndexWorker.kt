@@ -195,7 +195,7 @@ class SmartSearchIndexWorker(
             ?: SettingsRepository.getInstance(applicationContext).smartSearchBackendFlow.first()
         val gemmaEngine = EmbeddingGemmaEngine.getInstance(applicationContext)
         val useGemma2 = activeBackend == SmartSearchBackend.EMBEDDING_GEMMA2
-        val expectedDim = SmartSearchEngine.EMBEDDING_DIM
+        val expectedDim = if (useGemma2) EmbeddingGemmaEngine.MRL_DIM else SmartSearchEngine.EMBEDDING_DIM
 
         val searchEngine = SmartSearchEngine.getInstance(applicationContext)
         var visionModelAcquired = false
@@ -240,7 +240,7 @@ class SmartSearchIndexWorker(
                             lastMediaId = id
                             val blob = cursor.getBlob(1)
                             val vec = runCatching { converter.toFloatArray(blob) }.getOrNull()
-                            if (vec == null || vec.isEmpty() || vec.all { it == 0f } || vec.any { !it.isFinite() }) {
+                            if (vec == null || vec.size != expectedDim || vec.all { it == 0f } || vec.any { !it.isFinite() }) {
                                 zeroIds.add(id)
                             }
                         }
