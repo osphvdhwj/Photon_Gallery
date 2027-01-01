@@ -610,6 +610,7 @@ object DatabaseProvider {
                             mediaUri TEXT NOT NULL PRIMARY KEY,
                             score REAL NOT NULL,
                             scoredAt INTEGER NOT NULL,
+                            sourceDateModified INTEGER NOT NULL,
                             modelVersion TEXT NOT NULL
                         )
                     """.trimIndent())
