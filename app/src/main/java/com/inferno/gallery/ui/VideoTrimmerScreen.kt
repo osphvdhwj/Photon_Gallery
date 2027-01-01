@@ -191,6 +191,7 @@ fun VideoTrimmerScreen(
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
     var rotationTurns by remember { mutableIntStateOf(0) }
     var straightenDegrees by remember { mutableFloatStateOf(0f) }
+    var stabilizationStrength by remember { mutableFloatStateOf(0f) }
     var flipHorizontal by remember { mutableStateOf(false) }
     var flipVertical by remember { mutableStateOf(false) }
     var cropRect by remember { mutableStateOf(VideoCropRect()) }
@@ -272,7 +273,8 @@ fun VideoTrimmerScreen(
         selectedResolution = selectedResolution,
         externalAudioUri = externalAudioUri,
         externalAudioVolume = externalAudioVolume,
-        drawingStrokes = drawingStrokes.toList()
+        drawingStrokes = drawingStrokes.toList(),
+        stabilizationStrength = stabilizationStrength
     )
 
     LaunchedEffect(editSnapshot) {
@@ -306,6 +308,7 @@ fun VideoTrimmerScreen(
         playbackSpeed = snapshot.playbackSpeed
         rotationTurns = snapshot.rotationTurns
         straightenDegrees = snapshot.straightenDegrees
+        stabilizationStrength = snapshot.stabilizationStrength
         flipHorizontal = snapshot.flipHorizontal
         flipVertical = snapshot.flipVertical
         cropRect = snapshot.cropRect
@@ -541,6 +544,7 @@ fun VideoTrimmerScreen(
         playbackSpeed = 1.0f
         rotationTurns = 0
         straightenDegrees = 0f
+        stabilizationStrength = 0f
         flipHorizontal = false
         flipVertical = false
         cropRect = VideoCropRect()
@@ -605,6 +609,7 @@ fun VideoTrimmerScreen(
                     speed = playbackSpeed,
                     rotationDegreesCw = rotationDegreesCw,
                     straightenDegrees = straightenDegrees,
+                    stabilizationStrength = stabilizationStrength,
                     flipHorizontal = flipHorizontal,
                     flipVertical = flipVertical,
                     resolution = selectedResolution,
@@ -664,6 +669,7 @@ fun VideoTrimmerScreen(
                     speed = playbackSpeed,
                     rotationDegreesCw = rotationDegreesCw,
                     straightenDegrees = straightenDegrees,
+                    stabilizationStrength = stabilizationStrength,
                     flipHorizontal = flipHorizontal,
                     flipVertical = flipVertical,
                     resolution = selectedResolution,
@@ -1923,48 +1929,51 @@ fun VideoTrimmerScreen(
                             }
 
                             VideoEditorTab.TRANSFORM -> {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    TransformActionPill(
-                                        iconRes = R.drawable.ic_ms_rotate_right,
-                                        label = if (rotationDegreesCw == 0) {
-                                            stringResource(R.string.video_trim_rotate)
-                                        } else {
-                                            "${rotationDegreesCw}°"
-                                        },
-                                        selected = rotationDegreesCw != 0,
-                                        modifier = Modifier.weight(1.15f),
-                                        onClick = {
-                                            rotationTurns += 1
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        }
-                                    )
-
-                                    TransformActionPill(
-                                        iconRes = R.drawable.ic_ms_flip,
-                                        label = stringResource(R.string.video_trim_flip_h),
-                                        selected = flipHorizontal,
-                                        modifier = Modifier.weight(1f),
-                                        onClick = {
-                                            flipHorizontal = !flipHorizontal
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        }
-                                    )
-
-                                    TransformActionPill(
-                                        iconRes = R.drawable.ic_ms_flip,
-                                        iconRotation = 90f,
-                                        label = stringResource(R.string.video_trim_flip_v),
-                                        selected = flipVertical,
-                                        modifier = Modifier.weight(1f),
-                                        onClick = {
-                                            flipVertical = !flipVertical
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        }
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        TransformActionPill(
+                                            iconRes = R.drawable.ic_ms_rotate_right,
+                                            label = if (rotationDegreesCw == 0) {
+                                                stringResource(R.string.video_trim_rotate)
+                                            } else {
+                                                "${rotationDegreesCw}°"
+                                            },
+                                            selected = rotationDegreesCw != 0,
+                                            modifier = Modifier.weight(1.15f),
+                                            onClick = {
+                                                rotationTurns += 1
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                        )
+                                        TransformActionPill(
+                                            iconRes = R.drawable.ic_ms_flip,
+                                            label = stringResource(R.string.video_trim_flip_h),
+                                            selected = flipHorizontal,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = {
+                                                flipHorizontal = !flipHorizontal
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                        )
+                                        TransformActionPill(
+                                            iconRes = R.drawable.ic_ms_flip,
+                                            iconRotation = 90f,
+                                            label = stringResource(R.string.video_trim_flip_v),
+                                            selected = flipVertical,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = {
+                                                flipVertical = !flipVertical
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                        )
+                                    }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1983,6 +1992,30 @@ fun VideoTrimmerScreen(
                                             style = MaterialTheme.typography.labelSmall
                                         )
                                     }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("Stabilization", style = MaterialTheme.typography.labelMedium)
+                                        Slider(
+                                            value = stabilizationStrength,
+                                            onValueChange = { stabilizationStrength = it },
+                                            valueRange = 0f..1f,
+                                            modifier = Modifier.weight(1f).height(28.dp),
+                                            enabled = durationMs >= 500L
+                                        )
+                                        Text(
+                                            if (stabilizationStrength <= 0.01f) "Off"
+                                            else "${(stabilizationStrength * 100).roundToInt()}%",
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    }
+                                    Text(
+                                        "Motion analysis runs locally and is applied during export.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
 
