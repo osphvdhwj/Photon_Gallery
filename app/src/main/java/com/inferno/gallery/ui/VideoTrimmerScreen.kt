@@ -7,6 +7,9 @@ package com.inferno.gallery.ui
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.Paint
+import android.graphics.Path as AndroidPath
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -96,6 +99,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -141,6 +146,8 @@ import com.inferno.gallery.ui.video.VideoAutoEnhance
 import com.inferno.gallery.ui.video.VideoMontageEngine
 import com.inferno.gallery.ui.video.VideoFilterPreset
 import com.inferno.gallery.ui.video.VideoEditSnapshot
+import com.inferno.gallery.ui.video.VideoDrawPoint
+import com.inferno.gallery.ui.video.VideoDrawStroke
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -202,6 +209,9 @@ fun VideoTrimmerScreen(
     var externalAudioUri by remember(videoUri) { mutableStateOf<Uri?>(null) }
     var externalAudioName by remember(videoUri) { mutableStateOf<String?>(null) }
     var externalAudioVolume by remember { mutableFloatStateOf(1.0f) }
+    val drawingStrokes = remember(videoUri) { mutableStateListOf<VideoDrawStroke>() }
+    var currentDrawPoints by remember(videoUri) { mutableStateOf<List<VideoDrawPoint>>(emptyList()) }
+    var isDrawingMode by remember { mutableStateOf(false) }
     var selectedResolution by remember { mutableStateOf(VideoExportResolution.ORIGINAL) }
     var activeTab by remember { mutableStateOf(VideoEditorTab.TRIM) }
 
@@ -264,7 +274,8 @@ fun VideoTrimmerScreen(
         audioVolume = audioVolume,
         selectedResolution = selectedResolution,
         externalAudioUri = externalAudioUri,
-        externalAudioVolume = externalAudioVolume
+        externalAudioVolume = externalAudioVolume,
+        drawingStrokes = drawingStrokes.toList()
     )
 
     LaunchedEffect(editSnapshot) {
@@ -311,6 +322,9 @@ fun VideoTrimmerScreen(
         externalAudioUri = snapshot.externalAudioUri
         externalAudioName = snapshot.externalAudioUri?.lastPathSegment
         externalAudioVolume = snapshot.externalAudioVolume
+        drawingStrokes.clear()
+        drawingStrokes.addAll(snapshot.drawingStrokes)
+        currentDrawPoints = emptyList()
         currentPosMs = snapshot.startMs
     }
 
@@ -542,10 +556,52 @@ fun VideoTrimmerScreen(
         externalAudioUri = null
         externalAudioName = null
         externalAudioVolume = 1.0f
+        drawingStrokes.clear()
+        currentDrawPoints = emptyList()
+        isDrawingMode = false
         selectedResolution = VideoExportResolution.ORIGINAL
         exoPlayer.pause()
         seekPreview(0L, exact = true)
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
+    fun buildDrawingOverlayBitmap(): Bitmap? {
+        if (drawingStrokes.isEmpty() || sourceWidth <= 0 || sourceHeight <= 0) return null
+        val bitmap = Bitmap.createBitmap(sourceWidth, sourceHeight, Bitmap.Config.ARGB_8888)
+        try {
+            val canvas = AndroidCanvas(bitmap)
+            drawingStrokes.forEach { stroke ->
+                if (stroke.points.isEmpty()) return@forEach
+                val path = AndroidPath().apply {
+                    val first = stroke.points.first()
+                    moveTo(first.x * sourceWidth, first.y * sourceHeight)
+                    stroke.points.drop(1).forEach { point ->
+                        lineTo(point.x * sourceWidth, point.y * sourceHeight)
+                    }
+                }
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = stroke.colorArgb
+                    style = Paint.Style.STROKE
+                    strokeCap = Paint.Cap.ROUND
+                    strokeJoin = Paint.Join.ROUND
+                    strokeWidth = maxOf(4f, stroke.widthFraction * minOf(sourceWidth, sourceHeight))
+                }
+                if (stroke.points.size == 1) {
+                    canvas.drawCircle(
+                        stroke.points.first().x * sourceWidth,
+                        stroke.points.first().y * sourceHeight,
+                        paint.strokeWidth / 2f,
+                        paint
+                    )
+                } else {
+                    canvas.drawPath(path, paint)
+                }
+            }
+            return bitmap
+        } catch (error: Throwable) {
+            if (!bitmap.isRecycled) bitmap.recycle()
+            throw error
+        }
     }
 
     fun applyAutoEnhance() {
@@ -602,6 +658,7 @@ fun VideoTrimmerScreen(
                     overlayText = overlayText.takeIf { it.isNotBlank() },
                     externalAudioUri = externalAudioUri,
                     externalAudioVolume = externalAudioVolume,
+                    drawingOverlay = buildDrawingOverlayBitmap(),
                     overwrite = overwrite,
                     originalDisplayName = originalName,
                     onProgress = { progress -> trimProgress = progress }
@@ -775,7 +832,10 @@ fun VideoTrimmerScreen(
     )
     val isTrimChanged = VideoTrimMath.isTrimModified(startMs, endMs, durationMs, muteAudio)
     val isCropChanged = !cropRect.normalized().isUncropped
-    val isAdjustChanged = !colorAdjustments.isNeutral || selectedFilter != VideoFilterPreset.NONE || overlayText.isNotBlank()
+    val isAdjustChanged = !colorAdjustments.isNeutral ||
+        selectedFilter != VideoFilterPreset.NONE ||
+        overlayText.isNotBlank() ||
+        drawingStrokes.isNotEmpty()
     val isSpeedChanged = abs(playbackSpeed - 1.0f) > 0.01f
     val isTransformChanged = rotationDegreesCw != 0 || abs(straightenDegrees) > 0.01f || flipHorizontal || flipVertical
     val isAudioChanged = muteAudio ||
@@ -799,7 +859,8 @@ fun VideoTrimmerScreen(
         colorAdjustments = colorAdjustments,
         audioVolume = audioVolume
     ) || !colorAdjustments.isNeutral || selectedFilter != VideoFilterPreset.NONE ||
-        overlayText.isNotBlank() || abs(straightenDegrees) > 0.01f || isAudioChanged
+        overlayText.isNotBlank() || drawingStrokes.isNotEmpty() ||
+        abs(straightenDegrees) > 0.01f || isAudioChanged
 
     val flipHLabel = stringResource(R.string.video_trim_flip_h)
     val flipVLabel = stringResource(R.string.video_trim_flip_v)
@@ -810,7 +871,7 @@ fun VideoTrimmerScreen(
     val activeEditSummary = remember(
         playbackSpeed, rotationDegreesCw, flipHorizontal, flipVertical, isCropChanged, isAdjustChanged,
         targetResolution, selectedResolution, muteAudio, audioVolume,
-        externalAudioUri, externalAudioVolume,
+        externalAudioUri, externalAudioVolume, drawingStrokes.size,
         flipHLabel, flipVLabel, mutedLabel, cropLabel, adjLabel
     ) {
         buildList {
@@ -823,6 +884,7 @@ fun VideoTrimmerScreen(
             if (targetResolution != null) add(selectedResolution.label)
             if (muteAudio) add(mutedLabel) else if (abs(audioVolume - 1.0f) > 0.01f) add("${(audioVolume * 100).roundToInt()}%")
             if (externalAudioUri != null) add("Music")
+            if (drawingStrokes.isNotEmpty()) add("Draw")
         }
     }
 
@@ -1036,6 +1098,71 @@ fun VideoTrimmerScreen(
                                 renderEffect = liveColorEffect
                             }
                     )
+
+                    if (isDrawingMode || drawingStrokes.isNotEmpty() || currentDrawPoints.isNotEmpty()) {
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .pointerInput(isDrawingMode) {
+                                    if (isDrawingMode && !isTrimming) {
+                                        detectDragGestures(
+                                            onDragStart = { offset ->
+                                                val width = size.width.coerceAtLeast(1)
+                                                val height = size.height.coerceAtLeast(1)
+                                                currentDrawPoints = listOf(
+                                                    VideoDrawPoint(
+                                                        (offset.x / width).coerceIn(0f, 1f),
+                                                        (offset.y / height).coerceIn(0f, 1f)
+                                                    )
+                                                )
+                                            },
+                                            onDrag = { change, _ ->
+                                                change.consume()
+                                                val width = size.width.coerceAtLeast(1)
+                                                val height = size.height.coerceAtLeast(1)
+                                                currentDrawPoints = currentDrawPoints + VideoDrawPoint(
+                                                    (change.position.x / width).coerceIn(0f, 1f),
+                                                    (change.position.y / height).coerceIn(0f, 1f)
+                                                )
+                                            },
+                                            onDragEnd = {
+                                                if (currentDrawPoints.isNotEmpty()) {
+                                                    drawingStrokes.add(VideoDrawStroke(currentDrawPoints))
+                                                }
+                                                currentDrawPoints = emptyList()
+                                            },
+                                            onDragCancel = { currentDrawPoints = emptyList() }
+                                        )
+                                    }
+                                }
+                        ) {
+                            val visibleStrokes = drawingStrokes.toList() +
+                                listOfNotNull(currentDrawPoints.takeIf { it.isNotEmpty() }?.let(::VideoDrawStroke))
+                            visibleStrokes.forEach { stroke ->
+                                val points = stroke.points
+                                val strokeWidth = maxOf(4f, stroke.widthFraction * minOf(size.width, size.height))
+                                if (points.size == 1) {
+                                    drawCircle(
+                                        color = Color(stroke.colorArgb),
+                                        radius = strokeWidth / 2f,
+                                        center = Offset(points[0].x * size.width, points[0].y * size.height)
+                                    )
+                                } else if (points.size > 1) {
+                                    val path = androidx.compose.ui.graphics.Path().apply {
+                                        moveTo(points.first().x * size.width, points.first().y * size.height)
+                                        points.drop(1).forEach { point ->
+                                            lineTo(point.x * size.width, point.y * size.height)
+                                        }
+                                    }
+                                    drawPath(
+                                        path = path,
+                                        color = Color(stroke.colorArgb),
+                                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     if (activeTab == VideoEditorTab.CROP || isCropChanged) {
                         VideoCropOverlay(
@@ -1525,6 +1652,22 @@ fun VideoTrimmerScreen(
                                             label = "Auto",
                                             enabled = durationMs > 0L,
                                             onClick = { applyAutoEnhance() }
+                                        )
+                                        CompactActionChip(
+                                            label = if (isDrawingMode) "Done" else "Draw",
+                                            enabled = durationMs > 0L && !isTrimming,
+                                            onClick = {
+                                                isDrawingMode = !isDrawingMode
+                                                currentDrawPoints = emptyList()
+                                            }
+                                        )
+                                        CompactActionChip(
+                                            label = "Clear marks",
+                                            enabled = drawingStrokes.isNotEmpty() && !isTrimming,
+                                            onClick = {
+                                                drawingStrokes.clear()
+                                                currentDrawPoints = emptyList()
+                                            }
                                         )
                                     }
                                     if (selectedFilter != VideoFilterPreset.NONE) {
