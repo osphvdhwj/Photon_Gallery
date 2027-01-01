@@ -67,7 +67,8 @@ fun PhotoSphereViewerDialog(
             runCatching {
                 val source = ImageDecoder.createSource(context.contentResolver, uri)
                 ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-                    val sample = (maxOf(info.size.width, info.size.height) / 4096).coerceAtLeast(1)
+                    val maxDimension = maxOf(info.size.width, info.size.height)
+                    val sample = ((maxDimension + 4095) / 4096).coerceAtLeast(1)
                     decoder.setTargetSampleSize(sample)
                     decoder.isMutableRequired = false
                     decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -269,17 +270,14 @@ private class PhotoSphereRenderer : GLSurfaceView.Renderer {
         val safeWidth = width.coerceAtLeast(1)
         val safeHeight = height.coerceAtLeast(1)
         GLES20.glViewport(0, 0, safeWidth, safeHeight)
-        val ratio = safeWidth.toFloat() / safeHeight
-        surfaceRatio = ratio
-        val near = 0.05f
-        val top = (near * kotlin.math.tan(Math.toRadians(fieldOfView.toDouble() / 2.0))).toFloat()
-        val right = top * ratio
-        android.opengl.Matrix.frustumM(projection, 0, -right, right, -top, top, near, 20f)
+        surfaceRatio = safeWidth.toFloat() / safeHeight
+        updateProjection()
     }
 
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
         if (textureId == 0 || program == 0) return
+        updateProjection()
         android.opengl.Matrix.setIdentityM(model, 0)
         android.opengl.Matrix.rotateM(model, 0, pitch, 1f, 0f, 0f)
         android.opengl.Matrix.rotateM(model, 0, yaw, 0f, 1f, 0f)
@@ -308,10 +306,12 @@ private class PhotoSphereRenderer : GLSurfaceView.Renderer {
 
     fun adjustFieldOfView(factor: Float) {
         fieldOfView = (fieldOfView * factor).coerceIn(28f, 100f)
+    }
+
+    private fun updateProjection() {
         val near = 0.05f
         val top = (near * kotlin.math.tan(Math.toRadians(fieldOfView.toDouble() / 2.0))).toFloat()
         val right = top * surfaceRatio
-        // Rebuilt with the actual viewport aspect on the next surface change.
         android.opengl.Matrix.frustumM(projection, 0, -right, right, -top, top, near, 20f)
     }
 
@@ -362,7 +362,7 @@ private class PhotoSphereRenderer : GLSurfaceView.Renderer {
                 val longitude = (u - 0.5f) * (2f * Math.PI.toFloat())
                 vertices[vertex++] = ring * sin(longitude)
                 vertices[vertex++] = y
-                vertices[vertex++] = ring * cos(longitude)
+                vertices[vertex++] = -ring * cos(longitude)
                 uvs[uv++] = u
                 uvs[uv++] = v
             }
