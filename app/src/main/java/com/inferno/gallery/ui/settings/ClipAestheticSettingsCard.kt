@@ -2,6 +2,8 @@ package com.inferno.gallery.ui.settings
 
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,8 +16,11 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -25,15 +30,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.getWorkInfosForUniqueWorkFlow
 import com.inferno.gallery.data.ai.ClipAestheticModelManager
+import com.inferno.gallery.data.ai.AestheticScoreEntity
+import com.inferno.gallery.data.db.DatabaseProvider
 import com.inferno.gallery.workers.ClipAestheticScoreWorker
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import coil3.compose.AsyncImage
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ClipAestheticSettingsCard() {
     val context = LocalContext.current
@@ -47,6 +59,8 @@ fun ClipAestheticSettingsCard() {
     var downloading by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableIntStateOf(0) }
     var downloadError by remember { mutableStateOf<String?>(null) }
+    var showTopRated by remember { mutableStateOf(false) }
+    var topScores by remember { mutableStateOf<List<AestheticScoreEntity>>(emptyList()) }
 
     val workInfo = workInfos.firstOrNull()
     val scored = workInfo?.progress?.getInt("processed", 0) ?: 0
@@ -131,6 +145,67 @@ fun ClipAestheticSettingsCard() {
                 ) {
                     Text("Rate photos")
                 }
+                Button(
+                    enabled = modelReady,
+                    onClick = { showTopRated = true }
+                ) {
+                    Text("Top rated")
+                }
+            }
+        }
+    }
+
+    if (showTopRated) {
+        LaunchedEffect(showTopRated) {
+            topScores = withContext(Dispatchers.IO) {
+                DatabaseProvider.getDatabase(context).aestheticScoreDao().getTop(100)
+            }
+        }
+        ModalBottomSheet(onDismissRequest = { showTopRated = false }) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Top-rated photos", style = MaterialTheme.typography.titleLarge)
+                if (topScores.isEmpty()) {
+                    Text(
+                        "No scores yet. Run Rate photos to analyse your local photo library.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().height(440.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(topScores, key = { it.mediaUri }) { item ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                AsyncImage(
+                                    model = item.mediaUri,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(64.dp),
+                                    contentScale = ContentScale.Crop
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        item.mediaUri.substringAfterLast('/').substringBefore('?'),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        "${"%.1f".format(item.score)} / 10",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
             }
         }
     }
