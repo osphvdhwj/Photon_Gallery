@@ -1829,6 +1829,7 @@ You will not be able to scan new photos for text until you download them again. 
     <string name="viewer_detected_links_description">Choose a detected link to open it in the relevant app.</string>
     <string name="viewer_link_no_handler">No app can open this link</string>
     <string name="viewer_current_item">%1$s, current item</string>
+    <string name="badge_360_photo">360° Photo</string>
     <string name="layout_center_stage">Center Stage</string>
     <string name="layout_2x2_grid">2x2 Grid</string>
     <string name="layout_bento_box">Bento Box</string>
