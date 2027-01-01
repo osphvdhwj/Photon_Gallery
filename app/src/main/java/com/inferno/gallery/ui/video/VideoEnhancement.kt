@@ -37,7 +37,9 @@ data class VideoEditSnapshot(
     val filterIntensity: Float,
     val overlayText: String,
     val audioVolume: Float,
-    val selectedResolution: VideoExportResolution
+    val selectedResolution: VideoExportResolution,
+    val externalAudioUri: android.net.Uri? = null,
+    val externalAudioVolume: Float = 1f
 )
 
 /**
