@@ -173,6 +173,7 @@ fun AlbumsScreen(
     var shapePickerBucket by remember { mutableStateOf<AlbumBucket?>(null) }
     var albumToRename by remember { mutableStateOf<String?>(null) }
     var pendingAlbumRename by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var pendingAlbumDelete by remember { mutableStateOf<Pair<String, List<Uri>>?>(null) }
     var albumToDelete by remember { mutableStateOf<AlbumBucket?>(null) }
     val context = LocalContext.current
     val renameConsentLauncher = rememberLauncherForActivityResult(
@@ -195,6 +196,18 @@ fun AlbumsScreen(
                     }
                 }
             )
+        }
+    }
+
+    val deleteConsentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val pending = pendingAlbumDelete
+        pendingAlbumDelete = null
+        if (result.resultCode == android.app.Activity.RESULT_OK && pending != null) {
+            viewModel.completeAlbumDeletion(pending.first, pending.second) { success ->
+                if (success) albumToDelete = null
+            }
         }
     }
     val resources = androidx.compose.ui.platform.LocalResources.current
@@ -576,8 +589,23 @@ fun AlbumsScreen(
             bucket = targetAlbum,
             onDismissRequest = { albumToDelete = null },
             onConfirm = {
-                viewModel.deleteAlbum(targetAlbum.bucketName)
-                albumToDelete = null
+                viewModel.deleteAlbum(
+                    targetAlbum.bucketName,
+                    onComplete = { success -> if (success) albumToDelete = null },
+                    onResult = { result ->
+                        when (result) {
+                            is com.inferno.gallery.data.media.MediaOpResult.NeedsConsent -> {
+                                pendingAlbumDelete = targetAlbum.bucketName to result.pendingUris
+                                deleteConsentLauncher.launch(
+                                    androidx.activity.result.IntentSenderRequest.Builder(result.intentSender).build()
+                                )
+                            }
+                            is com.inferno.gallery.data.media.MediaOpResult.Failed ->
+                                Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
+                            else -> Unit
+                        }
+                    }
+                )
             }
         )
     }
