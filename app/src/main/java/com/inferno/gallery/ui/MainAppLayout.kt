@@ -889,7 +889,7 @@ fun MainAppLayout(
                                         Box {
                                             IconButton(
                                                 onClick = { showAlbumOptionsMenu = true },
-                                                modifier = Modifier.size(40.dp)
+                                                modifier = Modifier.size(48.dp)
                                             ) {
                                                 Icon(
                                                     imageVector = ImageVector.vectorResource(R.drawable.ic_ms_more_vert),
