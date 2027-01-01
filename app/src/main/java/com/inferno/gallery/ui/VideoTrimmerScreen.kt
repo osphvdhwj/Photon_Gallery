@@ -656,7 +656,7 @@ fun VideoTrimmerScreen(
         crop = cropRect,
         colorAdjustments = colorAdjustments,
         audioVolume = audioVolume
-    )
+    ) || isAdjustChanged || abs(straightenDegrees) > 0.01f
 
     val flipHLabel = stringResource(R.string.video_trim_flip_h)
     val flipVLabel = stringResource(R.string.video_trim_flip_v)
@@ -1304,6 +1304,25 @@ fun VideoTrimmerScreen(
                                             onClick = { applyAutoEnhance() }
                                         )
                                     }
+                                    if (selectedFilter != VideoFilterPreset.NONE) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("Intensity", style = MaterialTheme.typography.labelMedium)
+                                            Slider(
+                                                value = filterIntensity,
+                                                onValueChange = {
+                                                    filterIntensity = it
+                                                    colorAdjustments = selectedFilter.atIntensity(it)
+                                                },
+                                                valueRange = 0f..1f,
+                                                modifier = Modifier.weight(1f).height(28.dp)
+                                            )
+                                            Text("${(filterIntensity * 100).roundToInt()}%", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1351,6 +1370,8 @@ fun VideoTrimmerScreen(
                                         Slider(
                                             value = sliderVal,
                                             onValueChange = { v ->
+                                                selectedFilter = VideoFilterPreset.NONE
+                                                filterIntensity = 1f
                                                 colorAdjustments = when (activeColorParam) {
                                                     ColorAdjustParam.BRIGHTNESS -> colorAdjustments.copy(brightness = v)
                                                     ColorAdjustParam.CONTRAST -> colorAdjustments.copy(contrast = v)
@@ -1491,6 +1512,24 @@ fun VideoTrimmerScreen(
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         }
                                     )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("Straighten", style = MaterialTheme.typography.labelMedium)
+                                        Slider(
+                                            value = straightenDegrees,
+                                            onValueChange = { straightenDegrees = it },
+                                            valueRange = -15f..15f,
+                                            modifier = Modifier.weight(1f).height(28.dp),
+                                            enabled = durationMs > 0L
+                                        )
+                                        Text(
+                                            "${straightenDegrees.toInt()}°",
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    }
                                 }
                             }
 
