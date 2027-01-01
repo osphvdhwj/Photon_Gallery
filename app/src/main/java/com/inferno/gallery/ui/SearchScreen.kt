@@ -1160,13 +1160,13 @@ private fun SearchResultsList(
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            items(matchingAlbums, key = { it.bucketName }) { album ->
+                            items(matchingAlbums, key = { "search_album_${it.routeKey}_${it.directoryPath}" }) { album ->
                                 AlbumSearchCard(
                                     album = album,
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         query.trim().takeIf { it.isNotBlank() }?.let { viewModel.addRecentSearch(it) }
-                                        onAlbumClick(album.bucketName)
+                                        onAlbumClick(album.routeKey)
                                     }
                                 )
                             }
@@ -1383,13 +1383,13 @@ private fun SearchResultsList(
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            items(matchingAlbums, key = { it.bucketName }) { album ->
+                            items(matchingAlbums, key = { "search_album_${it.routeKey}_${it.directoryPath}" }) { album ->
                                 AlbumSearchCard(
                                     album = album,
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         query.trim().takeIf { it.isNotBlank() }?.let { viewModel.addRecentSearch(it) }
-                                        onAlbumClick(album.bucketName)
+                                        onAlbumClick(album.routeKey)
                                     }
                                 )
                             }
