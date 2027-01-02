@@ -257,7 +257,8 @@ fun VideoPlayerItem(
     onPinchOverview: (() -> Unit)? = null,
     onPinchExpand: (() -> Unit)? = null,
     onScrubbingChanged: ((Boolean) -> Unit)? = null,
-    onScaleChanged: ((Float) -> Unit)? = null
+    onScaleChanged: ((Float) -> Unit)? = null,
+    controlsBottomPadding: androidx.compose.ui.unit.Dp = 88.dp
 ) {
     val context = LocalContext.current
     val isCloudUri = remember(uri) {
@@ -1488,7 +1489,7 @@ fun VideoPlayerItemWithResolvedUri(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 88.dp, start = 20.dp, end = 20.dp)
+                .padding(bottom = controlsBottomPadding, start = 20.dp, end = 20.dp)
         ) {
             Surface(
                 shape = CircleShape,
