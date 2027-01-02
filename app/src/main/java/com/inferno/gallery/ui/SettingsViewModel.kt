@@ -42,6 +42,14 @@ import com.inferno.gallery.update.UpdateState
 import com.inferno.gallery.workers.UpdateCheckWorker
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
+    private data class StartupSettings(
+        val useAmoledBlack: Boolean,
+        val appLockEnabled: Boolean,
+        val appLockBiometricEnabled: Boolean,
+        val appLockTimeoutSeconds: Int,
+        val defaultStartupTab: String
+    )
+
     private val repository = SettingsRepository.getInstance(application)
     private val db = DatabaseProvider.getDatabase(application)
 
@@ -66,13 +74,22 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     init {
         viewModelScope.launch {
-            // Read only the critical theme/lock preferences before dismissing the splash screen
-            // so cold start doesn't block on WorkManager initialization or redundant DataStore reads.
-            _useAmoledBlack.value = repository.useAmoledBlackFlow.first()
-            _appLockEnabled.value = repository.appLockEnabledFlow.first()
-            _appLockBiometricEnabled.value = repository.appLockBiometricEnabledFlow.first()
-            _appLockTimeoutSeconds.value = repository.appLockTimeoutSecondsFlow.first()
-            _defaultStartupTab.value = repository.defaultStartupTabFlow.first()
+            // Collect the five splash-critical values from one DataStore observation instead
+            // of opening five sequential first() collections before the first frame.
+            val startup = combine(
+                repository.useAmoledBlackFlow,
+                repository.appLockEnabledFlow,
+                repository.appLockBiometricEnabledFlow,
+                repository.appLockTimeoutSecondsFlow,
+                repository.defaultStartupTabFlow
+            ) { amoled, lockEnabled, biometric, timeoutSeconds, startupTab ->
+                StartupSettings(amoled, lockEnabled, biometric, timeoutSeconds, startupTab)
+            }.first()
+            _useAmoledBlack.value = startup.useAmoledBlack
+            _appLockEnabled.value = startup.appLockEnabled
+            _appLockBiometricEnabled.value = startup.appLockBiometricEnabled
+            _appLockTimeoutSeconds.value = startup.appLockTimeoutSeconds
+            _defaultStartupTab.value = startup.defaultStartupTab
             _isLoading.value = false
 
             // Defer non-blocking migrations and WorkManager scheduling off the critical cold-start path
