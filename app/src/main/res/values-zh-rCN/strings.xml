@@ -2240,4 +2240,7 @@
     <string name="metadata_batch_preview_fields">字段：%1$s</string>
     <string name="metadata_batch_confirm_note">原文件绝不会改变。接下来请选择目标文件夹。</string>
     <string name="metadata_batch_choose_folder">选择文件夹</string>
+    <string name="album_display_apply_to_all">应用于全部</string>
+    <string name="album_display_apply_to_all_summary">对所有相册使用此视图和排序方式。</string>
+    <string name="album_display_exclude_from_apply_to_all">单独保留此相册</string>
 </resources>
