@@ -4546,10 +4546,8 @@ private fun ViewerFilmstripRow(
         val sidePadding = ((stripWidth - itemWidth) / 2).coerceAtLeast(0.dp)
         LaunchedEffect(currentPage, galleryItems.size, stripWidth) {
             if (galleryItems.isNotEmpty() && currentPage in galleryItems.indices) {
-                val offset = with(density) {
-                    -(stripWidth / 2 - itemWidth / 2).roundToPx()
-                }
-                listState.animateScrollToItem(index = currentPage, scrollOffset = offset)
+                // Symmetric content padding already places the target item at centre.
+                listState.animateScrollToItem(index = currentPage, scrollOffset = 0)
             }
         }
 
