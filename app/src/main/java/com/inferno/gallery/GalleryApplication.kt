@@ -147,8 +147,11 @@ class GalleryApplication : Application(), SingletonImageLoader.Factory, androidx
                 .setConstraints(geocodeConstraints)
                 .setInitialDelay(20, java.util.concurrent.TimeUnit.SECONDS)
                 .build()
+            // Keep an in-flight EXIF scan/reverse-geocode pass when the app process starts again.
+            // REPLACE cancelled the previous worker on every cold start, repeatedly resetting
+            // large libraries before their GPS scan and place-name pass could finish.
             WorkManager.getInstance(this@GalleryApplication)
-                .enqueueUniqueWork("ReverseGeocodeWorker", androidx.work.ExistingWorkPolicy.REPLACE, geocodeRequest)
+                .enqueueUniqueWork("ReverseGeocodeWorker", androidx.work.ExistingWorkPolicy.KEEP, geocodeRequest)
             
             val geocodePeriodicRequest = androidx.work.PeriodicWorkRequestBuilder<ReverseGeocodeWorker>(
                 24, java.util.concurrent.TimeUnit.HOURS
