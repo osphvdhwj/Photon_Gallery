@@ -40,6 +40,7 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
@@ -511,6 +512,15 @@ fun VideoPlayerItemWithResolvedUri(
         context.getSystemService(android.content.Context.AUDIO_SERVICE) as? AudioManager
     }
 
+    // Keep the mute control and the volume gesture on the same STREAM_MUSIC state.
+    // Remember the last audible level so unmuting restores a useful volume instead of 0.
+    var lastAudibleStreamVolume by remember(uri, audioManager) {
+        mutableIntStateOf(
+            audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC)
+                ?.takeIf { it > 0 } ?: 1
+        )
+    }
+
     LaunchedEffect(uri, videoAutoCropEnabled) {
         if (!videoAutoCropEnabled) {
             detectedCrop = CropInsets.None
@@ -916,6 +926,7 @@ fun VideoPlayerItemWithResolvedUri(
                                 VideoGestureMath.GESTURE_VOLUME -> {
                                     val value = VideoGestureMath.adjustVolume(startVolume, total.y, h)
                                     val vol = (value * maxVolume).roundToInt().coerceIn(0, maxVolume)
+                                    if (vol > 0) lastAudibleStreamVolume = vol
                                     audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, vol, 0)
                                     val gestureMuted = vol == 0
                                     if (isMuted != gestureMuted) isMuted = gestureMuted
@@ -1553,7 +1564,23 @@ fun VideoPlayerItemWithResolvedUri(
 
                     // Audio mute / unmute button: Circular tonal button
                     FilledTonalIconButton(
-                        onClick = { isMuted = !isMuted },
+                        onClick = {
+                            val maxVolume = audioManager
+                                ?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                                ?.coerceAtLeast(1) ?: 1
+                            if (isMuted) {
+                                val restoreVolume = lastAudibleStreamVolume.coerceIn(1, maxVolume)
+                                audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, restoreVolume, 0)
+                                lastAudibleStreamVolume = restoreVolume
+                                isMuted = false
+                            } else {
+                                val currentVolume = audioManager
+                                    ?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
+                                if (currentVolume > 0) lastAudibleStreamVolume = currentVolume
+                                audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
+                                isMuted = true
+                            }
+                        },
                         shape = CircleShape,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
