@@ -4489,7 +4489,13 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             }?.directoryPath
             val targetPath = existingPath?.let { MediaOperationsController.toRelativePath(it) }
                 ?: MediaOperationsController.albumRelativePath(targetBucket)
-            val result = mediaOps.move(uris, targetPath)
+            val result = try {
+                mediaOps.move(uris, targetPath)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                MediaOpResult.Failed(error.message ?: "Move failed", error)
+            }
             if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
                 syncAfterMediaOperation()
             }
@@ -4584,11 +4590,23 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             val oldDirectoryRelative = MediaOperationsController.toRelativePath(parentAbsolute)
             val parentRelative = oldDirectoryRelative.trimEnd('/').substringBeforeLast('/', "")
             val targetRelativePath = if (parentRelative.isBlank()) trimmed else "$parentRelative/$trimmed"
-            val result = mediaOps.move(sourceUris, targetRelativePath)
+            val result = try {
+                mediaOps.move(sourceUris, targetRelativePath)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                MediaOpResult.Failed(error.message ?: "Rename failed", error)
+            }
 
             if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
                 syncAfterMediaOperation()
-                runCatching { settingsRepository.renamePinnedFolder(oldBucketName, trimmed) }
+                try {
+                    settingsRepository.renamePinnedFolder(oldBucketName, trimmed)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w("GalleryViewModel", "Unable to rename pinned album metadata", error)
+                }
                 withContext(Dispatchers.Main) {
                     val shape = albumCustomShapes.value[oldBucketName]
                     if (shape != null) {
@@ -4676,7 +4694,13 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             }
             syncAfterMediaOperation()
             if (userPinnedAlbums.value.any { it.bucketName == bucketName }) {
-                runCatching { settingsRepository.togglePinnedFolder(bucketName) }
+                try {
+                    settingsRepository.togglePinnedFolder(bucketName)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w("GalleryViewModel", "Unable to update pinned album metadata", error)
+                }
             }
             withContext(Dispatchers.Main) {
                 if (albumCustomShapes.value.containsKey(bucketName)) removeAlbumCustomShape(bucketName)
@@ -4783,7 +4807,13 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             }?.directoryPath
             val targetPath = existingPath?.let { MediaOperationsController.toRelativePath(it) }
                 ?: MediaOperationsController.albumRelativePath(targetBucket)
-            val result = mediaOps.copy(uris, targetPath)
+            val result = try {
+                mediaOps.copy(uris, targetPath)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                MediaOpResult.Failed(error.message ?: "Copy failed", error)
+            }
             if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
                 syncAfterMediaOperation()
             }
