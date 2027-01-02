@@ -354,57 +354,28 @@ fun MetadataEditorScreen(
                         }
                     }
 
-                    // Format support card
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier.fillMaxWidth()
+                    // Compact format status; the full compatibility matrix stays in the info dialog.
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = current.formatSupport.displayName,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = stringResource(
-                                        if (current.formatSupport.writable) R.string.metadata_format_writable
-                                        else R.string.metadata_format_read_only
-                                    ),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (current.formatSupport.writable) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.error
-                                )
-                            }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${current.formatSupport.displayName} · ${stringResource(if (current.formatSupport.writable) R.string.metadata_format_writable else R.string.metadata_format_read_only)}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (current.formatSupport.writable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                            )
                             Text(
                                 text = stringResource(formatNoteRes(current.formatSupport)),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            if (current.formatSupport.id == "jpeg" && current.iptcXmpEditable) {
-                                Text(
-                                    text = stringResource(R.string.metadata_iptc_xmp_available),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            } else if (current.formatSupport.writable && !iptcXmpAvailable) {
-                                Text(
-                                    text = stringResource(R.string.metadata_iptc_xmp_jpeg_only),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            TextButton(onClick = { showFormatDialog = true }) {
-                                Text(stringResource(R.string.metadata_formats_title))
-                            }
+                        }
+                        TextButton(onClick = { showFormatDialog = true }) {
+                            Text(stringResource(R.string.metadata_formats_title))
                         }
                     }
-
                     if (current.videoInfo != null) {
                         val video = current.videoInfo
                         SectionTitle(stringResource(R.string.metadata_video_section))
@@ -833,8 +804,8 @@ fun MetadataEditorScreen(
 private fun SectionTitle(title: String) {
     Text(
         text = title,
-        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-        modifier = Modifier.padding(top = 4.dp)
+        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+        modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
     )
 }
 
@@ -903,6 +874,7 @@ private fun MetadataFieldInput(
 
 @Composable
 private fun ReadOnlyRow(label: String, value: String) {
+    if (value.isBlank()) return
     Row(
         modifier = Modifier
             .fillMaxWidth()
