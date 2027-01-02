@@ -1,8 +1,8 @@
 package com.inferno.gallery.data.ai
 
 /**
- * Small, deterministic query parser for constraints that can be verified from local gallery
- * metadata. Person counts can rerank only when face indexing has produced face rows; object counts
+ * Small, deterministic parser for explicit visual-search constraints. Person counts can rerank
+ * only when face indexing has produced face rows; object counts
  * currently add a soft text-prompt variant and are never treated as verified detections.
  */
 data class SearchQueryIntent(
