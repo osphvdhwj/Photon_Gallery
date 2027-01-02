@@ -604,7 +604,7 @@ private fun RunProgressCard(
             }
             val selectedFailures = run.failures.filterIndexed { index, _ -> index in selectedFailureIndices }
             val selectedPaths = selectedFailures.mapNotNull { it.path }.distinct()
-            val queueSnapshot = ManualIndexingManager.queue.value
+            val queueSnapshot = queue
             val selectedTargets = selectedFailures
                 .filter { it.path == null }
                 .mapNotNull { failure -> queueSnapshot.firstOrNull { it.displayName == failure.target } }

@@ -32,13 +32,13 @@ License rules used for this backlog:
 |---|---|---|---|---|---|---|
 | 1 | Aves, VLC, mpv | Viewer gestures: double-tap seek, swipe seek, brightness/volume swipe, long-press speed | Yes (video player gestures added in 4.4.5 work) | None | Medium | Done |
 | 2 | Aves, mpv | Playback-time black-bar / static-side crop without changing the file | Yes (conservative detector + manual controls) | None | Medium | Done |
-| 3 | Aves | Metadata editor for EXIF fields | Yes, copy-based image editor (title, comment, creator, copyright, capture date, GPS) | None (uses existing ExifInterface) | Medium | Done (first slice); IPTC/XMP and video metadata remain |
+| 3 | Aves | Metadata editor for EXIF fields | Yes, copy-based image editor with EXIF, IPTC/XMP (JPEG), read-only video info, format audit and batch editing | None (existing ExifInterface plus in-project JPEG segment writer) | Medium | Done |
 | 4 | Immich, Ente | Selectable app-data backup with integrity check and selective restore | Yes (categories, checksum, safety backup, retention, WorkManager) | None (uses existing WorkManager/DataStore) | Medium | Done |
-| 5 | PhotoPrism, LibrePhotos | Manual indexing triggers and progress for larger libraries | Partial (media sync, face index, smart search, OCR triggers with live status and cancel; per-file/folder selection, retry-failed list, and profiles are not implemented) | None | High | Partial; next priority |
+| 5 | PhotoPrism, LibrePhotos | Manual indexing triggers and progress for larger libraries | Yes (manual queue for files/folders, FAST/STANDARD/THOROUGH profiles, live progress, safe pause/resume, cancel, failures and retry, history) | None | High | Done |
 | 6 | Aves, Immich | Duplicate and similar-photo detection | Yes (existing Clean Up screen) | None | - | Done |
 | 7 | Ente, Immich | On-device face recognition and semantic search | Yes (existing ONNX/LiteRT pipelines) | None | - | Done |
-| 8 | Aves | Batch metadata editing | No | None | High | Later |
-| 9 | Aves | Ratings and color labels stored in metadata | No | None | Medium | Later |
+| 8 | Aves | Batch metadata editing | Yes (selected fields, copies written to a SAF folder) | None | High | Done |
+| 9 | Aves | Ratings and color labels stored in metadata | Yes for JPEG (XMP rating/label); read-only elsewhere | None | Medium | Done |
 | 10 | Immich, Ente | RAW+JPEG pairing / stacking | Partial (photo stacks exist) | None | Medium | Later |
 | 11 | mpv, VLC | Subtitle side-loading and audio track selection | No | None | Medium | Later |
 | 12 | LibrePhotos | Timeline grouped by place and date | Partial (places list, map, timeline exist) | None | Low | Later |
@@ -56,8 +56,21 @@ License rules used for this backlog:
    where Media3 can write safely.
 3. **Album detail per-album sort and view persistence** is wired to shared preferences; per-album
    overrides would need a small preference map.
-4. **Translations** of the new backup, metadata, media tools, and video gesture strings for the
-   existing seven locale folders (de, es, fr, it, pt-rBR, zh-rCN, zh-rTW). The new strings are
-   present in `values/strings.xml` only.
+4. **Remaining older translations**: the manual indexing and metadata phase-2 strings are translated
+   into all seven locale folders. Some older app strings are still present only in `values/strings.xml`.
 5. **Playback crop refinements**: keep the conservative detector; add user-visible reset to the
    original fit mode in the player overflow and test against more real-world pillarboxed videos.
+
+## Metadata editor format support (audited)
+
+| Format | Read / display | Copy-based edit | Notes |
+|---|---|---|---|
+| JPEG | Yes (EXIF, IPTC, XMP) | Yes | EXIF via ExifInterface; IPTC (IIM in Photoshop APP13) and XMP (APP1) via in-project `JpegIptcXmp` writer. Unrelated segments and XMP properties are preserved. Damaged IPTC/XMP blocks writing. |
+| PNG / WebP | Yes | EXIF fields only | Written through ExifInterface. IPTC/XMP controls are hidden. |
+| HEIF / HEIC | Yes | No | Shown as read-only. |
+| TIFF | Yes | No | Shown as read-only. |
+| RAW (DNG, CR2, NEF, ARW, ...) | Preview only | No | Shown as read-only. |
+| Video (MP4, MKV, WebM, ...) | Container details via `MediaMetadataRetriever` | No | Read-only. Videos are never re-encoded for metadata. |
+| Other | Basic info | No | Shown as read-only. |
+
+All edits create a new copy. The original file is never modified. No sidecar files are written; fields that cannot be written into the file are not shown as editable.

@@ -318,7 +318,7 @@ object ManualIndexingRequests {
         val state = ManualIndexingManager.run.value
         val targets = state.pendingTargets
         if (state.status != IndexingRunStatus.PAUSED || targets.isEmpty()) return false
-        enqueue(context, System.nanoTime(), state.profile, targets)
+        enqueue(context, System.currentTimeMillis(), state.profile, targets)
         return true
     }
 }
