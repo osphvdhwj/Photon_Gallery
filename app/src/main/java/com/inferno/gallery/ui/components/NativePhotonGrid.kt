@@ -470,7 +470,7 @@ fun NativePhotonGrid(
                             val firstPosition = lm.findFirstVisibleItemPosition()
                             val isScrolled = firstPosition > 0 || recyclerView.computeVerticalScrollOffset() > 32
                             emitScrolledAway(isScrolled)
-                            val visibleItem = items.getOrNull(firstPosition)
+                            val visibleItem = (recyclerView.adapter as? NativePhotonAdapter)?.getItem(firstPosition)
                             val dateText = when (visibleItem) {
                                 is NativeTimelineItem.Header -> visibleItem.title
                                 is NativeTimelineItem.Media -> {
