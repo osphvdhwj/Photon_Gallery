@@ -761,7 +761,14 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
             currentCoroutineContext().ensureActive()
             if (root.isBlank()) continue
             val prefix = if (root.endsWith("/")) root else "$root/"
-            val candidates = runCatching { database.mediaDao().getMediaByPathPrefix(prefix) }.getOrDefault(emptyList())
+            val candidates = try {
+                database.mediaDao().getMediaByPathPrefix(prefix)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Unable to inspect indexed files under $root", error)
+                emptyList()
+            }
             val deletedIds = candidates
                 .filter { it.bucketName != "Trash" && it.filePath.isNotBlank() && !File(it.filePath).exists() }
                 .map { it.id }
@@ -923,7 +930,9 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
                 MediaScannerConnection.scanFile(appContext, arrayOf(path), null) { _, uri ->
                     if (continuation.isActive) continuation.resume(uri?.toString())
                 }
-            } catch (e: Exception) {
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
                 if (continuation.isActive) continuation.resume(null)
             }
         }
