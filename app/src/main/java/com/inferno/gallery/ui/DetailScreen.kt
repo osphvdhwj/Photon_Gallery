@@ -3972,7 +3972,7 @@ fun DetailScreen(
                                     enabled = currentItem.localExists,
                                     onClick = {
                                         showMoreMenu = false
-                                        onNavigateToMetadataEditor(uri)
+                                        onNavigateToMetadataEditor(currentItem.uri)
                                     }
                                 )
                             }

@@ -135,11 +135,11 @@ class MetadataEditorManager private constructor(private val context: Context) {
     suspend fun read(uri: Uri): PhotoMetadataSnapshot = withContext(Dispatchers.IO) {
         val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull() ?: ""
         val editableFormat = isEditableMime(mime) || mime.isEmpty()
-        val exif = try {
+        val exif = (try {
             openExifForRead(uri)
         } catch (e: Exception) {
             throw MetadataException("Could not read metadata: ${e.message ?: "unsupported file"}")
-        } ?: throw MetadataException("Could not open this file")
+        }) ?: throw MetadataException("Could not open this file")
         try {
             val latLong = exif.latLong
             val latitude = latLong?.getOrNull(0)?.let { if (it.isNaN()) "" else String.format(java.util.Locale.US, "%.6f", it) } ?: ""
@@ -174,6 +174,10 @@ class MetadataEditorManager private constructor(private val context: Context) {
                 software = exif.getAttribute(ExifInterface.TAG_SOFTWARE).orEmpty()
             )
             PhotoMetadataSnapshot(editable, readOnly, editableFormat)
+        } catch (e: MetadataException) {
+            throw e
+        } catch (e: Exception) {
+            throw MetadataException("Could not read metadata: ${e.message ?: "unsupported file"}")
         }
     }
 
@@ -234,24 +238,24 @@ class MetadataEditorManager private constructor(private val context: Context) {
                     exif.setAttribute(ExifInterface.TAG_GPS_LONGITUDE_REF, null)
                 }
                 exif.saveAttributes()
+            } catch (e: Exception) {
+                throw MetadataException("Could not write metadata: ${e.message ?: "unknown error"}")
             }
 
             // Verify the written copy before publishing it to the destination.
             val verify = ExifInterface(temp.absolutePath)
-            try {
-                val writtenTitle = verify.getAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION).orEmpty()
-                val writtenComment = verify.getAttribute(ExifInterface.TAG_USER_COMMENT).orEmpty()
-                if (writtenTitle != edited.title || writtenComment != edited.comment) {
-                    throw MetadataException("Metadata write verification failed")
-                }
-                if (edited.latitude.isNotBlank() && edited.longitude.isNotBlank()) {
-                    val writtenLatLong = verify.latLong
-                    if (writtenLatLong == null ||
-                        kotlin.math.abs(writtenLatLong[0] - edited.latitude.toDouble()) > 0.001 ||
-                        kotlin.math.abs(writtenLatLong[1] - edited.longitude.toDouble()) > 0.001
-                    ) {
-                        throw MetadataException("GPS metadata write verification failed")
-                    }
+            val writtenTitle = verify.getAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION).orEmpty()
+            val writtenComment = verify.getAttribute(ExifInterface.TAG_USER_COMMENT).orEmpty()
+            if (writtenTitle != edited.title || writtenComment != edited.comment) {
+                throw MetadataException("Metadata write verification failed")
+            }
+            if (edited.latitude.isNotBlank() && edited.longitude.isNotBlank()) {
+                val writtenLatLong = verify.latLong
+                if (writtenLatLong == null ||
+                    kotlin.math.abs(writtenLatLong[0] - edited.latitude.toDouble()) > 0.001 ||
+                    kotlin.math.abs(writtenLatLong[1] - edited.longitude.toDouble()) > 0.001
+                ) {
+                    throw MetadataException("GPS metadata write verification failed")
                 }
             }
 

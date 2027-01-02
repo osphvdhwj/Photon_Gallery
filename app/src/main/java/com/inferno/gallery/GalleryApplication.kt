@@ -56,7 +56,7 @@ class GalleryApplication : Application(), SingletonImageLoader.Factory, androidx
         val settingsRepo = SettingsRepository.getInstance(this)
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO).launch {
             try {
-                com.inferno.gallery.workers.AutoBackupScheduler.scheduleIfEnabled(this@GalleryApplication)
+                com.inferno.gallery.workers.AutoBackupScheduler.syncFromSettings(this@GalleryApplication)
             } catch (_: Throwable) {}
             // One-time cleanup of legacy indexing/download notification channels off the main thread
             try {

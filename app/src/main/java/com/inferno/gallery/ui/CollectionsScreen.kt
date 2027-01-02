@@ -122,7 +122,8 @@ fun CollectionsScreen(
     onNavigateToPeople: () -> Unit = {},
     onCreateCollage: (List<String>) -> Unit = {},
     onCreateStitch: (List<String>) -> Unit = {},
-    onOpenEditor: (String) -> Unit = {}
+    onOpenEditor: (String) -> Unit = {},
+    onNavigateToMediaTools: () -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -626,6 +627,8 @@ fun CollectionsScreen(
                 val stitchTitle = stringResource(R.string.action_stitch)
                 val editorTitle = stringResource(R.string.action_edit)
                 val cleanUpTitle = stringResource(R.string.utility_clean_up)
+                val mediaToolsTitle = stringResource(R.string.media_tools_all_title)
+                val mediaToolsSub = stringResource(R.string.media_tools_all_sub)
                 val layoutsSub = stringResource(R.string.tool_sub_layouts)
                 val mergeSub = stringResource(R.string.tool_sub_merge)
                 val adjustSub = stringResource(R.string.tool_sub_adjust)
@@ -644,7 +647,8 @@ fun CollectionsScreen(
 
                 val tools = remember(
                     collageTitle, stitchTitle, editorTitle, cleanUpTitle,
-                    layoutsSub, mergeSub, adjustSub, cleanUpSubtitle
+                    layoutsSub, mergeSub, adjustSub, cleanUpSubtitle,
+                    mediaToolsTitle, mediaToolsSub
                 ) {
                     listOf(
                         UtilityItem(
@@ -682,6 +686,12 @@ fun CollectionsScreen(
                             iconRes = R.drawable.ic_ms_cleaning_services,
                             subtitle = cleanUpSubtitle,
                             onClick = onNavigateToDuplicateCleaner
+                        ),
+                        UtilityItem(
+                            title = mediaToolsTitle,
+                            iconRes = R.drawable.ic_ms_grid_view,
+                            subtitle = mediaToolsSub,
+                            onClick = onNavigateToMediaTools
                         )
                     )
                 }

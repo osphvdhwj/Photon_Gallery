@@ -179,6 +179,7 @@ fun MainAppLayout(
     onCreateCollage: (List<String>) -> Unit = {},
     onCreateStitch: (List<String>) -> Unit = {},
     onOpenEditor: (String) -> Unit = {},
+    onOpenMediaTools: () -> Unit = {},
     onNavigateToVault: () -> Unit = {},
     onNavigateToCustomizeToolbars: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -1379,7 +1380,8 @@ fun MainAppLayout(
                     onNavigateToPeople = { nestedNavController.navigate("people_list") },
                     onCreateCollage = onCreateCollage,
                     onCreateStitch = onCreateStitch,
-                    onOpenEditor = onOpenEditor
+                    onOpenEditor = onOpenEditor,
+                    onNavigateToMediaTools = onOpenMediaTools
                 )
             }
             

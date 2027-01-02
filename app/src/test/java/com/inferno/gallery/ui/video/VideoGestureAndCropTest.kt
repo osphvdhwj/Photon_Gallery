@@ -98,6 +98,34 @@ class VideoGestureAndCropTest {
     }
 
     @Test
+    fun solidColourFrameIsNotCropped() {
+        val width = 160
+        val height = 90
+        val pixels = IntArray(width * height) { 0xFF4488CC.toInt() }
+        val detected = AutoCropDetector.detectFrame(pixels, width, height)
+        assertTrue(detected.isNone)
+    }
+
+    @Test
+    fun solidSideBarsAreCroppedButSolidPictureIsKept() {
+        val width = 160
+        val height = 90
+        val bar = 30
+        val barColour = 0xFF203040.toInt()
+        val pixels = IntArray(width * height) { 0xFF4488CC.toInt() }
+        for (y in 0 until height) {
+            for (x in 0 until bar) {
+                pixels[y * width + x] = barColour
+                pixels[y * width + (width - 1 - x)] = barColour
+            }
+        }
+        val detected = AutoCropDetector.detectFrame(pixels, width, height)
+        assertTrue(detected.isSignificant)
+        assertEquals(30f / 160f - 0.005f, detected.left, 0.002f)
+        assertEquals(detected.left, detected.right, 0.0001f)
+    }
+
+    @Test
     fun cropAspectMultiplierMatchesVisibleRegion() {
         val crop = CropInsets(0.25f, 0.1f, 0.25f, 0.1f)
         assertEquals((0.5f / 0.8f), crop.aspectMultiplier, 0.0001f)

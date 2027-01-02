@@ -258,6 +258,7 @@ fun NavigationGraph(
                         val encoded = android.net.Uri.encode(uri)
                         navController.navigate("editor?uri=$encoded")
                     },
+                    onOpenMediaTools = { navController.navigate("media_tools") },
                     onNavigateToVault = { navController.navigate("vault") },
                     onNavigateToCustomizeToolbars = { navController.navigate("customize_toolbars?target=selection") },
                     viewModel = galleryViewModel
@@ -338,10 +339,6 @@ fun NavigationGraph(
                         val encoded = android.net.Uri.encode(editUri.toString())
                         navController.navigate("metadata_editor?uri=$encoded")
                     },
-                    onNavigateToMetadataEditor = { editUri ->
-                        val encoded = android.net.Uri.encode(editUri.toString())
-                        navController.navigate("metadata_editor?uri=$encoded")
-                    },
                     onNavigateToFrameExtractor = { videoUri ->
                         val encoded = android.net.Uri.encode(videoUri.toString())
                         navController.navigate("frame_extractor?uri=$encoded")
@@ -355,6 +352,65 @@ fun NavigationGraph(
                     },
                     onNavigateToCustomizeToolbars = { navController.navigate("customize_toolbars?target=viewer") },
                     viewModel = galleryViewModel
+                )
+            }
+
+            composable(
+                route = "media_tools",
+                enterTransition = {
+                    slideInVertically(
+                        animationSpec = tween(MotionTokens.Durations.Long, easing = MotionTokens.EmphasizedEasing),
+                        initialOffsetY = { (it * 0.3f).toInt() }
+                    ) + fadeIn(MotionTokens.fastEffectsSpec())
+                },
+                exitTransition = {
+                    slideOutVertically(
+                        animationSpec = tween(MotionTokens.Durations.Medium, easing = MotionTokens.EmphasizedEasing),
+                        targetOffsetY = { (it * 0.3f).toInt() }
+                    ) + fadeOut(MotionTokens.fastEffectsSpec())
+                },
+                popEnterTransition = { fadeIn(MotionTokens.fastEffectsSpec()) },
+                popExitTransition = {
+                    slideOutVertically(
+                        animationSpec = tween(MotionTokens.Durations.Medium, easing = MotionTokens.EmphasizedEasing),
+                        targetOffsetY = { (it * 0.3f).toInt() }
+                    ) + fadeOut(MotionTokens.fastEffectsSpec())
+                }
+            ) { backStackEntry ->
+                MediaToolsScreen(
+                    onBack = { navController.popBackStackSafely(backStackEntry) },
+                    onOpenEditor = { uri ->
+                        val encoded = android.net.Uri.encode(uri)
+                        navController.navigate("editor?uri=$encoded")
+                    },
+                    onOpenMetadataEditor = { uri ->
+                        val encoded = android.net.Uri.encode(uri.toString())
+                        navController.navigate("metadata_editor?uri=$encoded")
+                    },
+                    onOpenVideoTrimmer = { uri ->
+                        val encoded = android.net.Uri.encode(uri.toString())
+                        navController.navigate("video_trimmer?uri=$encoded")
+                    },
+                    onOpenFrameExtractor = { uri ->
+                        val encoded = android.net.Uri.encode(uri.toString())
+                        navController.navigate("frame_extractor?uri=$encoded")
+                    },
+                    onOpenCollage = { uris ->
+                        navController.navigate("collage?uris=${encodeNavUriList(uris)}")
+                    },
+                    onOpenStitch = { uris ->
+                        navController.navigate("stitch?uris=${encodeNavUriList(uris)}")
+                    },
+                    onOpenDuplicateCleaner = { navController.navigate("duplicate_cleaner") }
+                )
+            }
+
+            composable(
+                route = "duplicate_cleaner"
+            ) { backStackEntry ->
+                DuplicateCleanerScreen(
+                    viewModel = galleryViewModel,
+                    onNavigateBack = { navController.popBackStackSafely(backStackEntry) }
                 )
             }
 

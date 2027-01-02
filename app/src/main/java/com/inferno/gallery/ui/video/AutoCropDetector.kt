@@ -62,18 +62,110 @@ object AutoCropDetector {
         synchronized(cache) { cache.clear() }
     }
 
+    private data class LineStats(
+        val darkFraction: Float,
+        val minR: Int,
+        val maxR: Int,
+        val minG: Int,
+        val maxG: Int,
+        val minB: Int,
+        val maxB: Int,
+        val avgR: Int,
+        val avgG: Int,
+        val avgB: Int
+    ) {
+        /**
+         * A line is background when it is almost fully dark, or when it is a solid colour that
+         * matches the colour at the outer edge of the frame. Matching the edge colour stops the
+         * scan from swallowing a solid-coloured active picture as a "side background".
+         */
+        fun isBackground(refR: Int, refG: Int, refB: Int): Boolean {
+            if (darkFraction >= 0.99f) return true
+            val solid = (maxR - minR) <= UNIFORM_CHANNEL_RANGE &&
+                (maxG - minG) <= UNIFORM_CHANNEL_RANGE &&
+                (maxB - minB) <= UNIFORM_CHANNEL_RANGE
+            if (!solid) return false
+            return kotlin.math.abs(avgR - refR) <= UNIFORM_CHANNEL_RANGE &&
+                kotlin.math.abs(avgG - refG) <= UNIFORM_CHANNEL_RANGE &&
+                kotlin.math.abs(avgB - refB) <= UNIFORM_CHANNEL_RANGE
+        }
+    }
+
+    private fun luma(color: Int): Int {
+        val r = (color shr 16) and 0xFF
+        val g = (color shr 8) and 0xFF
+        val b = color and 0xFF
+        return (r * 299 + g * 587 + b * 114) / 1000
+    }
+
+    private fun columnStats(pixels: IntArray, width: Int, height: Int, x: Int, sampleStep: Int): LineStats {
+        var dark = 0
+        var minR = 255; var maxR = 0
+        var minG = 255; var maxG = 0
+        var minB = 255; var maxB = 0
+        var sumR = 0; var sumG = 0; var sumB = 0
+        var count = 0
+        var y = 0
+        while (y < height) {
+            val c = pixels[y * width + x]
+            val r = (c shr 16) and 0xFF
+            val g = (c shr 8) and 0xFF
+            val b = c and 0xFF
+            if (luma(c) <= DARK_LUMA) dark++
+            if (r < minR) minR = r; if (r > maxR) maxR = r
+            if (g < minG) minG = g; if (g > maxG) maxG = g
+            if (b < minB) minB = b; if (b > maxB) maxB = b
+            sumR += r; sumG += g; sumB += b
+            count++
+            y += sampleStep
+        }
+        val safeCount = count.coerceAtLeast(1)
+        return LineStats(
+            darkFraction = dark.toFloat() / safeCount.toFloat(),
+            minR = minR, maxR = maxR,
+            minG = minG, maxG = maxG,
+            minB = minB, maxB = maxB,
+            avgR = sumR / safeCount, avgG = sumG / safeCount, avgB = sumB / safeCount
+        )
+    }
+
+    private fun rowStats(pixels: IntArray, width: Int, y: Int, sampleStep: Int): LineStats {
+        var dark = 0
+        var minR = 255; var maxR = 0
+        var minG = 255; var maxG = 0
+        var minB = 255; var maxB = 0
+        var sumR = 0; var sumG = 0; var sumB = 0
+        var count = 0
+        val rowStart = y * width
+        var x = 0
+        while (x < width) {
+            val c = pixels[rowStart + x]
+            val r = (c shr 16) and 0xFF
+            val g = (c shr 8) and 0xFF
+            val b = c and 0xFF
+            if (luma(c) <= DARK_LUMA) dark++
+            if (r < minR) minR = r; if (r > maxR) maxR = r
+            if (g < minG) minG = g; if (g > maxG) maxG = g
+            if (b < minB) minB = b; if (b > maxB) maxB = b
+            sumR += r; sumG += g; sumB += b
+            count++
+            x += sampleStep
+        }
+        val safeCount = count.coerceAtLeast(1)
+        return LineStats(
+            darkFraction = dark.toFloat() / safeCount.toFloat(),
+            minR = minR, maxR = maxR,
+            minG = minG, maxG = maxG,
+            minB = minB, maxB = maxB,
+            avgR = sumR / safeCount, avgG = sumG / safeCount, avgB = sumB / safeCount
+        )
+    }
+
     /**
      * Detects bars from a decoded ARGB frame. Returns symmetric insets with a small safety margin.
      */
     fun detectFrame(pixels: IntArray, width: Int, height: Int): CropInsets {
         if (width <= 0 || height <= 0 || pixels.size < width * height) return CropInsets.None
-
-        fun luma(color: Int): Int {
-            val r = (color shr 16) and 0xFF
-            val g = (color shr 8) and 0xFF
-            val b = color and 0xFF
-            return (r * 299 + g * 587 + b * 114) / 1000
-        }
 
         var darkPixels = 0
         for (i in 0 until width * height) {
@@ -84,62 +176,38 @@ object AutoCropDetector {
             return CropInsets.None
         }
 
-        fun columnIsBackground(x: Int): Boolean {
-            var dark = 0
-            var minR = 255; var maxR = 0
-            var minG = 255; var maxG = 0
-            var minB = 255; var maxB = 0
-            for (y in 0 until height) {
-                val c = pixels[y * width + x]
-                val r = (c shr 16) and 0xFF
-                val g = (c shr 8) and 0xFF
-                val b = c and 0xFF
-                if (luma(c) <= DARK_LUMA) dark++
-                if (r < minR) minR = r; if (r > maxR) maxR = r
-                if (g < minG) minG = g; if (g > maxG) maxG = g
-                if (b < minB) minB = b; if (b > maxB) maxB = b
-            }
-            if (dark >= (height * 0.99f).toInt()) return true
-            return (maxR - minR) <= UNIFORM_CHANNEL_RANGE &&
-                (maxG - minG) <= UNIFORM_CHANNEL_RANGE &&
-                (maxB - minB) <= UNIFORM_CHANNEL_RANGE
-        }
-
-        fun rowIsBackground(y: Int): Boolean {
-            var dark = 0
-            var minR = 255; var maxR = 0
-            var minG = 255; var maxG = 0
-            var minB = 255; var maxB = 0
-            val rowStart = y * width
-            for (x in 0 until width) {
-                val c = pixels[rowStart + x]
-                val r = (c shr 16) and 0xFF
-                val g = (c shr 8) and 0xFF
-                val b = c and 0xFF
-                if (luma(c) <= DARK_LUMA) dark++
-                if (r < minR) minR = r; if (r > maxR) maxR = r
-                if (g < minG) minG = g; if (g > maxG) maxG = g
-                if (b < minB) minB = b; if (b > maxB) maxB = b
-            }
-            if (dark >= (width * 0.99f).toInt()) return true
-            return (maxR - minR) <= UNIFORM_CHANNEL_RANGE &&
-                (maxG - minG) <= UNIFORM_CHANNEL_RANGE &&
-                (maxB - minB) <= UNIFORM_CHANNEL_RANGE
-        }
+        val columnStep = (height / 45).coerceAtLeast(1)
+        val rowStep = (width / 80).coerceAtLeast(1)
 
         val maxEdgePx = (width * MAX_EDGE_FRACTION).toInt().coerceAtLeast(1)
         val minEdgePx = (width * MIN_EDGE_FRACTION).toInt().coerceAtLeast(1)
+        val leftRef = columnStats(pixels, width, height, 0, columnStep)
+        val rightRef = columnStats(pixels, width, height, width - 1, columnStep)
         var leftPx = 0
-        while (leftPx < maxEdgePx && columnIsBackground(leftPx)) leftPx++
+        while (leftPx < maxEdgePx &&
+            columnStats(pixels, width, height, leftPx, columnStep)
+                .isBackground(leftRef.avgR, leftRef.avgG, leftRef.avgB)
+        ) leftPx++
         var rightPx = 0
-        while (rightPx < maxEdgePx && columnIsBackground(width - 1 - rightPx)) rightPx++
+        while (rightPx < maxEdgePx &&
+            columnStats(pixels, width, height, width - 1 - rightPx, columnStep)
+                .isBackground(rightRef.avgR, rightRef.avgG, rightRef.avgB)
+        ) rightPx++
 
         val maxTopPx = (height * MAX_EDGE_FRACTION).toInt().coerceAtLeast(1)
         val minTopPx = (height * MIN_EDGE_FRACTION).toInt().coerceAtLeast(1)
+        val topRef = rowStats(pixels, width, 0, rowStep)
+        val bottomRef = rowStats(pixels, width, height - 1, rowStep)
         var topPx = 0
-        while (topPx < maxTopPx && rowIsBackground(topPx)) topPx++
+        while (topPx < maxTopPx &&
+            rowStats(pixels, width, topPx, rowStep)
+                .isBackground(topRef.avgR, topRef.avgG, topRef.avgB)
+        ) topPx++
         var bottomPx = 0
-        while (bottomPx < maxTopPx && rowIsBackground(height - 1 - bottomPx)) bottomPx++
+        while (bottomPx < maxTopPx &&
+            rowStats(pixels, width, height - 1 - bottomPx, rowStep)
+                .isBackground(bottomRef.avgR, bottomRef.avgG, bottomRef.avgB)
+        ) bottomPx++
 
         val activeWidth = width - leftPx - rightPx
         if (activeWidth < width * MIN_ACTIVE_FRACTION) {

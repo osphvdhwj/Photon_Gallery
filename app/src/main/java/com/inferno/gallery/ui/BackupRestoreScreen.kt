@@ -61,7 +61,14 @@ import com.inferno.gallery.data.backup.BackupFileInfo
 import com.inferno.gallery.data.backup.BackupManager
 import com.inferno.gallery.data.backup.DecodedBackup
 import com.inferno.gallery.data.backup.RestoreMode
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
 import com.inferno.gallery.workers.AutoBackupScheduler
+import com.inferno.gallery.workers.FaceIndexWorker
+import com.inferno.gallery.workers.MediaSyncWorker
+import com.inferno.gallery.workers.SmartSearchIndexWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -279,11 +286,12 @@ fun BackupRestoreScreen(
                         }
                     }
 
+                    val selectedCategoryNames = selectedCategories.sortedBy { it.id }.map { stringResource(it.titleRes()) }
                     Text(
                         text = stringResource(
                             R.string.backup_summary_categories,
                             selectedCategories.size,
-                            selectedCategories.sortedBy { it.id }.joinToString(", ") { stringResource(it.titleRes()) }
+                            selectedCategoryNames.joinToString(", ")
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -504,7 +512,7 @@ fun BackupRestoreScreen(
                                 WorkManager.getInstance(context).enqueueUniqueWork(
                                     "ManualFaceDetection",
                                     ExistingWorkPolicy.REPLACE,
-                                    OneTimeWorkRequestBuilder<FaceDetectionWorker>().build()
+                                    OneTimeWorkRequestBuilder<FaceIndexWorker>().build()
                                 )
                                 Toast.makeText(context, R.string.indexing_started_faces, Toast.LENGTH_SHORT).show()
                             },
@@ -512,10 +520,8 @@ fun BackupRestoreScreen(
                         ) { Text(stringResource(R.string.indexing_run_faces)) }
                         OutlinedButton(
                             onClick = {
-                                val request = androidx.work.OneTimeWorkRequest.Builder(SmartSearchIndexingWorker::class.java)
-                                    .setInputData(workDataOf("FULL_REINDEX" to true))
-                                    .build()
-                                WorkManager.getInstance(context).enqueueUniqueWork("ManualSmartSearchIndex", ExistingWorkPolicy.REPLACE, request)
+                                val request = OneTimeWorkRequestBuilder<SmartSearchIndexWorker>().build()
+                                WorkManager.getInstance(context).enqueueUniqueWork("SmartSearchIndexWorker", ExistingWorkPolicy.REPLACE, request)
                                 Toast.makeText(context, R.string.indexing_started_smart, Toast.LENGTH_SHORT).show()
                             },
                             modifier = Modifier.weight(1f)
