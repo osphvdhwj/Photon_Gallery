@@ -2,8 +2,8 @@ package com.inferno.gallery.data.ai
 
 /**
  * Small, deterministic query parser for constraints that can be verified from local gallery
- * metadata. It never invents detections: person-count hints are only used when face indexing
- * has actually produced face rows for a media item.
+ * metadata. Person counts can rerank only when face indexing has produced face rows; object counts
+ * currently add a soft text-prompt variant and are never treated as verified detections.
  */
 data class SearchQueryIntent(
     val requestedPersonCount: Int? = null,
