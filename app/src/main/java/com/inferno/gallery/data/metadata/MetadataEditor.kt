@@ -648,6 +648,7 @@ class MetadataEditorManager private constructor(private val context: Context) {
             throw MetadataException(errors.values.first())
         }
         val temp = File(context.cacheDir, "photon_metadata_${System.currentTimeMillis()}_${System.nanoTime()}.tmp")
+        var publishing = false
         try {
             context.contentResolver.openInputStream(inputUri)?.use { input ->
                 temp.outputStream().use { output -> input.copyTo(output) }
@@ -694,6 +695,7 @@ class MetadataEditorManager private constructor(private val context: Context) {
             // ── Verify the written copy before publishing it ─────────────
             verifyWrittenCopy(temp, edited, snapshot)
 
+            publishing = true
             val output = context.contentResolver.openOutputStream(outputUri, "w")
                 ?: throw MetadataException("Could not open the output destination")
             output.use { out ->
@@ -709,13 +711,27 @@ class MetadataEditorManager private constructor(private val context: Context) {
             val changed = MetadataDiff.changedFields(snapshot.editable, edited)
             changed.size
         } catch (e: MetadataException) {
+            deletePartialOutput(outputUri, publishing)
             throw e
         } catch (e: SecurityException) {
+            deletePartialOutput(outputUri, publishing)
             throw MetadataException("Permission denied while saving metadata")
         } catch (e: Exception) {
+            deletePartialOutput(outputUri, publishing)
             throw MetadataException("Could not save metadata: ${e.message ?: "unknown error"}")
         } finally {
             temp.delete()
+        }
+    }
+
+    /** Removes a new output document when publishing fails, so no empty or partial copy stays behind. */
+    private fun deletePartialOutput(outputUri: Uri, publishing: Boolean) {
+        if (!publishing) return
+        runCatching {
+            when (outputUri.scheme?.lowercase()) {
+                "file" -> outputUri.path?.let { File(it).delete() }
+                else -> android.provider.DocumentsContract.deleteDocument(context.contentResolver, outputUri)
+            }
         }
     }
 

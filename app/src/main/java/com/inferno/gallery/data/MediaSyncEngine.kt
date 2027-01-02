@@ -868,8 +868,9 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
             isIndexedOcr = existing?.isIndexedOcr == true && !versionChanged,
             isIndexedFaces = existing?.isIndexedFaces == true && !versionChanged,
             pHash = existing?.pHash?.takeIf { !versionChanged },
-            latitude = latitude,
-            longitude = longitude,
+            // Fast profile does not read EXIF GPS. Keep existing coordinates instead of erasing them.
+            latitude = if (readExifMetadata) latitude else existing?.latitude,
+            longitude = if (readExifMetadata) longitude else existing?.longitude,
             fileHash = existing?.fileHash?.takeIf { !versionChanged },
             trashedAt = existing?.trashedAt ?: 0L
         )

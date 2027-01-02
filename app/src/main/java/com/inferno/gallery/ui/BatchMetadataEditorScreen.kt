@@ -663,6 +663,7 @@ private suspend fun buildBatchCopy(
     val results = ArrayList<BatchResult>()
     var done = 0
     for (item in targets) {
+        var createdDocUri: Uri? = null
         try {
             val edited = BatchMetadataEditor.apply(item.original, values)
             if (!BatchMetadataEditor.changesFile(item.original, values)) {
@@ -693,6 +694,7 @@ private suspend fun buildBatchCopy(
                     "${outName.substringBeforeLast('.', outName)}_${System.currentTimeMillis()}.$extension"
                 )
             }
+            createdDocUri = docUri
             if (docUri == null) {
                 results.add(BatchResult(item.name, false, "Could not create a new file in the selected folder"))
                 done++
@@ -706,6 +708,8 @@ private suspend fun buildBatchCopy(
             }.getOrNull()?.ifBlank { outName } ?: outName
             results.add(BatchResult(item.name, true, "Saved copy: $savedName"))
         } catch (e: Exception) {
+            // Never leave an empty or partial copy behind in the destination folder.
+            createdDocUri?.let { uri -> runCatching { DocumentsContract.deleteDocument(resolver, uri) } }
             results.add(BatchResult(item.name, false, e.message ?: "Could not save metadata"))
         }
         done++

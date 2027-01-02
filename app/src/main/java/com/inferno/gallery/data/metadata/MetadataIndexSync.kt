@@ -34,12 +34,14 @@ object MetadataIndexSync {
             val appContext = context.applicationContext
             val path = resolveDocumentPath(outputUri)
             try {
-                if (path != null) {
-                    scanAndWait(appContext, path)
-                }
-                // Existing quick engine: scans changed MediaStore generation and upserts into Room.
-                MediaSyncEngine.getInstance(appContext).syncDelta()
                 if (path == null) return@withContext false
+                scanAndWait(appContext, path)
+                // Index only the new copy through the existing targeted engine path. This is
+                // idempotent and never triggers a full library sync.
+                MediaSyncEngine.getInstance(appContext).indexPaths(
+                    paths = listOf(path),
+                    readExifMetadata = true
+                ) { }
                 val db = DatabaseProvider.getDatabase(appContext)
                 val row = db.mediaDao().getMediaByPath(path) ?: return@withContext false
 
