@@ -2413,4 +2413,7 @@ Non potrai più analizzare il testo delle nuove foto finché non li scarichi di 
     <string name="metadata_batch_preview_fields">Campi: %1$s</string>
     <string name="metadata_batch_confirm_note">Gli originali non vengono mai modificati. Successivamente scegli una cartella di destinazione.</string>
     <string name="metadata_batch_choose_folder">Scegli cartella</string>
+    <string name="album_display_apply_to_all">Applica a tutti</string>
+    <string name="album_display_apply_to_all_summary">Usa questa visualizzazione e questo ordinamento per tutti gli album.</string>
+    <string name="album_display_exclude_from_apply_to_all">Mantieni questo album separato</string>
 </resources>
