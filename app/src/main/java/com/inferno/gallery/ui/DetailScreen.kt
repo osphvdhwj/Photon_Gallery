@@ -4087,6 +4087,76 @@ fun DetailScreen(
             )
         }
 
+        // Keep Google Photos-style capture metadata visible when viewer chrome is hidden.
+        // Search launches start immersive, and the normal controls auto-hide after inactivity;
+        // without this independent label the date/location disappear with the toolbar.
+        AnimatedVisibility(
+            visible = !showUi && !showInfoCard && !isFilmstripOverview &&
+                currentItem != null && !hasNavigatedBack && !isPredictiveBacking &&
+                (launchBounds == null || transitionProgress > 0.65f),
+            enter = fadeIn(MotionTokens.gentleSpring()) +
+                slideInVertically(MotionTokens.gentleSpring()) { it / 3 },
+            exit = fadeOut(MotionTokens.fastEffectsSpec()) +
+                slideOutVertically(MotionTokens.fastEffectsSpec()) { it / 3 },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 18.dp)
+                .graphicsLayer { alpha = bgAlpha }
+        ) {
+            val item = currentItem
+            if (item != null) {
+                val timestamp = remember(item.id, item.dateAdded, item.dateModified) {
+                    val raw = resolveDisplayDateSeconds(item.dateAdded, item.dateModified)
+                    if (raw > 1_000_000_000_000L) raw else raw * 1000L
+                }
+                val dateLabel = remember(timestamp) {
+                    formatEpochMillis(timestamp, "EEE, MMM d · h:mm a")
+                }
+                val locationLabel = remember(item.id, item.latitude, item.longitude, placeNameByMediaId) {
+                    val place = placeNameByMediaId[item.id.toLongOrNull()]
+                    when {
+                        !place.isNullOrBlank() && !place.startsWith("Location (") -> place
+                        item.latitude != null && item.longitude != null ->
+                            String.format(java.util.Locale.US, "%.4f, %.4f", item.latitude, item.longitude)
+                        else -> null
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = dateLabel,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Medium,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (locationLabel != null) {
+                            Text(
+                                text = locationLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // ── Floating Action Dock & Motion Photo Control ──
         AnimatedVisibility(
             visible = showUi && !hasNavigatedBack && !isPredictiveBacking && (launchBounds == null || transitionProgress > 0.65f),
