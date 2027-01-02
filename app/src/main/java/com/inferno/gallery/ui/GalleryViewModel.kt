@@ -4518,9 +4518,13 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
-            val result = runCatching {
+            val result = try {
                 mediaOps.move(uris, MediaOperationsController.toRelativePath(targetDirectoryPath))
-            }.getOrElse { MediaOpResult.Failed(it.message ?: "Move failed", it) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                MediaOpResult.Failed(error.message ?: "Move failed", error)
+            }
             if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
                 syncAfterMediaOperation()
             }
@@ -4697,7 +4701,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 ScopedStorageFolders.copyUrisToDocumentTree(app.contentResolver, uris, treeUri)
             }.getOrDefault(emptyList())
             if (copied.isNotEmpty()) {
-                runCatching { MediaSyncEngine.getInstance(app).syncDelta() }
+                syncAfterMediaOperation()
             }
             withContext(Dispatchers.Main) { onComplete?.invoke(copied.isNotEmpty()) }
         }
@@ -4722,7 +4726,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 withContext(Dispatchers.Main) {
                     copied.forEach { removeMediaOptimistically(it.toString()) }
                 }
-                runCatching { MediaSyncEngine.getInstance(app).syncDelta() }
+                syncAfterMediaOperation()
             }
             withContext(Dispatchers.Main) { onResult(result) }
         }
@@ -4808,9 +4812,13 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
-            val result = runCatching {
+            val result = try {
                 mediaOps.copy(uris, MediaOperationsController.toRelativePath(targetDirectoryPath))
-            }.getOrElse { MediaOpResult.Failed(it.message ?: "Copy failed", it) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                MediaOpResult.Failed(error.message ?: "Copy failed", error)
+            }
             if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
                 syncAfterMediaOperation()
             }
