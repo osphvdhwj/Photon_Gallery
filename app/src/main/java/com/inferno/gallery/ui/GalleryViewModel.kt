@@ -645,12 +645,6 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 try {
                     Log.d("GalleryViewModel", "MediaStore change detected, executing coalesced incremental sync...")
                     val syncResult = com.inferno.gallery.data.MediaSyncEngine.getInstance(getApplication()).syncDelta()
-                    if (syncResult.inserted > 0) {
-                        // New MediaStore rows must be present before EXIF GPS extraction and
-                        // reverse geocoding can see them. Queue this after the sync, not only
-                        // during Application startup where the worker can win the race.
-                        enqueueReverseGeocodeAfterMediaSync()
-                    }
                     if (syncResult.inserted > 0 || syncResult.deleted > 0) {
                         nativeTimelineRepository.refresh()
                         refreshActiveDetailMediaAfterMediaStoreChange()
@@ -763,23 +757,6 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /**
-     * Runs the EXIF GPS scan and place-name resolver after MediaStore rows are available.
-     * APPEND_OR_REPLACE prevents a startup request that is already running from swallowing
-     * the post-sync request when the first request queried an empty Room database.
-     */
-    private fun enqueueReverseGeocodeAfterMediaSync() {
-        val request = androidx.work.OneTimeWorkRequestBuilder<com.inferno.gallery.workers.ReverseGeocodeWorker>()
-            .setConstraints(com.inferno.gallery.workers.ReverseGeocodeWorker.buildConstraints())
-            .build()
-        androidx.work.WorkManager.getInstance(getApplication())
-            .enqueueUniqueWork(
-                "ReverseGeocodeWorker",
-                androidx.work.ExistingWorkPolicy.APPEND_OR_REPLACE,
-                request
-            )
-    }
-
-    /**
      * Executes an immediate, sub-second fast synchronization on Dispatchers.IO.
      * When Room is empty (e.g. fresh install after permissions granted), this
      * queries MediaStore directly and bulk-inserts all entries into Room in ~200ms,
@@ -805,9 +782,6 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 // needed after a successful sync. Keep cancellation cooperative so a cleared
                 // ViewModel never continues doing gallery work in the background.
                 com.inferno.gallery.data.MediaSyncEngine.getInstance(getApplication()).syncDelta()
-                // Schedule GPS extraction only after the initial MediaStore import has populated
-                // core_media; the Application-level startup request can otherwise finish empty.
-                enqueueReverseGeocodeAfterMediaSync()
                 refreshMemories()
                 nativeTimelineRepository.refresh()
                 // Photo-sphere classification is scheduled after the gallery has settled;
