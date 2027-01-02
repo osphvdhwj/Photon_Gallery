@@ -168,6 +168,9 @@ interface MediaDao {
     @Query("SELECT * FROM core_media WHERE filePath = :filePath LIMIT 1")
     suspend fun getMediaByPath(filePath: String): CoreMediaEntity?
 
+    @Query("SELECT * FROM core_media WHERE filePath LIKE :prefix || '%'")
+    suspend fun getMediaByPathPrefix(prefix: String): List<CoreMediaEntity>
+
     @Query("SELECT id FROM core_media WHERE uriString NOT IN (SELECT originalUri FROM vault_media) AND filePath NOT IN (SELECT originalPath FROM vault_media)")
     suspend fun getAllMediaIds(): List<Long>
 
@@ -347,6 +350,24 @@ interface MediaDao {
 
     @Query("UPDATE core_media SET dateModified = :dateModified WHERE id = :id")
     suspend fun updateDateModifiedById(id: Long, dateModified: Long)
+
+    @Query("""
+        UPDATE core_media
+        SET dateAdded = :dateAdded,
+            dateModified = :dateModified,
+            size = :size,
+            latitude = :latitude,
+            longitude = :longitude
+        WHERE id = :id
+    """)
+    suspend fun updateIndexedMetadata(
+        id: Long,
+        dateAdded: Long,
+        dateModified: Long,
+        size: Long,
+        latitude: Double?,
+        longitude: Double?
+    )
 
     @Query("""
         SELECT COUNT(*) as itemCount, COALESCE(SUM(size), 0) as totalSizeBytes, COALESCE(MAX(dateAdded), 0) as maxDate, 

@@ -89,6 +89,8 @@ class MemoriesManagerTest {
         override suspend fun updateDateModifiedById(id: Long, dateModified: Long) {}
         override suspend fun getMediaByUri(uriString: String): CoreMediaEntity? = null
         override suspend fun getMediaByPath(filePath: String): CoreMediaEntity? = null
+        override suspend fun getMediaByPathPrefix(prefix: String): List<CoreMediaEntity> = emptyList()
+        override suspend fun updateIndexedMetadata(id: Long, dateAdded: Long, dateModified: Long, size: Long, latitude: Double?, longitude: Double?) {}
         override suspend fun getAllMediaIds(): List<Long> = emptyList()
         override suspend fun insert(media: CoreMediaEntity): Long = 0L
         override suspend fun insertAll(media: List<CoreMediaEntity>) {}

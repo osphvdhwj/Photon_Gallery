@@ -23,9 +23,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import com.inferno.gallery.data.indexing.TargetedIndexSummary
+import com.inferno.gallery.data.indexing.TargetedPathOutcome
+import com.inferno.gallery.data.indexing.TargetedPathStatus
+import kotlin.coroutines.resume
 
 data class SyncResult(
     val inserted: Int,
@@ -680,6 +688,325 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
             }
         }
     }
+    /**
+     * Indexes only the selected device paths with the existing Room + MediaStore engine.
+     * This is used by [com.inferno.gallery.workers.ManualIndexingWorker]. It is idempotent:
+     * a path whose MediaStore version matches the stored row is reported as skipped, not
+     * duplicated. Changed files are updated and their stale OCR/search scan results cleared.
+     * With [readExifMetadata] false (Fast profile) files are not opened for EXIF data.
+     */
+    suspend fun indexPaths(
+        paths: List<String>,
+        readExifMetadata: Boolean,
+        onOutcome: suspend (TargetedPathOutcome) -> Unit
+    ): TargetedIndexSummary = withContext(Dispatchers.IO) {
+        var indexed = 0
+        var updated = 0
+        var skipped = 0
+        var failed = 0
+        val uniquePaths = paths.distinct()
+        for (path in uniquePaths) {
+            currentCoroutineContext().ensureActive()
+            val outcome = try {
+                indexSinglePath(path, readExifMetadata)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: SecurityException) {
+                TargetedPathOutcome(path, TargetedPathStatus.FAILED, "Permission denied or file is not readable")
+            } catch (e: OutOfMemoryError) {
+                TargetedPathOutcome(path, TargetedPathStatus.FAILED, "Not enough memory to read this file")
+            } catch (e: java.io.FileNotFoundException) {
+                TargetedPathOutcome(path, TargetedPathStatus.FAILED, "File not found")
+            } catch (e: Exception) {
+                TargetedPathOutcome(path, TargetedPathStatus.FAILED, e.message ?: "Could not index this file")
+            }
+            when (outcome.status) {
+                TargetedPathStatus.INDEXED -> indexed++
+                TargetedPathStatus.UPDATED -> updated++
+                TargetedPathStatus.SKIPPED -> skipped++
+                TargetedPathStatus.FAILED -> failed++
+            }
+            try {
+                onOutcome(outcome)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Outcome callback failed for $path: ${e.message}")
+            }
+        }
+        TargetedIndexSummary(uniquePaths.size, indexed, updated, skipped, failed)
+    }
+
+    /**
+     * Removes database rows under selected folder roots whose files were deleted, so a
+     * targeted reindex does not leave ghost entries behind.
+     */
+    suspend fun pruneDeletedUnder(roots: List<String>): Int = withContext(Dispatchers.IO) {
+        var pruned = 0
+        for (root in roots.distinct()) {
+            currentCoroutineContext().ensureActive()
+            if (root.isBlank()) continue
+            val prefix = if (root.endsWith("/")) root else "$root/"
+            val candidates = runCatching { database.mediaDao().getMediaByPathPrefix(prefix) }.getOrDefault(emptyList())
+            val deletedIds = candidates
+                .filter { it.bucketName != "Trash" && it.filePath.isNotBlank() && !File(it.filePath).exists() }
+                .map { it.id }
+            if (deletedIds.isNotEmpty()) {
+                database.mediaDao().deleteByIdsChunked(deletedIds)
+                dropStaleScanResults(deletedIds)
+                pruned += deletedIds.size
+            }
+        }
+        pruned
+    }
+
+    private data class ScannedMediaRow(
+        val id: Long,
+        val dataPath: String,
+        val bucket: String,
+        val dateAddedSec: Long,
+        val dateTakenMs: Long,
+        val size: Long,
+        val displayName: String,
+        val dateModifiedSec: Long,
+        val mediaType: Int,
+        val mimeType: String,
+        val durationMs: Long?,
+        val isTrashed: Boolean,
+        val volumeName: String
+    )
+
+    private suspend fun indexSinglePath(path: String, readExifMetadata: Boolean): TargetedPathOutcome {
+        if (path.isBlank()) return TargetedPathOutcome(path, TargetedPathStatus.SKIPPED, "Empty path")
+        val file = File(path)
+        if (!file.exists() || !file.isFile) {
+            // Deleted-file handling: remove stale rows for this path so no ghost remains.
+            val existing = database.mediaDao().getMediaByPath(path)
+                ?: return TargetedPathOutcome(path, TargetedPathStatus.SKIPPED, "File no longer exists")
+            database.mediaDao().deleteByIdsChunked(listOf(existing.id))
+            dropStaleScanResults(listOf(existing.id))
+            return TargetedPathOutcome(path, TargetedPathStatus.SKIPPED, "File no longer exists; removed from index")
+        }
+        if (!file.canRead()) {
+            return TargetedPathOutcome(path, TargetedPathStatus.FAILED, "Permission denied or file is not readable")
+        }
+        if (!isMediaFile(file.name)) {
+            return TargetedPathOutcome(path, TargetedPathStatus.SKIPPED, "Unsupported media type")
+        }
+
+        val scannedUri = scanFileAndWait(path)
+        val row = queryScannedMediaRow(path, scannedUri)
+            ?: return TargetedPathOutcome(path, TargetedPathStatus.FAILED, "MediaStore could not index this file")
+
+        val isVideo = row.mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO ||
+            row.mimeType.startsWith("video/") ||
+            isVideoExtension(file.name)
+        val name = row.displayName.ifBlank { file.name }
+        val mimeType = row.mimeType.ifBlank { guessMimeType(name, isVideo) }
+        val dateModified = row.dateModifiedSec.takeIf { it > 0L } ?: (file.lastModified() / 1000L).takeIf { it > 0L } ?: row.dateAddedSec
+        val size = row.size.takeIf { it > 0L } ?: file.length()
+        val dateTakenSec = if (row.dateTakenMs > 0L) row.dateTakenMs / 1000L else 0L
+        val parsedFilenameDate = if (dateTakenSec <= 0L) FilenameDateParser.parseDateFromFilename(name) else null
+        val exifDate = if (readExifMetadata && !isVideo && dateTakenSec <= 0L && parsedFilenameDate == null) {
+            FilenameDateParser.extractExifDate(path)
+        } else null
+        val dateAdded = when {
+            dateTakenSec > 0L -> dateTakenSec
+            parsedFilenameDate != null && parsedFilenameDate > 0L -> parsedFilenameDate
+            exifDate != null && exifDate > 0L -> exifDate
+            dateModified > 0L -> dateModified
+            else -> row.dateAddedSec
+        }
+        val latLong = if (readExifMetadata && !isVideo) {
+            runCatching { androidx.exifinterface.media.ExifInterface(path).latLong }.getOrNull()
+        } else null
+        val latitude = latLong?.getOrNull(0)?.takeIf { !it.isNaN() }
+        val longitude = latLong?.getOrNull(1)?.takeIf { !it.isNaN() }
+        val bucketName = row.bucket.ifBlank { file.parentFile?.name ?: "Unknown" }
+        val uriString = scannedUri ?: buildMediaUriString(row.id, isVideo)
+
+        val existingById = database.mediaDao().getMediaById(row.id)
+        val existing = existingById ?: database.mediaDao().getMediaByPath(path)
+        val action = com.inferno.gallery.data.indexing.TargetedIndexPolicy.decide(
+            existing = existing?.let {
+                com.inferno.gallery.data.indexing.ExistingIndexFingerprint(
+                    id = it.id,
+                    filePath = it.filePath,
+                    uriString = it.uriString,
+                    dateModified = it.dateModified,
+                    size = it.size,
+                    latitude = it.latitude,
+                    longitude = it.longitude
+                )
+            },
+            id = row.id,
+            filePath = path,
+            uriString = uriString,
+            dateModified = dateModified,
+            size = size,
+            readExifMetadata = readExifMetadata,
+            latitude = latitude,
+            longitude = longitude
+        )
+        if (action == com.inferno.gallery.data.indexing.TargetedIndexAction.SKIP) {
+            return TargetedPathOutcome(path, TargetedPathStatus.SKIPPED, "Already up to date")
+        }
+
+        val versionChanged = existing != null && !existing.isSameVersion(dateModified, size)
+        val entity = CoreMediaEntity(
+            id = row.id,
+            uriString = uriString,
+            filePath = path,
+            bucketName = bucketName,
+            dateAdded = dateAdded,
+            dateModified = dateModified,
+            size = size,
+            name = name,
+            mimeType = mimeType,
+            isVideo = isVideo,
+            durationMs = row.durationMs,
+            isIndexedOcr = existing?.isIndexedOcr == true && !versionChanged,
+            isIndexedFaces = existing?.isIndexedFaces == true && !versionChanged,
+            pHash = existing?.pHash?.takeIf { !versionChanged },
+            latitude = latitude,
+            longitude = longitude,
+            fileHash = existing?.fileHash?.takeIf { !versionChanged },
+            trashedAt = existing?.trashedAt ?: 0L
+        )
+        if (existing != null && existing.id != row.id) {
+            runCatching { database.faceDao().reassignFacesMediaId(existing.id, row.id) }
+            runCatching { database.faceDao().reassignFaceStatusMediaId(existing.id, row.id) }
+            database.mediaDao().deleteByIdsChunked(listOf(existing.id))
+        }
+        if (versionChanged) {
+            dropStaleScanResults(listOf(existing!!.id, row.id).distinct())
+        }
+        database.mediaDao().insert(entity)
+        return TargetedPathOutcome(
+            path = path,
+            status = if (action == com.inferno.gallery.data.indexing.TargetedIndexAction.INSERT) {
+                TargetedPathStatus.INDEXED
+            } else {
+                TargetedPathStatus.UPDATED
+            }
+        )
+    }
+
+    private suspend fun scanFileAndWait(path: String): String? = withTimeoutOrNull(15_000L) {
+        suspendCancellableCoroutine { continuation ->
+            try {
+                MediaScannerConnection.scanFile(appContext, arrayOf(path), null) { _, uri ->
+                    if (continuation.isActive) continuation.resume(uri?.toString())
+                }
+            } catch (e: Exception) {
+                if (continuation.isActive) continuation.resume(null)
+            }
+        }
+    }
+
+    private fun queryScannedMediaRow(path: String, scannedUri: String?): ScannedMediaRow? {
+        val id = scannedUri?.let { uriString ->
+            runCatching { android.content.ContentUris.parseId(android.net.Uri.parse(uriString)) }.getOrNull()
+        }
+        val projection = arrayOf(
+            MediaStore.Files.FileColumns._ID,
+            MediaStore.MediaColumns.DATA,
+            MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
+            MediaStore.MediaColumns.DATE_ADDED,
+            MediaStore.Images.Media.DATE_TAKEN,
+            MediaStore.MediaColumns.SIZE,
+            MediaStore.MediaColumns.DISPLAY_NAME,
+            MediaStore.MediaColumns.DATE_MODIFIED,
+            MediaStore.Files.FileColumns.MEDIA_TYPE,
+            MediaStore.MediaColumns.MIME_TYPE,
+            MediaStore.MediaColumns.DURATION,
+            MediaStore.MediaColumns.IS_TRASHED,
+            MediaStore.MediaColumns.IS_PENDING,
+            MediaStore.MediaColumns.VOLUME_NAME
+        )
+        val selection: String
+        val args: Array<String>
+        if (id != null && id > 0L) {
+            selection = "${MediaStore.Files.FileColumns._ID} = ?"
+            args = arrayOf(id.toString())
+        } else {
+            selection = "${MediaStore.MediaColumns.DATA} = ?"
+            args = arrayOf(path)
+        }
+        return runCatching {
+            appContext.contentResolver.query(
+                MediaStore.Files.getContentUri("external"),
+                projection,
+                selection,
+                args,
+                null
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                fun str(column: String): String {
+                    val index = cursor.getColumnIndex(column)
+                    return if (index >= 0 && !cursor.isNull(index)) cursor.getString(index) ?: "" else ""
+                }
+                fun long(column: String): Long {
+                    val index = cursor.getColumnIndex(column)
+                    return if (index >= 0 && !cursor.isNull(index)) cursor.getLong(index) else 0L
+                }
+                val pendingIndex = cursor.getColumnIndex(MediaStore.MediaColumns.IS_PENDING)
+                if (pendingIndex >= 0 && cursor.getInt(pendingIndex) == 1) return@use null
+                val durationText = str(MediaStore.MediaColumns.DURATION)
+                ScannedMediaRow(
+                    id = long(MediaStore.Files.FileColumns._ID),
+                    dataPath = str(MediaStore.MediaColumns.DATA),
+                    bucket = str(MediaStore.Images.Media.BUCKET_DISPLAY_NAME),
+                    dateAddedSec = long(MediaStore.MediaColumns.DATE_ADDED),
+                    dateTakenMs = long(MediaStore.Images.Media.DATE_TAKEN),
+                    size = long(MediaStore.MediaColumns.SIZE),
+                    displayName = str(MediaStore.MediaColumns.DISPLAY_NAME),
+                    dateModifiedSec = long(MediaStore.MediaColumns.DATE_MODIFIED),
+                    mediaType = long(MediaStore.Files.FileColumns.MEDIA_TYPE).toInt(),
+                    mimeType = str(MediaStore.MediaColumns.MIME_TYPE),
+                    durationMs = durationText.toLongOrNull(),
+                    isTrashed = long(MediaStore.MediaColumns.IS_TRASHED) == 1L,
+                    volumeName = str(MediaStore.MediaColumns.VOLUME_NAME)
+                )
+            }
+        }.getOrNull()
+    }
+
+    private fun buildMediaUriString(id: Long, isVideo: Boolean): String {
+        val base = if (isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        return android.content.ContentUris.withAppendedId(base, id).toString()
+    }
+
+    private fun isVideoExtension(name: String): Boolean {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return ext in setOf("mp4", "mkv", "mov", "webm", "3gp", "ts", "avi", "flv", "m4v")
+    }
+
+    private fun guessMimeType(name: String, isVideo: Boolean): String {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return when (ext) {
+            "jpg", "jpeg" -> "image/jpeg"
+            "png" -> "image/png"
+            "webp" -> "image/webp"
+            "heic" -> "image/heic"
+            "heif" -> "image/heif"
+            "gif" -> "image/gif"
+            "bmp" -> "image/bmp"
+            "avif" -> "image/avif"
+            "dng" -> "image/x-adobe-dng"
+            "cr2" -> "image/x-canon-cr2"
+            "nef" -> "image/x-nikon-nef"
+            "arw" -> "image/x-sony-arw"
+            "mp4", "m4v" -> "video/mp4"
+            "mkv" -> "video/x-matroska"
+            "mov" -> "video/quicktime"
+            "webm" -> "video/webm"
+            "3gp" -> "video/3gpp"
+            "avi" -> "video/x-msvideo"
+            else -> if (isVideo) "video/*" else "image/*"
+        }
+    }
+
     private fun scanFilesAsync(paths: List<String>) {
         if (paths.isEmpty()) return
         try {

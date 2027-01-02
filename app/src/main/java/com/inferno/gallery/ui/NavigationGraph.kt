@@ -401,7 +401,36 @@ fun NavigationGraph(
                     onOpenStitch = { uris ->
                         navController.navigate("stitch?uris=${encodeNavUriList(uris)}")
                     },
-                    onOpenDuplicateCleaner = { navController.navigate("duplicate_cleaner") }
+                    onOpenDuplicateCleaner = { navController.navigate("duplicate_cleaner") },
+                    onOpenManualIndexing = { navController.navigate("manual_indexing") },
+                    onOpenBatchMetadataEditor = { navController.navigate("batch_metadata_editor") }
+                )
+            }
+
+            composable(
+                route = "manual_indexing",
+                enterTransition = {
+                    slideInVertically(
+                        animationSpec = tween(MotionTokens.Durations.Long, easing = MotionTokens.EmphasizedEasing),
+                        initialOffsetY = { (it * 0.3f).toInt() }
+                    ) + fadeIn(MotionTokens.fastEffectsSpec())
+                },
+                exitTransition = {
+                    slideOutVertically(
+                        animationSpec = tween(MotionTokens.Durations.Medium, easing = MotionTokens.EmphasizedEasing),
+                        targetOffsetY = { (it * 0.3f).toInt() }
+                    ) + fadeOut(MotionTokens.fastEffectsSpec())
+                },
+                popEnterTransition = { fadeIn(MotionTokens.fastEffectsSpec()) },
+                popExitTransition = {
+                    slideOutVertically(
+                        animationSpec = tween(MotionTokens.Durations.Medium, easing = MotionTokens.EmphasizedEasing),
+                        targetOffsetY = { (it * 0.3f).toInt() }
+                    ) + fadeOut(MotionTokens.fastEffectsSpec())
+                }
+            ) { backStackEntry ->
+                ManualIndexingScreen(
+                    onBack = { navController.popBackStackSafely(backStackEntry) }
                 )
             }
 
@@ -468,6 +497,34 @@ fun NavigationGraph(
                 val decodedUri = android.net.Uri.parse(android.net.Uri.decode(rawUri))
                 MetadataEditorScreen(
                     imageUri = decodedUri,
+                    onBack = { navController.popBackStackSafely(backStackEntry) },
+                    onOpenBatchEditor = { navController.navigate("batch_metadata_editor") }
+                )
+            }
+
+            composable(
+                route = "batch_metadata_editor",
+                enterTransition = {
+                    slideInVertically(
+                        animationSpec = tween(MotionTokens.Durations.Long, easing = MotionTokens.EmphasizedEasing),
+                        initialOffsetY = { (it * 0.3f).toInt() }
+                    ) + fadeIn(MotionTokens.fastEffectsSpec())
+                },
+                exitTransition = {
+                    slideOutVertically(
+                        animationSpec = tween(MotionTokens.Durations.Medium, easing = MotionTokens.EmphasizedEasing),
+                        targetOffsetY = { (it * 0.3f).toInt() }
+                    ) + fadeOut(MotionTokens.fastEffectsSpec())
+                },
+                popEnterTransition = { fadeIn(MotionTokens.fastEffectsSpec()) },
+                popExitTransition = {
+                    slideOutVertically(
+                        animationSpec = tween(MotionTokens.Durations.Medium, easing = MotionTokens.EmphasizedEasing),
+                        targetOffsetY = { (it * 0.3f).toInt() }
+                    ) + fadeOut(MotionTokens.fastEffectsSpec())
+                }
+            ) { backStackEntry ->
+                BatchMetadataEditorScreen(
                     onBack = { navController.popBackStackSafely(backStackEntry) }
                 )
             }

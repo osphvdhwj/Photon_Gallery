@@ -36,6 +36,9 @@ interface PlacesDao {
 
     @Query("SELECT * FROM geocoded_locations WHERE placeName IS NOT NULL AND placeName != ''")
     fun observeAllGeocodedLocations(): kotlinx.coroutines.flow.Flow<List<GeocodedLocation>>
+
+    @Query("DELETE FROM geocoded_locations WHERE mediaId IN (:ids)")
+    suspend fun deleteGeocodedLocations(ids: List<Long>)
 }
 
 object PlaceClusterQueryBuilder {

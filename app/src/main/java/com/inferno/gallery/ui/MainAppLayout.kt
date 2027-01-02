@@ -1681,6 +1681,19 @@ fun MainAppLayout(
                 popExitTransition = { subScreenPopExitTransition() }
             ) { backStackEntry ->
                 BackupRestoreScreen(
+                    onBack = { nestedNavController.popBackStackSafely(backStackEntry) },
+                    onOpenManualIndexing = { nestedNavController.navigate("manual_indexing") }
+                )
+            }
+
+            composable(
+                route = "manual_indexing",
+                enterTransition = { subScreenEnterTransition() },
+                exitTransition = { subScreenExitTransition() },
+                popEnterTransition = { subScreenPopEnterTransition() },
+                popExitTransition = { subScreenPopExitTransition() }
+            ) { backStackEntry ->
+                ManualIndexingScreen(
                     onBack = { nestedNavController.popBackStackSafely(backStackEntry) }
                 )
             }

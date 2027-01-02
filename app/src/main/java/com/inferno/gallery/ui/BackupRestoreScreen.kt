@@ -82,6 +82,7 @@ import java.util.Date
 @Composable
 fun BackupRestoreScreen(
     onBack: () -> Unit,
+    onOpenManualIndexing: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -500,6 +501,12 @@ fun BackupRestoreScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (onOpenManualIndexing != null) {
+                        FilledTonalButton(
+                            onClick = onOpenManualIndexing,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(stringResource(R.string.manual_indexing_open)) }
+                    }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilledTonalButton(
                             onClick = {

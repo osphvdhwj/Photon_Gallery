@@ -142,6 +142,8 @@ fun MediaToolsScreen(
     onOpenCollage: (List<String>) -> Unit,
     onOpenStitch: (List<String>) -> Unit,
     onOpenDuplicateCleaner: () -> Unit,
+    onOpenManualIndexing: () -> Unit = {},
+    onOpenBatchMetadataEditor: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -201,7 +203,7 @@ fun MediaToolsScreen(
     val imageRequest = remember { PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly) }
     val videoRequest = remember { PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly) }
 
-    val imageTools = remember(pickEditor, pickMetadata, pickCollage, pickStitch) {
+    val imageTools = remember(pickEditor, pickMetadata, pickCollage, pickStitch, onOpenBatchMetadataEditor) {
         listOf(
             MediaToolItem(R.drawable.ic_ms_tune, context.getString(R.string.tool_editor_title), context.getString(R.string.tool_editor_sub)) {
                 pickEditor.launch(imageRequest)
@@ -209,6 +211,7 @@ fun MediaToolsScreen(
             MediaToolItem(R.drawable.ic_ms_info, context.getString(R.string.tool_metadata_title), context.getString(R.string.tool_metadata_sub)) {
                 pickMetadata.launch(imageRequest)
             },
+            MediaToolItem(R.drawable.ic_ms_description, context.getString(R.string.tool_batch_metadata_title), context.getString(R.string.tool_batch_metadata_sub), onOpenBatchMetadataEditor),
             MediaToolItem(R.drawable.ic_ms_dashboard, context.getString(R.string.tool_collage_title), context.getString(R.string.tool_collage_sub)) {
                 pickCollage.launch(imageRequest)
             },
@@ -231,11 +234,12 @@ fun MediaToolsScreen(
             }
         )
     }
-    val utilityTools = remember(pickChecksum) {
+    val utilityTools = remember(pickChecksum, onOpenManualIndexing) {
         listOf(
             MediaToolItem(R.drawable.ic_ms_fingerprint, context.getString(R.string.tool_checksum_title), context.getString(R.string.tool_checksum_sub)) {
                 pickChecksum.launch(arrayOf("*/*"))
-            }
+            },
+            MediaToolItem(R.drawable.ic_ms_refresh, context.getString(R.string.tool_manual_indexing_title), context.getString(R.string.tool_manual_indexing_sub), onOpenManualIndexing)
         )
     }
 
