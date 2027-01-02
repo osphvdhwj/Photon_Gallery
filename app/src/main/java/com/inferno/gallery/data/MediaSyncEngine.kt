@@ -605,18 +605,23 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
             val oldEntity = oldByPath[normPath] ?: continue
             if (oldEntity.id == newEntity.id) continue
 
+            val sameVersion = oldEntity.isSameVersion(newEntity.dateModified, newEntity.size)
+            // Keep user-assigned face/person links across a move. Only carry the completed
+            // scan status when the bytes are unchanged; otherwise the face worker must rescan
+            // the retained boxes and refresh their geometry for the new content.
             faceDao.reassignFacesMediaId(oldEntity.id, newEntity.id)
-            faceDao.reassignFaceStatusMediaId(oldEntity.id, newEntity.id)
+            if (sameVersion) {
+                faceDao.reassignFaceStatusMediaId(oldEntity.id, newEntity.id)
+            }
             upserts[i] = newEntity.copy(
                 // OCR cache tables are keyed by media ID and are removed with the old
                 // row, so never carry the completion flag across an ID migration.
                 isIndexedOcr = false,
-                // Face rows and their scan status are explicitly reassigned above.
-                isIndexedFaces = newEntity.isIndexedFaces || oldEntity.isIndexedFaces,
-                pHash = newEntity.pHash ?: oldEntity.pHash,
-                latitude = newEntity.latitude ?: oldEntity.latitude,
-                longitude = newEntity.longitude ?: oldEntity.longitude,
-                fileHash = newEntity.fileHash ?: oldEntity.fileHash
+                isIndexedFaces = sameVersion && (newEntity.isIndexedFaces || oldEntity.isIndexedFaces),
+                pHash = if (sameVersion) newEntity.pHash ?: oldEntity.pHash else newEntity.pHash,
+                latitude = if (sameVersion) newEntity.latitude ?: oldEntity.latitude else newEntity.latitude,
+                longitude = if (sameVersion) newEntity.longitude ?: oldEntity.longitude else newEntity.longitude,
+                fileHash = if (sameVersion) newEntity.fileHash ?: oldEntity.fileHash else newEntity.fileHash
             )
         }
     }
@@ -891,9 +896,9 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
             isIndexedOcr = existing?.isIndexedOcr == true && !versionChanged && existing.id == row.id,
             isIndexedFaces = existing?.isIndexedFaces == true && !versionChanged,
             pHash = existing?.pHash?.takeIf { !versionChanged },
-            // Fast profile does not read EXIF GPS. Keep existing coordinates instead of erasing them.
-            latitude = if (readExifMetadata) latitude else existing?.latitude,
-            longitude = if (readExifMetadata) longitude else existing?.longitude,
+            // Fast profile may reuse GPS only when the file version is unchanged.
+            latitude = if (readExifMetadata) latitude else existing?.latitude?.takeIf { !versionChanged },
+            longitude = if (readExifMetadata) longitude else existing?.longitude?.takeIf { !versionChanged },
             fileHash = existing?.fileHash?.takeIf { !versionChanged },
             trashedAt = existing?.trashedAt ?: 0L
         )
