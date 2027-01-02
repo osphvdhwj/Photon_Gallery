@@ -729,6 +729,12 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    private suspend fun awaitGalleryNotScrolling() {
+        while (com.inferno.gallery.data.ThumbnailScrollThrottle.isFastScrolling) {
+            kotlinx.coroutines.delay(400L)
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         nativeTimelineRepository.close()
@@ -3257,6 +3263,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 var processed = 0
 
                 for (entity in needsHash) {
+                    awaitGalleryNotScrolling()
                     val uri = Uri.parse(entity.uriString)
                     val hash = com.inferno.gallery.utils.HashUtils.computeMediaHash(
                         app.contentResolver,
@@ -3293,6 +3300,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                     val pHashBatch = ArrayList<Pair<Long, Long>>(40)
 
                     for (entity in needsPHash) {
+                        awaitGalleryNotScrolling()
                         val sig = com.inferno.gallery.data.SimilarPhotoAnalyzer.analyze(
                             contentResolver = app.contentResolver,
                             uri = Uri.parse(entity.uriString),
@@ -3346,13 +3354,20 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 val candidates = database.mediaDao().getUncheckedSphereCandidates()
                 if (candidates.isEmpty()) return@launch
                 val app = getApplication<Application>()
-                val updates = candidates.map { candidate ->
+                val updates = ArrayList<com.inferno.gallery.data.db.PhotoSphereEntity>(candidates.size)
+                for (candidate in candidates) {
+                    awaitGalleryNotScrolling()
                     val isSphere = com.inferno.gallery.data.PhotoSphereHelper.isPhotoSphere(
                         context = app,
                         filePath = candidate.filePath,
                         uriString = candidate.uriString
                     )
-                    com.inferno.gallery.data.db.PhotoSphereEntity(mediaId = candidate.id, isSphere = isSphere)
+                    updates.add(
+                        com.inferno.gallery.data.db.PhotoSphereEntity(
+                            mediaId = candidate.id,
+                            isSphere = isSphere
+                        )
+                    )
                 }
                 database.mediaDao().insertPhotoSpheres(updates)
                 Log.d("GalleryViewModel", "Classified ${updates.size} photo sphere candidates")
