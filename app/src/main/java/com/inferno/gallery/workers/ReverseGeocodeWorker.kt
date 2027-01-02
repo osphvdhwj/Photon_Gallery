@@ -52,9 +52,17 @@ class ReverseGeocodeWorker(
                 while (!isStopped) {
                     val page = mediaDao.getMediaNeedingGpsPage(afterId = afterId, limit = batchSize)
                     if (page.isEmpty()) break
-                    val pending = page.filter { candidate ->
-                        (checkedNoGps[candidate.id.toString()] as? String) != candidate.filePath
-                    }
+                    fun fileVersionFingerprint(path: String): String {
+                val file = path.takeIf { it.isNotBlank() }?.let(::File)
+                return if (file != null && file.exists()) {
+                    "$"+"path|$"+"{file.length()}|$"+"{file.lastModified()}"
+                } else {
+                    "$"+"path|missing"
+                }
+            }
+            val pending = page.filter { candidate ->
+                (checkedNoGps[candidate.id.toString()] as? String) != fileVersionFingerprint(candidate.filePath)
+            }
                     val updates = pending.mapNotNull { candidate ->
                         try {
                             val path = candidate.filePath
@@ -69,11 +77,11 @@ class ReverseGeocodeWorker(
                                         longitude = latLong[1]
                                     )
                                 } else {
-                                    newlyCheckedNoGps.add(candidate.id to path)
+                                    newlyCheckedNoGps.add(candidate.id to fileVersionFingerprint(path))
                                     null
                                 }
                             } else {
-                                newlyCheckedNoGps.add(candidate.id to path)
+                                newlyCheckedNoGps.add(candidate.id to fileVersionFingerprint(path))
                                 null
                             }
                         } catch (error: Exception) {
