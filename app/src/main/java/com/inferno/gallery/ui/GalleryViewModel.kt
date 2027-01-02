@@ -687,6 +687,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 Triple(excluded, excludedPaths, favs)
             }.debounce(500L).collectLatest { (excluded, excludedPaths, favs) ->
                 try {
+                    awaitGalleryIdle()
                     val groups = com.inferno.gallery.data.MemoriesManager.loadOnThisDayMemories(
                         mediaDao = database.mediaDao(),
                         excludedFolders = excluded,
@@ -1258,6 +1259,9 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                         _restorableStackCount.value = 0
                         return@collectLatest
                     }
+                    // Building stacks may walk the entire media library. Wait until the
+                    // user has finished the initial gallery interaction before doing that work.
+                    awaitGalleryIdle()
                     recomputePhotoStacks(
                         manualPicks = inputs.manualPicks,
                         unstackedIds = inputs.unstackedIds,
