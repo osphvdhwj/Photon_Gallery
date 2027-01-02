@@ -600,7 +600,7 @@ private fun RowScope.FullWidthNavItem(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    fontSize = 11.sp
+                    fontSize = 12.sp
                 ),
                 color = textColor,
                 maxLines = 1,
