@@ -130,7 +130,12 @@ class MediaStoreThumbnailFetcher(
                 val isRecentlyModified = keyDateModified > 0L &&
                     ((System.currentTimeMillis() / 1000L) - keyDateModified) in 0L..120L
 
-                var tempBitmap: Bitmap? = if (targetDim >= 256 || isRecentlyModified) {
+                // During fast scrolling prefer the MediaStore thumbnail cache over a
+                // per-file ImageDecoder pass. The provider request is still sized for a
+                // crisp grid preview; full-resolution decoding resumes once scrolling settles.
+                var tempBitmap: Bitmap? = if (
+                    !ThumbnailScrollThrottle.isFastScrolling && (targetDim >= 256 || isRecentlyModified)
+                ) {
                     mediaProviderSemaphore.withPermit {
                         coroutineContext.ensureActive()
                         decodeSharpImageThumbnail(context, effectiveUri, targetDim, preserveFullAspect)
