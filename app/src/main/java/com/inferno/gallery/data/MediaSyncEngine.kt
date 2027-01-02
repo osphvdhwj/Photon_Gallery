@@ -582,8 +582,9 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
     }
 
     /**
-     * Preserves People face links, scan status, and indexing flags when Android assigns a new
-     * MediaStore ID to a moved/renamed file before the old core_media row is deleted.
+     * Preserves People face links and reusable metadata when Android assigns a new MediaStore
+     * ID to a moved/renamed file. Completed face status is kept only for unchanged content;
+     * OCR is re-indexed because its cache tables are keyed by the old media ID.
      */
     private suspend fun migrateMovedMediaMetadata(
         oldIds: List<Long>,
