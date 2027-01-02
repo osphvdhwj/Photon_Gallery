@@ -242,6 +242,21 @@ fun MainAppLayout(
 
     val rawAlbumName = navBackStackEntry?.arguments?.getString("bucketName")
     val albumNameArg = remember(rawAlbumName) { rawAlbumName?.let { try { android.net.Uri.decode(it) } catch (e: Exception) { it } } }
+    val albumDetailDisplayPreferences by viewModel.albumDetailDisplayPreferences.collectAsState()
+    val albumDetailViewMode = remember(albumNameArg, albumDetailDisplayPreferences, viewMode) {
+        albumNameArg?.let { name ->
+            runCatching {
+                ViewMode.valueOf(albumDetailDisplayPreferences.resolveViewMode(name))
+            }.getOrDefault(viewMode)
+        } ?: viewMode
+    }
+    val albumDetailSortOrder = remember(albumNameArg, albumDetailDisplayPreferences, sortOrder) {
+        albumNameArg?.let { name ->
+            runCatching {
+                SortOrder.valueOf(albumDetailDisplayPreferences.resolveSortOrder(name))
+            }.getOrDefault(sortOrder)
+        } ?: sortOrder
+    }
     var showAlbumOptionsMenu by remember { mutableStateOf(false) }
     var showRenameAlbumDialog by remember { mutableStateOf(false) }
     var showFilterAlbumSheet by remember { mutableStateOf(false) }
@@ -3258,18 +3273,58 @@ fun MainAppLayout(
     }
 
     if (showDisplaySortSheet) {
+        val isAlbumDetailForSheet = isAlbumScreen && !albumNameArg.isNullOrBlank()
         DisplayAndSortBottomSheet(
             isAlbumsScreen = (currentRoute == "albums" || currentRoute == "all_albums" || currentRoute == "pinned_albums"),
-            viewMode = viewMode,
-            onViewModeChange = { viewModel.setViewMode(it) },
+            viewMode = if (isAlbumDetailForSheet) albumDetailViewMode else viewMode,
+            onViewModeChange = { selected ->
+                if (isAlbumDetailForSheet) {
+                    albumNameArg?.let {
+                        viewModel.setAlbumDetailDisplay(it, selected, albumDetailSortOrder)
+                    }
+                } else {
+                    viewModel.setViewMode(selected)
+                }
+            },
             groupBy = timelineGroupBy,
             onGroupByChange = { viewModel.setTimelineGroupBy(it) },
             albumLayoutMode = albumLayoutMode,
             onAlbumLayoutModeChange = { viewModel.setAlbumLayoutMode(it) },
-            sortOrder = sortOrder,
-            onSortOrderChange = { viewModel.setSortOrder(it) },
+            sortOrder = if (isAlbumDetailForSheet) albumDetailSortOrder else sortOrder,
+            onSortOrderChange = { selected ->
+                if (isAlbumDetailForSheet) {
+                    albumNameArg?.let {
+                        viewModel.setAlbumDetailDisplay(it, albumDetailViewMode, selected)
+                    }
+                } else {
+                    viewModel.setSortOrder(selected)
+                }
+            },
             albumSortOrder = albumSortOrder,
             onAlbumSortOrderChange = { viewModel.setAlbumSortOrder(it) },
+            isAlbumDetailScreen = isAlbumDetailForSheet,
+            applyToAllAlbums = albumDetailDisplayPreferences.applyToAll,
+            excludeFromApplyToAll = albumNameArg in albumDetailDisplayPreferences.excludedAlbums,
+            onApplyToAllAlbumsChange = { enabled ->
+                albumNameArg?.let {
+                    viewModel.setAlbumDetailApplyToAll(
+                        enabled,
+                        it,
+                        albumDetailViewMode,
+                        albumDetailSortOrder
+                    )
+                }
+            },
+            onExcludeFromApplyToAllChange = { excluded ->
+                albumNameArg?.let {
+                    viewModel.setAlbumDetailExcluded(
+                        it,
+                        excluded,
+                        albumDetailViewMode,
+                        albumDetailSortOrder
+                    )
+                }
+            },
             onDismissRequest = { showDisplaySortSheet = false }
         )
     }
