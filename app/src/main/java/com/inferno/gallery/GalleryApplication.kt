@@ -145,6 +145,7 @@ class GalleryApplication : Application(), SingletonImageLoader.Factory, androidx
             val geocodeConstraints = ReverseGeocodeWorker.buildConstraints()
             val geocodeRequest = androidx.work.OneTimeWorkRequestBuilder<ReverseGeocodeWorker>()
                 .setConstraints(geocodeConstraints)
+                .setInitialDelay(20, java.util.concurrent.TimeUnit.SECONDS)
                 .build()
             WorkManager.getInstance(this@GalleryApplication)
                 .enqueueUniqueWork("ReverseGeocodeWorker", androidx.work.ExistingWorkPolicy.REPLACE, geocodeRequest)
