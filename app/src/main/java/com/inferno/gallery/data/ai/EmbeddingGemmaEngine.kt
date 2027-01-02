@@ -408,7 +408,19 @@ class EmbeddingGemmaEngine private constructor(context: Context) {
                 // Keep query normalization consistent with MobileCLIP2 so common
                 // spelling variants and regional phrasing work across both local backends.
                 val normalizedQuery = SmartSearchEngine.normalizeQuery(query).ifBlank { query.trim() }
-                val ids = tok.encodeQuery(normalizedQuery)
+                val queryIntent = SearchQueryIntent.parse(query)
+                // EmbeddingGemma uses a single query embedding rather than CLIP prompt ensembling.
+                // Add count wording only as a semantic hint; never filter results without detections.
+                val modelQuery = if (
+                    queryIntent.requestedObjectCount != null &&
+                    queryIntent.requestedObjectLabel != null &&
+                    !queryIntent.isArtworkQuery
+                ) {
+                    "an image containing exactly ${queryIntent.requestedObjectCount} instances of ${queryIntent.requestedObjectLabel}: $normalizedQuery"
+                } else {
+                    normalizedQuery
+                }
+                val ids = tok.encodeQuery(modelQuery)
                 runTextModelLocked(env, mod, ids, FloatArray(0), 0)
             } catch (e: Throwable) {
                 Log.e(TAG, "EmbeddingGemma-2 text encode failed", e)
