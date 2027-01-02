@@ -252,15 +252,15 @@ fun GalleryScreen(
         sortOrder == SortOrder.DateModifiedNewToOld ||
         sortOrder == SortOrder.DateModifiedOldToNew
     val showDateBadge = !com.inferno.gallery.data.BucketNames.isFlatGridBucket(bucketName) && isDateSorted
+    val placeNameByMediaId by viewModel.placeNameByMediaId.collectAsState()
+    var scrollDateBadgeVisible by remember { mutableStateOf(false) }
+    var scrollDateBadgeText by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(showDateBadge) {
         if (!showDateBadge) {
             scrollDateBadgeVisible = false
             scrollDateBadgeText = null
         }
     }
-    val placeNameByMediaId by viewModel.placeNameByMediaId.collectAsState()
-    var scrollDateBadgeVisible by remember { mutableStateOf(false) }
-    var scrollDateBadgeText by remember { mutableStateOf<String?>(null) }
     val showFastScroller = com.inferno.gallery.data.BucketNames.supportsFastScroller(bucketName)
 
     var isMosaicEmpty by remember { mutableStateOf(false) }
