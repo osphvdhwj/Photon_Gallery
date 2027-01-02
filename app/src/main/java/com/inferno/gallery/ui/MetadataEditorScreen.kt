@@ -149,6 +149,7 @@ fun MetadataEditorScreen(
     LaunchedEffect(imageUri) {
         isLoading = true
         loadError = null
+        indexRefreshPending = false
         try {
             val result = withContext(Dispatchers.IO) { manager.read(imageUri) }
             snapshot = result
@@ -641,7 +642,7 @@ fun MetadataEditorScreen(
                     }
                     if (indexRefreshPending) {
                         Text(
-                            text = "Copy saved. Gallery indexing could not be refreshed immediately; the next library scan will pick it up.",
+                            text = stringResource(R.string.metadata_index_refresh_pending),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall
                         )
