@@ -105,6 +105,7 @@ fun MetadataEditorScreen(
     var isSaving by remember { mutableStateOf(false) }
     var showConfirm by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }
+    var indexRefreshPending by remember { mutableStateOf(false) }
     val fieldErrors = remember { mutableStateMapOf<MetadataField, String>() }
 
     fun applySnapshot(editable: EditableMetadata) {
@@ -166,13 +167,14 @@ fun MetadataEditorScreen(
             scope.launch {
                 isSaving = true
                 saveError = null
+                indexRefreshPending = false
                 try {
                     val editedSnapshot = edited
                     val changed = withContext(Dispatchers.IO) {
                         manager.writeCopy(imageUri, outUri, editedSnapshot)
                     }
                     snapshot = snapshot?.copy(editable = editedSnapshot)
-                    withContext(Dispatchers.IO) {
+                    indexRefreshPending = !withContext(Dispatchers.IO) {
                         MetadataIndexSync.onCopySaved(context, outUri, editedSnapshot)
                     }
                     Toast.makeText(
@@ -663,6 +665,13 @@ fun MetadataEditorScreen(
                         Text(
                             text = saveError ?: "",
                             color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    if (indexRefreshPending) {
+                        Text(
+                            text = "Copy saved. Gallery indexing could not be refreshed immediately; the next library scan will pick it up.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
