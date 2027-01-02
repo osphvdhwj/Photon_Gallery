@@ -88,7 +88,7 @@ class GalleryApplication : Application(), SingletonImageLoader.Factory, androidx
                     )
             ) {
                 val ocrIndexRequest = com.inferno.gallery.workers.utils.AiWorkerCoordinator
-                    .buildBackgroundAiWorkRequest<OcrIndexWorker>(aiSchedule)
+                    .buildBackgroundAiWorkRequest<OcrIndexWorker>(aiSchedule, minimumInitialDelayMs = 20_000L)
                 WorkManager.getInstance(this@GalleryApplication)
                     .enqueueUniqueWork("OcrIndexWorker", androidx.work.ExistingWorkPolicy.REPLACE, ocrIndexRequest)
             }
@@ -118,7 +118,7 @@ class GalleryApplication : Application(), SingletonImageLoader.Factory, androidx
                 ) > 0
                 if (unindexedFaces) {
                     val faceRequest = com.inferno.gallery.workers.utils.AiWorkerCoordinator
-                        .buildBackgroundAiWorkRequest<FaceIndexWorker>(aiSchedule)
+                        .buildBackgroundAiWorkRequest<FaceIndexWorker>(aiSchedule, minimumInitialDelayMs = 20_000L)
                     WorkManager.getInstance(this@GalleryApplication)
                         .enqueueUniqueWork("FaceIndexWorker", androidx.work.ExistingWorkPolicy.REPLACE, faceRequest)
                 }
