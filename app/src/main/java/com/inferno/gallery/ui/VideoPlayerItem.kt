@@ -504,7 +504,7 @@ fun VideoPlayerItemWithResolvedUri(
     val autoLoopVideos by settings.autoLoopVideosEnabledFlow.collectAsState(initial = false)
     val videoGesturesEnabled by settings.videoGesturesEnabledFlow.collectAsState(initial = true)
     val videoAutoCropEnabled by settings.videoAutoCropEnabledFlow.collectAsState(initial = true)
-    val viewerFilmstripEnabled = false // Feature backed up: re-bind to settings.viewerFilmstripEnabledFlow when requested
+    val viewerFilmstripEnabled by settings.viewerFilmstripEnabledFlow.collectAsState(initial = false)
     var isMuted by remember(autoplayWithSound) { mutableStateOf(!autoplayWithSound) }
     var playbackSpeed by remember(uri) { mutableFloatStateOf(1.0f) }
     var isTempSpeedBoost by remember(uri) { mutableStateOf(false) }
