@@ -325,8 +325,13 @@ object AutoCropDetector {
         return if (result.isSignificant) result else CropInsets.None
     }
 
-    fun detectVideo(context: Context, uri: Uri, sampleCount: Int = 3): CropInsets {
-        val key = uri.toString()
+    fun detectVideo(context: Context, uri: Uri, sampleCount: Int = 5): CropInsets {
+        // File-backed media can be replaced in place while keeping the same URI. Include its
+        // current version in the cache key so a previous detection is never reused blindly.
+        val fileVersion = if (uri.scheme == "file") {
+            runCatching { java.io.File(uri.path.orEmpty()).let { "${it.length()}-${it.lastModified()}" } }.getOrDefault("")
+        } else ""
+        val key = "${uri}|${fileVersion}"
         synchronized(cache) { cache[key]?.let { return it } }
 
         val result = runCatching {
@@ -375,7 +380,9 @@ object AutoCropDetector {
             }
         }.getOrDefault(CropInsets.None)
 
-        synchronized(cache) { cache[key] = result }
+        // Cache only positive detections. A transient extractor/permission failure must not
+        // permanently suppress a later retry when the same viewer item is reopened.
+        if (result.isSignificant) synchronized(cache) { cache[key] = result }
         return result
     }
 }
