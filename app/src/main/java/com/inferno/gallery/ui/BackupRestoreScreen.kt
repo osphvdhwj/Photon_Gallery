@@ -63,8 +63,10 @@ import com.inferno.gallery.data.backup.DecodedBackup
 import com.inferno.gallery.data.backup.RestoreMode
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import com.inferno.gallery.data.IndexingProgressManager
 import com.inferno.gallery.workers.AutoBackupScheduler
 import com.inferno.gallery.workers.FaceIndexWorker
 import com.inferno.gallery.workers.MediaSyncWorker
@@ -94,6 +96,20 @@ fun BackupRestoreScreen(
     val maxStorageMb by repo.backupMaxStorageMbFlow.collectAsState(initial = 50)
     val notificationsEnabled by repo.backupNotificationsEnabledFlow.collectAsState(initial = false)
     val savedCategories by repo.backupCategoriesFlow.collectAsState(initial = emptySet())
+
+    val workManager = remember { WorkManager.getInstance(context) }
+    val fullWork by workManager.getWorkInfosForUniqueWorkFlow("manual_full_media_sync").collectAsState(initial = emptyList())
+    val quickWork by workManager.getWorkInfosForUniqueWorkFlow("manual_media_sync").collectAsState(initial = emptyList())
+    val faceWork by workManager.getWorkInfosForUniqueWorkFlow("ManualFaceDetection").collectAsState(initial = emptyList())
+    val smartWork by workManager.getWorkInfosForUniqueWorkFlow("SmartSearchIndexWorker").collectAsState(initial = emptyList())
+    val ocrProgress by IndexingProgressManager.ocrProgress.collectAsState()
+    val faceProgress by IndexingProgressManager.faceProgress.collectAsState()
+    val clipProgress by IndexingProgressManager.clipProgress.collectAsState()
+    val anyManualIndexingActive = fullWork.any { !it.state.isFinished } ||
+        quickWork.any { !it.state.isFinished } ||
+        faceWork.any { !it.state.isFinished } ||
+        smartWork.any { !it.state.isFinished } ||
+        ocrProgress.isIndexing || faceProgress.isIndexing || clipProgress.isIndexing
 
     var selectedCategories by remember { mutableStateOf(BackupCategory.ALL) }
     LaunchedEffect(savedCategories) {
@@ -527,6 +543,57 @@ fun BackupRestoreScreen(
                             modifier = Modifier.weight(1f)
                         ) { Text(stringResource(R.string.indexing_run_smart)) }
                     }
+
+                    // Live status of manual indexing work.
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (anyManualIndexingActive) {
+                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    Spacer(modifier = Modifier.size(10.dp))
+                                }
+                                Text(
+                                    text = stringResource(R.string.indexing_status_title),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            WorkStateRow(stringResource(R.string.indexing_run_full), fullWork)
+                            WorkStateRow(stringResource(R.string.indexing_run_quick), quickWork)
+                            WorkStateRow(stringResource(R.string.indexing_run_faces), faceWork)
+                            WorkStateRow(stringResource(R.string.indexing_run_smart), smartWork)
+                            if (ocrProgress.isIndexing) {
+                                ProgressRow(stringResource(R.string.indexing_run_ocr), ocrProgress)
+                            }
+                            if (faceProgress.isIndexing) {
+                                ProgressRow(stringResource(R.string.indexing_run_faces), faceProgress)
+                            }
+                            if (clipProgress.isIndexing) {
+                                ProgressRow(stringResource(R.string.indexing_run_smart), clipProgress)
+                            }
+                            if (anyManualIndexingActive) {
+                                OutlinedButton(
+                                    onClick = {
+                                        workManager.cancelUniqueWork("manual_full_media_sync")
+                                        workManager.cancelUniqueWork("manual_media_sync")
+                                        workManager.cancelUniqueWork("ManualFaceDetection")
+                                        workManager.cancelUniqueWork("SmartSearchIndexWorker")
+                                        IndexingProgressManager.markOcrPaused()
+                                        IndexingProgressManager.markClipPaused()
+                                        Toast.makeText(context, R.string.indexing_cancelled, Toast.LENGTH_SHORT).show()
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(stringResource(R.string.indexing_cancel)) }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -852,4 +919,68 @@ private fun RestoreBackupDialog(
             }
         }
     )
+}
+
+@Composable
+private fun WorkStateRow(label: String, infos: List<WorkInfo>) {
+    val info = infos.lastOrNull { !it.state.isFinished } ?: infos.lastOrNull() ?: return
+    val stateRes = when (info.state) {
+        WorkInfo.State.ENQUEUED -> R.string.indexing_status_queued
+        WorkInfo.State.RUNNING -> R.string.indexing_status_running
+        WorkInfo.State.SUCCEEDED -> R.string.indexing_status_completed
+        WorkInfo.State.FAILED -> R.string.indexing_status_failed
+        WorkInfo.State.BLOCKED -> R.string.indexing_status_blocked
+        WorkInfo.State.CANCELLED -> R.string.indexing_status_cancelled
+    }
+    val stateColor = when (info.state) {
+        WorkInfo.State.FAILED -> MaterialTheme.colorScheme.error
+        WorkInfo.State.SUCCEEDED -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = stringResource(stateRes),
+            style = MaterialTheme.typography.labelSmall,
+            color = stateColor
+        )
+    }
+}
+
+@Composable
+private fun ProgressRow(label: String, state: IndexingProgressManager.ProgressState) {
+    val detail = buildString {
+        if (state.total > 0) append("${state.progress} / ${state.total}")
+        val name = state.currentImageName
+        if (!name.isNullOrBlank()) {
+            if (isNotEmpty()) append(" · ")
+            append(name)
+        }
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f),
+            maxLines = 1
+        )
+        if (detail.isNotEmpty()) {
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+    }
 }

@@ -34,7 +34,7 @@ License rules used for this backlog:
 | 2 | Aves, mpv | Playback-time black-bar / static-side crop without changing the file | Yes (conservative detector + manual controls) | None | Medium | Done |
 | 3 | Aves | Metadata editor for EXIF fields | Yes, copy-based image editor (title, comment, creator, copyright, capture date, GPS) | None (uses existing ExifInterface) | Medium | Done (first slice); IPTC/XMP and video metadata remain |
 | 4 | Immich, Ente | Selectable app-data backup with integrity check and selective restore | Yes (categories, checksum, safety backup, retention, WorkManager) | None (uses existing WorkManager/DataStore) | Medium | Done |
-| 5 | PhotoPrism, LibrePhotos | Manual indexing triggers and progress for larger libraries | Partial (media sync, face index, smart search triggers exist; per-file/folder selection is not implemented) | None | High | Partial; next priority |
+| 5 | PhotoPrism, LibrePhotos | Manual indexing triggers and progress for larger libraries | Partial (media sync, face index, smart search, OCR triggers with live status and cancel; per-file/folder selection, retry-failed list, and profiles are not implemented) | None | High | Partial; next priority |
 | 6 | Aves, Immich | Duplicate and similar-photo detection | Yes (existing Clean Up screen) | None | - | Done |
 | 7 | Ente, Immich | On-device face recognition and semantic search | Yes (existing ONNX/LiteRT pipelines) | None | - | Done |
 | 8 | Aves | Batch metadata editing | No | None | High | Later |

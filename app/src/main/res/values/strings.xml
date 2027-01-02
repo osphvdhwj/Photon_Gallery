@@ -2441,4 +2441,14 @@ You will not be able to scan new photos for text until you download them again. 
     <string name="indexing_started_quick">Quick media scan started</string>
     <string name="indexing_started_faces">Face indexing started</string>
     <string name="indexing_started_smart">Smart search reindex started</string>
+    <string name="indexing_status_title">Indexing status</string>
+    <string name="indexing_status_queued">Queued</string>
+    <string name="indexing_status_running">Running</string>
+    <string name="indexing_status_completed">Completed</string>
+    <string name="indexing_status_failed">Failed</string>
+    <string name="indexing_status_blocked">Waiting</string>
+    <string name="indexing_status_cancelled">Cancelled</string>
+    <string name="indexing_cancel">Cancel indexing</string>
+    <string name="indexing_cancelled">Indexing cancelled</string>
+    <string name="indexing_run_ocr">Text (OCR) index</string>
 </resources>
