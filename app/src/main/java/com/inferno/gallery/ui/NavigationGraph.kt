@@ -558,7 +558,16 @@ fun NavigationGraph(
                 val uri = android.net.Uri.parse(android.net.Uri.decode(uriString))
                 PhotonEditorScreen(
                     imageUri = uri,
-                    onBack = { navController.popBackStackSafely(backStackEntry) },
+                    // The editor is always pushed above its source screen. Pop the active
+                    // entry directly: lifecycle-aware safe-pop can reject a committed predictive
+                    // back while this entry is transitioning, leaving navigation on the wrong page.
+                    onBack = {
+                        if (navController.currentBackStackEntry === backStackEntry) {
+                            navController.popBackStack()
+                        } else {
+                            navController.popBackStackSafely(backStackEntry)
+                        }
+                    },
                     onSaved = { savedUri ->
                         galleryViewModel.notifyMediaItemEdited(savedUri, isOverwrite = (savedUri == uri))
                     }
