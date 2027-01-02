@@ -731,7 +731,7 @@ private fun androidx.compose.foundation.layout.BoxScope.EditorialMosaicGridHost(
 
     val placeNameByMediaId by viewModel.placeNameByMediaId.collectAsState()
 
-    LaunchedEffect(lazyGridState, showDateBadge) {
+    LaunchedEffect(lazyGridState, showDateBadge, placeNameByMediaId) {
         if (!showDateBadge) {
             onDateBadgeChanged(false, null)
             return@LaunchedEffect
