@@ -832,7 +832,6 @@ fun VideoPlayerItemWithResolvedUri(
                 )
             }
             .pointerInput(uri, exoPlayer, videoGesturesEnabled) {
-                if (!videoGesturesEnabled) return@pointerInput
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val pointerId = down.id
@@ -870,7 +869,10 @@ fun VideoPlayerItemWithResolvedUri(
                                     dy = total.y,
                                     startX = start.x,
                                     width = w
-                                ).takeIf { it != VideoGestureMath.GESTURE_NONE } ?: -1
+                                ).takeIf {
+                                    it != VideoGestureMath.GESTURE_NONE &&
+                                        (videoGesturesEnabled || it == VideoGestureMath.GESTURE_INFO)
+                                } ?: -1
                                 when (mode) {
                                     VideoGestureMath.GESTURE_BRIGHTNESS -> {
                                         val attrs = gestureWindow?.attributes
