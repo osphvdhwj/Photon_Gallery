@@ -4532,7 +4532,6 @@ private fun ViewerFilmstripRow(
     LaunchedEffect(listState.isScrollInProgress) {
         onScrollInProgress(listState.isScrollInProgress)
     }
-    val density = LocalDensity.current
     val itemWidth = 44.dp
     val itemSpacing = 3.dp
 
