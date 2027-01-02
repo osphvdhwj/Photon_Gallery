@@ -308,6 +308,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     // ── Duplicate & Similar Photo Scan State ──
     private val _duplicateScanState = MutableStateFlow<DuplicateScanState>(DuplicateScanState.Idle)
     val duplicateScanState: StateFlow<DuplicateScanState> = _duplicateScanState.asStateFlow()
+    private val photoSphereScanInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
     private val _qualityCacheTick = MutableStateFlow(0)
 
     // ── Toast Event Channel ──
@@ -659,10 +660,16 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             kotlinx.coroutines.delay(12_000L)
             awaitGalleryIdle()
             scanForDuplicates()
+            while (_duplicateScanState.value is DuplicateScanState.Scanning) {
+                kotlinx.coroutines.delay(500L)
+            }
 
             kotlinx.coroutines.delay(18_000L)
             awaitGalleryIdle()
             scanPhotoSpheres()
+            while (photoSphereScanInFlight.get()) {
+                kotlinx.coroutines.delay(500L)
+            }
 
             kotlinx.coroutines.delay(18_000L)
             awaitGalleryIdle()
@@ -3234,6 +3241,11 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
 
     fun scanForDuplicates(scanLimit: Int = 500) {
         if (_duplicateScanState.value is DuplicateScanState.Scanning) return
+        _duplicateScanState.value = DuplicateScanState.Scanning(
+            0,
+            0,
+            getApplication<Application>().getString(R.string.cleaner_stage_exact)
+        )
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val app = getApplication<Application>()
@@ -3351,6 +3363,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun scanPhotoSpheres() {
+        if (!photoSphereScanInFlight.compareAndSet(false, true)) return
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val candidates = database.mediaDao().getUncheckedSphereCandidates()
@@ -3377,6 +3390,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 throw cancelled
             } catch (error: Exception) {
                 Log.e("GalleryViewModel", "Failed to scan photo spheres", error)
+            } finally {
+                photoSphereScanInFlight.set(false)
             }
         }
     }
