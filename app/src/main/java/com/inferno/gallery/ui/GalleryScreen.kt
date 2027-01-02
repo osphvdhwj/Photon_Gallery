@@ -229,8 +229,21 @@ fun GalleryScreen(
             nativeTimelineItemsRaw
         }
     }
-    val viewMode by viewModel.viewMode.collectAsState()
-    val sortOrder by viewModel.sortOrder.collectAsState()
+    val globalViewMode by viewModel.viewMode.collectAsState()
+    val globalSortOrder by viewModel.sortOrder.collectAsState()
+    val albumDetailDisplayPreferences by viewModel.albumDetailDisplayPreferences.collectAsState()
+    val viewMode = remember(bucketName, globalViewMode, albumDetailDisplayPreferences) {
+        if (bucketName == null) globalViewMode
+        else runCatching {
+            ViewMode.valueOf(albumDetailDisplayPreferences.resolveViewMode(bucketName))
+        }.getOrDefault(globalViewMode)
+    }
+    val sortOrder = remember(bucketName, globalSortOrder, albumDetailDisplayPreferences) {
+        if (bucketName == null) globalSortOrder
+        else runCatching {
+            SortOrder.valueOf(albumDetailDisplayPreferences.resolveSortOrder(bucketName))
+        }.getOrDefault(globalSortOrder)
+    }
     val albumMediaFilter by viewModel.albumMediaFilter.collectAsState()
 
     val isDateSorted = sortOrder == SortOrder.NewToOld ||
