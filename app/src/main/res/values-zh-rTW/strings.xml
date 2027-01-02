@@ -2240,4 +2240,7 @@
     <string name="metadata_batch_preview_fields">欄位：%1$s</string>
     <string name="metadata_batch_confirm_note">原始檔案絕不會改變。接下來請選擇目的地資料夾。</string>
     <string name="metadata_batch_choose_folder">選擇資料夾</string>
+    <string name="album_display_apply_to_all">套用至全部</string>
+    <string name="album_display_apply_to_all_summary">對所有相簿使用此檢視與排序方式。</string>
+    <string name="album_display_exclude_from_apply_to_all">此相簿保持獨立</string>
 </resources>
