@@ -757,7 +757,7 @@ private fun CollectionsSegmentedUtilityGrid(
                         shadowElevation = 0.dp,
                         modifier = Modifier
                             .weight(1f)
-                            .height(62.dp)
+                            .heightIn(min = 68.dp)
                             .collectionsSmoothPressScale(tileInteraction)
                     ) {
                         Row(
@@ -784,13 +784,12 @@ private fun CollectionsSegmentedUtilityGrid(
 
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(1.dp)
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 Text(
                                     text = item.title,
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 13.5.sp
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontWeight = FontWeight.SemiBold
                                     ),
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
@@ -800,8 +799,6 @@ private fun CollectionsSegmentedUtilityGrid(
                                     Text(
                                         text = item.subtitle,
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            fontSize = 11.5.sp,
-                                            letterSpacing = (-0.1).sp,
                                             fontWeight = if (flatIndex in accentSubtitleIndices) FontWeight.Medium else FontWeight.Normal
                                         ),
                                         color = if (flatIndex in accentSubtitleIndices) {
