@@ -330,7 +330,7 @@ fun CollectionsScreen(
                                                     model = ImageRequest.Builder(context)
                                                         .data(docBucket.coverUri)
                                                         .size(280)
-                                                        .crossfade(true)
+                                                        .crossfade(false)
                                                         .build(),
                                                     contentDescription = null,
                                                     contentScale = ContentScale.Crop,
@@ -467,7 +467,7 @@ fun CollectionsScreen(
                                                     model = ImageRequest.Builder(context)
                                                         .data(mediaType.coverUri)
                                                         .size(512)
-                                                        .crossfade(true)
+                                                        .crossfade(false)
                                                         .build(),
                                                     contentDescription = null,
                                                     contentScale = ContentScale.Crop,
@@ -1024,7 +1024,7 @@ private fun PersonMosaicAvatarTile(
                 ImageRequest.Builder(context)
                     .data(coverFile)
                     .size(280)
-                    .crossfade(true)
+                    .crossfade(false)
                     .build()
             }
             AsyncImage(
@@ -1228,7 +1228,7 @@ private fun PlaceMosaicThumbnail(
             model = ImageRequest.Builder(context)
                 .data(Uri.parse(cluster.representativeUri))
                 .size(280)
-                .crossfade(true)
+                .crossfade(false)
                 .build(),
             contentDescription = cluster.bucketName,
             contentScale = ContentScale.Crop,

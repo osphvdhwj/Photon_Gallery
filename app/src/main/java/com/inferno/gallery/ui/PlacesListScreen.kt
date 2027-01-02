@@ -876,7 +876,7 @@ private fun PlaceGridCard(
                         .data(Uri.parse(place.representativeUri))
                         .size(420)
                         .memoryCachePolicy(CachePolicy.ENABLED)
-                        .crossfade(true)
+                        .crossfade(false)
                         .build(),
                     contentDescription = place.bucketName,
                     contentScale = ContentScale.Crop,

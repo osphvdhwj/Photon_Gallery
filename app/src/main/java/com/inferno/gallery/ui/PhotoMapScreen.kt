@@ -671,7 +671,7 @@ fun PhotoMapScreen(
                                                 .data(item.resolvedUri)
                                                 .size(256)
                                                 .memoryCachePolicy(CachePolicy.ENABLED)
-                                                .crossfade(true)
+                                                .crossfade(false)
                                                 .build(),
                                             contentDescription = null,
                                             contentScale = ContentScale.Crop,
@@ -1017,7 +1017,7 @@ fun PhotoMapScreen(
                                                     .data(previewItem.resolvedUri)
                                                     .size(128)
                                                     .memoryCachePolicy(CachePolicy.ENABLED)
-                                                    .crossfade(true)
+                                                    .crossfade(false)
                                                     .build(),
                                                 contentDescription = null,
                                                 contentScale = ContentScale.Crop,

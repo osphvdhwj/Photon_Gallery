@@ -480,7 +480,7 @@ fun MainAppLayout(
     val showOnboardingFlow = (onboardingV210Completed == false && !onboardingFinishedLocally)
 
     if (showOnboardingFlow || !hasRequiredPermissions) {
-        val initialStep = if (hasRequiredPermissions && showOnboardingFlow) 1 else 0
+        val initialStep = if ((!hasRequiredPermissions && !showOnboardingFlow) || (hasRequiredPermissions && showOnboardingFlow)) 1 else 0
         PermissionOnboardingScreen(
             photosGranted = photosGranted,
             videosGranted = videosGranted,

@@ -929,7 +929,7 @@ fun PrivateSpaceScreen(
                                                         ImageRequest.Builder(context)
                                                             .data(resolvedFile)
                                                             .size(targetThumbPx)
-                                                            .crossfade(true)
+                                                            .crossfade(false)
                                                             .build()
                                                     }
                                                     AsyncImage(
@@ -1115,7 +1115,7 @@ private fun VaultMediaViewerDialog(
                         ImageRequest.Builder(context)
                             .data(file)
                             .size(96, 96)
-                            .crossfade(true)
+                            .crossfade(false)
                             .build()
                     }
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -1257,7 +1257,7 @@ private fun VaultMediaViewerDialog(
                         AsyncImage(
                             model = ImageRequest.Builder(context)
                                 .data(file)
-                                .crossfade(true)
+                                .crossfade(false)
                                 .build(),
                             contentDescription = pageItem.fileName,
                             contentScale = ContentScale.Fit,

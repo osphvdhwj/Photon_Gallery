@@ -243,7 +243,7 @@ fun MemoryReelViewer(
             ImageRequest.Builder(context)
                 .data(if (currentItem.localExists) currentItem.resolvedUri else currentItem.uri)
                 .size(160, 160)
-                .crossfade(true)
+                .crossfade(false)
                 .memoryCachePolicy(CachePolicy.ENABLED)
                 .build()
         }
@@ -269,7 +269,7 @@ fun MemoryReelViewer(
             ImageRequest.Builder(context)
                 .data(if (currentItem.localExists) currentItem.resolvedUri else currentItem.uri)
                 .size(1400, 1400)
-                .crossfade(true)
+                .crossfade(false)
                 .memoryCachePolicy(CachePolicy.ENABLED)
                 .build()
         }

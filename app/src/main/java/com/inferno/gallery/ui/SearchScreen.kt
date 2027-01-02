@@ -1613,7 +1613,7 @@ private fun PersonSearchCard(
                 val request = remember(cropFile) {
                     ImageRequest.Builder(context)
                         .data(cropFile)
-                        .crossfade(true)
+                        .crossfade(false)
                         .build()
                 }
                 AsyncImage(

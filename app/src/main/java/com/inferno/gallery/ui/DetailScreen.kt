@@ -1688,7 +1688,7 @@ fun DetailScreen(
     // Vertical drag offset (px). When the user drags the image downward at
     // 1× zoom, this translates the pager and fades the black scrim.
     val dismissOffsetY = remember { Animatable(0f) }
-    val dismissProgress = (dismissOffsetY.value.coerceAtLeast(0f) / 600f).coerceIn(0f, 1f)
+    val dismissProgress = (dismissOffsetY.value.coerceAtLeast(0f) / 400f).coerceIn(0f, 1f)
     var isPredictiveBacking by remember { mutableStateOf(false) }
     var predictiveProgress by remember { mutableFloatStateOf(0f) }
     var predictiveOffsetX by remember { mutableFloatStateOf(0f) }
@@ -1819,7 +1819,7 @@ fun DetailScreen(
                     .memoryCachePolicy(CachePolicy.ENABLED)
                     .diskCachePolicy(CachePolicy.ENABLED)
                     .placeholderMemoryCacheKey(thumbnailMemoryKey(currentItem.id, placeholderSizePx, currentItem.dateModified))
-                    .crossfade(true)
+                    .crossfade(false)
                     .build()
             }
             val centerScrimAlpha = if (isDarkTheme) 0.44f else 0.52f
@@ -1954,10 +1954,10 @@ fun DetailScreen(
                 .pointerInput(currentScale, textSelectionModeActive, isDraggingTextSelection) {
                     // Swipe down to dismiss, swipe up to inspect EXIF details (when not zoomed).
                     if (currentScale > 1.05f || textSelectionModeActive || isDraggingTextSelection) return@pointerInput
-                    val dismissThreshold = 200f
-                    val velocityThreshold = 800f
-                    val infoSwipeThreshold = 85f
-                    val infoVelocityThreshold = 650f
+                    val dismissThreshold = 120f
+                    val velocityThreshold = 500f
+                    val infoSwipeThreshold = 50f
+                    val infoVelocityThreshold = 400f
                     val velocityTracker = VelocityTracker()
                     detectVerticalDragGestures(
                         onDragStart = { offset ->
@@ -1999,7 +1999,7 @@ fun DetailScreen(
                         coroutineScope.launch {
                             val next = dismissOffsetY.value + dragAmount
                             val clamped = if (next < 0f) {
-                                (dismissOffsetY.value + dragAmount * 0.42f).coerceAtLeast(-160f)
+                                (dismissOffsetY.value + dragAmount * 0.35f).coerceAtLeast(-100f)
                             } else {
                                 next
                             }

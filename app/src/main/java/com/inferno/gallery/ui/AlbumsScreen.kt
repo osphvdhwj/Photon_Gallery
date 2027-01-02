@@ -1417,7 +1417,7 @@ private fun PinnedAlbumOverlayCard(
         ImageRequest.Builder(context)
             .data(bucket.coverUri)
             .size(if (isPortrait) 400 else 800, 600)
-            .crossfade(true)
+            .crossfade(false)
             .build()
     }
 

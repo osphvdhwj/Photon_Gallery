@@ -110,7 +110,7 @@ fun AlbumShapePickerSheet(
             .data(effectiveUri)
             .size(Size(320, 320))
             .precision(Precision.EXACT)
-            .crossfade(true)
+            .crossfade(false)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .diskCachePolicy(CachePolicy.ENABLED)
             .build()

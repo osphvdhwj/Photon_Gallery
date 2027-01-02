@@ -1121,7 +1121,7 @@ fun ExifDetailsSheet(
                                                     AsyncImage(
                                                         model = ImageRequest.Builder(context)
                                                             .data(File(cropPath))
-                                                            .crossfade(true)
+                                                            .crossfade(false)
                                                             .build(),
                                                         contentDescription = person.name ?: stringResource(R.string.person_fallback),
                                                         contentScale = ContentScale.Crop,
