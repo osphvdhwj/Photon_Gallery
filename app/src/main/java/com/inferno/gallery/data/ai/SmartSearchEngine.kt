@@ -203,7 +203,8 @@ class SmartSearchEngine(private val context: Context) {
             val expandedClean = normalizeQuery(rawClean)
             val wordCount = rawClean.split(' ').count { it.isNotBlank() }
             val isDocumentOrDigital = DOCUMENT_OR_DIGITAL_REGEX.containsMatchIn(rawClean)
-            val requestedArtworkCount = SearchQueryIntent.parse(rawClean)
+            val queryIntent = SearchQueryIntent.parse(rawClean)
+            val requestedArtworkCount = queryIntent
                 .takeIf { it.isArtworkQuery }
                 ?.requestedPersonCount
 
@@ -248,6 +249,21 @@ class SmartSearchEngine(private val context: Context) {
                 rawCandidates += WeightedPrompt("a photo of $rawClean", 1.5f)
                 rawCandidates += WeightedPrompt(rawClean, 1.1f)
                 rawCandidates += WeightedPrompt("a good photo of $rawClean", 0.8f)
+            }
+
+            // This is a soft prompt variant, never a hard filter: the gallery has no
+            // detector-backed object-count index, so uncertain counts must not hide photos.
+            if (!queryIntent.isArtworkQuery &&
+                queryIntent.requestedObjectCount != null &&
+                queryIntent.requestedObjectLabel != null
+            ) {
+                rawCandidates.add(
+                    minOf(1, rawCandidates.size),
+                    WeightedPrompt(
+                        "an image showing exactly ${queryIntent.requestedObjectCount} ${queryIntent.requestedObjectLabel}: $expandedClean",
+                        1.3f
+                    )
+                )
             }
 
             val deduped = LinkedHashMap<String, WeightedPrompt>(rawCandidates.size)
