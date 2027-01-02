@@ -342,4 +342,38 @@ class IndexingModelsTest {
             )
         )
     }
+
+    @Test
+    fun cancelledAndPausedStatesAreNotRetryableOnTheirOwn() {
+        val one = file("a.jpg")
+        val cancelled = IndexingRunState(runId = 9, status = IndexingRunStatus.CANCELLED, pendingTargets = listOf(one))
+        assertFalse(cancelled.isActive)
+        assertFalse(cancelled.canResume)
+
+        val paused = IndexingRunState(runId = 9, status = IndexingRunStatus.PAUSED, pendingTargets = listOf(one))
+        assertTrue(paused.canResume)
+
+        // A failed run keeps its pending targets so the user can retry manually.
+        val failed = IndexingRunState(
+            runId = 9,
+            status = IndexingRunStatus.FAILED,
+            pendingTargets = listOf(one),
+            failed = 1
+        )
+        assertFalse(failed.isActive)
+        assertTrue(failed.pendingTargets.isNotEmpty())
+    }
+
+    @Test
+    fun failurePlannerReturnsNothingWhenThereIsNothingToRetry() {
+        val one = file("a.jpg")
+        assertTrue(IndexingFailurePlanner.isEmpty(IndexingFailurePlanner.plan(emptyList(), listOf(one))))
+        val plan = IndexingFailurePlanner.plan(
+            listOf(IndexingFailure(target = "gone", path = null, reason = "revoked permission")),
+            emptyList()
+        )
+        assertTrue(plan.targets.isEmpty())
+        assertTrue(plan.paths.isEmpty())
+        assertTrue(IndexingFailurePlanner.isEmpty(plan))
+    }
 }

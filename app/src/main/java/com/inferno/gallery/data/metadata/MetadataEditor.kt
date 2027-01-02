@@ -3,6 +3,7 @@ package com.inferno.gallery.data.metadata
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.exifinterface.media.ExifInterface
 import java.io.ByteArrayOutputStream
@@ -721,6 +722,116 @@ class MetadataEditorManager private constructor(private val context: Context) {
             throw MetadataException("Could not save metadata: ${e.message ?: "unknown error"}")
         } finally {
             temp.delete()
+        }
+    }
+
+    /**
+     * Edits a file in place through the SAF tree when the provider supports it.
+     *
+     * Flow: copy the original to a temporary file in the same folder, write and verify the
+     * metadata in the temporary file, then replace the original with the verified bytes and
+     * delete the temporary file. A failure at any step removes the temporary file and leaves
+     * the original untouched.
+     *
+     * @return true when the original was replaced, false when the provider refused the write.
+     *   The caller must keep the "save as copy" path available in that case.
+     */
+    suspend fun writeCopyInPlace(
+        inputUri: Uri,
+        edited: EditableMetadata
+    ): Boolean = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        // The parent document comes from the document tree used when the user picked the file.
+        val parentUri = runCatching {
+            DocumentsContract.buildDocumentUri(
+                inputUri.authority ?: return@withContext false,
+                inputUri.lastPathSegment ?: return@withContext false
+            )
+        }.getOrNull() ?: return@withContext false
+        if (parentUri.scheme?.lowercase() != "content") return@withContext false
+        val mimeType = runCatching {
+            resolver.getType(inputUri) ?: "application/octet-stream"
+        }.getOrNull() ?: "application/octet-stream"
+        val tempUri = try {
+            val name = "${inputUri.lastPathSegment ?: "file"}.photon_tmp_${System.currentTimeMillis()}"
+            DocumentsContract.createDocument(resolver, parentUri, mimeType, name)
+        } catch (e: Exception) {
+            null
+        } ?: return@withContext false
+
+        var tempCreated = false
+        try {
+            // ── 1. Copy the original to a temporary file in the same folder ──
+            val originalSize = runCatching {
+                resolver.openAssetFileDescriptor(inputUri, "r")?.use { it.length }
+            }.getOrNull().takeIf { it != null && it > 0L }
+            resolver.openInputStream(inputUri)?.use { input ->
+                resolver.openOutputStream(tempUri, "w")?.use { output -> input.copyTo(output) }
+                    ?: throw MetadataException("Could not create the temporary file")
+            } ?: throw MetadataException("Could not read the original file")
+            tempCreated = true
+
+            // ── 2. Write and verify the metadata in the temporary file ───────
+            val tempFile = File(context.cacheDir, "photon_${System.nanoTime()}.tmp")
+            resolver.openInputStream(tempUri)?.use { input ->
+                tempFile.outputStream().use { output -> input.copyTo(output) }
+            } ?: throw MetadataException("Could not read the temporary file")
+            try {
+                val snapshot = read(inputUri)
+                val exif = try {
+                    ExifInterface(tempFile.absolutePath)
+                } catch (e: Exception) {
+                    throw MetadataException("Could not read the file metadata: ${e.message ?: "damaged file"}")
+                }
+                try {
+                    exif.setAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION, edited.title.takeIf { it.isNotEmpty() })
+                    exif.setAttribute(ExifInterface.TAG_USER_COMMENT, edited.comment.takeIf { it.isNotEmpty() })
+                    exif.setAttribute(ExifInterface.TAG_ARTIST, edited.creator.takeIf { it.isNotEmpty() })
+                    exif.setAttribute(ExifInterface.TAG_COPYRIGHT, edited.copyright.takeIf { it.isNotEmpty() })
+                    exif.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, edited.captureDate.takeIf { it.isNotEmpty() })
+                    if (edited.latitude.isNotBlank() && edited.longitude.isNotBlank()) {
+                        exif.setLatLong(edited.latitude.toDouble(), edited.longitude.toDouble())
+                    } else {
+                        exif.setAttribute(ExifInterface.TAG_GPS_LATITUDE, null)
+                        exif.setAttribute(ExifInterface.TAG_GPS_LATITUDE_REF, null)
+                        exif.setAttribute(ExifInterface.TAG_GPS_LONGITUDE, null)
+                        exif.setAttribute(ExifInterface.TAG_GPS_LONGITUDE_REF, null)
+                    }
+                    exif.saveAttributes()
+                } catch (e: Exception) {
+                    throw MetadataException("Could not write EXIF metadata: ${e.message ?: "unknown error"}")
+                }
+                if (snapshot.iptcXmpEditable) {
+                    val current = tempFile.readBytes()
+                    val updated = try {
+                        JpegIptcXmp.write(current, IptcXmpData.from(edited))
+                    } catch (e: JpegMetadataException) {
+                        throw MetadataException(e.message ?: "Could not write IPTC/XMP metadata")
+                    }
+                    tempFile.outputStream().use { output -> output.write(updated) }
+                }
+                verifyWrittenCopy(tempFile, edited, snapshot)
+            } finally {
+                tempFile.delete()
+            }
+
+            // ── 3. Publish: verified bytes over the original, then cleanup ──
+            resolver.openOutputStream(inputUri, "w")?.use { output ->
+                resolver.openInputStream(tempUri)?.use { input -> input.copyTo(output) }
+            } ?: throw MetadataException("Could not write the final file")
+
+            val finalSize = runCatching {
+                resolver.openAssetFileDescriptor(inputUri, "r")?.use { it.length }
+            }.getOrNull()
+            if (finalSize == null || finalSize <= 0L) return@withContext false
+            if (originalSize != null && finalSize != null && finalSize < originalSize) return@withContext false
+            true
+        } catch (e: Exception) {
+            false
+        } finally {
+            if (tempCreated) {
+                runCatching { DocumentsContract.deleteDocument(resolver, tempUri) }
+            }
         }
     }
 

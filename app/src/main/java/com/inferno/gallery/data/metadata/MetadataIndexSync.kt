@@ -129,6 +129,53 @@ object MetadataIndexSync {
         }.getOrNull()
     }
 
+    /**
+     * Updates the indexed row after a file was replaced in place (for example through a
+     * DocumentProvider "replace" request). Only the edited fields are written to the database;
+     * OCR and search data are cleared so the next index pass rebuilds them.
+     */
+    suspend fun onFileReplaced(
+        context: Context,
+        path: String,
+        edited: EditableMetadata,
+        originalSize: Long? = null
+    ): Boolean = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext
+        val file = File(path)
+        try {
+            val db = DatabaseProvider.getDatabase(appContext)
+            val row = db.mediaDao().getMediaByPath(path) ?: return@withContext false
+            val lat = edited.latitude.toDoubleOrNull()
+            val lon = edited.longitude.toDoubleOrNull()
+            val hasLocation = lat != null && lon != null
+            val editedDateSec = parseEditedDateSeconds(edited.captureDate)
+            val newDateAdded = editedDateSec ?: row.dateAdded
+            val newDateModified = file.lastModified().takeIf { it > 0L }?.div(1000L) ?: row.dateModified
+            val newSize = if (originalSize != null && originalSize > 0L) originalSize else file.length().takeIf { it > 0L } ?: row.size
+
+            db.mediaDao().updateIndexedMetadata(
+                id = row.id,
+                dateAdded = newDateAdded,
+                dateModified = newDateModified,
+                size = newSize,
+                latitude = if (hasLocation) lat else row.latitude,
+                longitude = if (hasLocation) lon else row.longitude
+            )
+
+            // Search/OCR/geocode data can be stale after a replacement. Clear it so the next
+            // indexing or scan pass rebuilds it; a new OCR result never mixes old text with new edits.
+            if (row.isIndexedOcr) {
+                db.mediaDao().resetOcrIndexStatusByIds(listOf(row.id))
+                DatabaseProvider.deleteFtsRows(db, listOf(row.id))
+            }
+            if (hasLocation) runCatching { db.placesDao().deleteGeocodedLocations(listOf(row.id)) }
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Metadata index refresh after replace failed: ${e.message}")
+            false
+        }
+    }
+
     /** Best-effort helper used by callers that already know the destination file path. */
     suspend fun onCopySavedAtPath(context: Context, path: String, edited: EditableMetadata): Boolean =
         onCopySaved(context, Uri.fromFile(File(path)), edited)

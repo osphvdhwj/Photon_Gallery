@@ -560,6 +560,8 @@ fun NavigationGraph(
                     imageUri = uri,
                     onBack = { navController.popBackStackSafely(backStackEntry) },
                     onSaved = { savedUri ->
+                        // In-place metadata edits keep the same URI, so this refreshes index, search
+                        // and the open detail view. A "save as copy" adds a new row with its own URI.
                         galleryViewModel.notifyMediaItemEdited(savedUri, isOverwrite = (savedUri == uri))
                     }
                 )

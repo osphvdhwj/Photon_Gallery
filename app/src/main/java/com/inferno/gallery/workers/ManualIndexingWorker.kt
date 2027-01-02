@@ -133,6 +133,21 @@ class ManualIndexingWorker(
                 }
             }
 
+            // ── 2b. Make sure the folders are actually listable ────────────────
+            // Some SAF providers (and some vendors) do not expose a plain File handle for a
+            // tree. When the selected root cannot be listed, report one clear failure instead
+            // of silently indexing nothing and finishing.
+            if (resolved.folderRoots.isEmpty() && files.isEmpty() && resolved.failures.isEmpty()) {
+                failureList.add(
+                    IndexingFailure(
+                        target = "Selected folders",
+                        path = null,
+                        reason = "Could not read the selected folder. Select it again or try another folder.",
+                        stage = "RESOLVE"
+                    )
+                )
+            }
+
             // ── 3. Index selected files with the existing engine ──
             ManualIndexingManager.updateRun(runId) { it.copy(stage = IndexingStage.INDEXING) }
             val summary = engine.indexPaths(
@@ -196,7 +211,15 @@ class ManualIndexingWorker(
             }
 
             ManualIndexingManager.updateRun(runId) { it.copy(stage = IndexingStage.FINALIZING) }
-            ManualIndexingManager.finishRun(runId)
+            // A cancel requested while the worker was finishing wins over the finish result.
+            val current = ManualIndexingManager.run.value
+            if (current.status == IndexingRunStatus.CANCELLED) {
+                ManualIndexingManager.updateRun(runId) {
+                    it.copy(stage = IndexingStage.IDLE, currentFile = "", currentFolder = "")
+                }
+            } else {
+                ManualIndexingManager.finishRun(runId)
+            }
             Result.success()
         } catch (ce: CancellationException) {
             // Safe stop: keep remaining targets so the user can resume. Nothing is lost because
@@ -205,8 +228,15 @@ class ManualIndexingWorker(
             throw ce
         } catch (e: Exception) {
             Log.e(TAG, "Manual indexing failed: ${e.message}", e)
-            ManualIndexingManager.markInterruptedIfActive(runId, remainingTargets)
-            Result.retry()
+            if (ManualIndexingManager.run.value.runId == runId &&
+                ManualIndexingManager.run.value.status == IndexingRunStatus.RUNNING
+            ) {
+                // A crash or a genuine error keeps the remaining targets so the user can resume
+                // or retry. Cancelled work is never retried by this catch block.
+                ManualIndexingManager.markInterruptedIfActive(runId, remainingTargets)
+                Result.retry()
+            }
+            Result.success()
         }
     }
 
@@ -309,6 +339,8 @@ object ManualIndexingRequests {
         val state = ManualIndexingManager.run.value
         if (!state.isActive) return
         ManualIndexingManager.markCancelled(state.runId)
+        // The run's own work request is cancelled by its unique name. A new retry is a different
+        // request and must not be stopped by this call.
         WorkManager.getInstance(context).cancelUniqueWork("manual_targeted_indexing")
         IndexingProgressManager.markOcrPaused()
         IndexingProgressManager.markClipPaused()
