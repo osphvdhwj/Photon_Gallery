@@ -719,7 +719,8 @@ private fun CollectionsSegmentedUtilityGrid(
     modifier: Modifier = Modifier
 ) {
     val isExpanded = com.inferno.gallery.ui.utils.rememberScreenWidthDp() >= 840
-    val rows = items.chunked(if (isExpanded) 4 else 2)
+    val columnCount = if (isExpanded) 4 else 2
+    val rows = items.chunked(columnCount)
     val iconShape = if (accentIcons) RoundedCornerShape(12.dp) else ShapeFull
     val iconContainer = if (accentIcons) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
     val iconTint = if (accentIcons) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
@@ -736,14 +737,16 @@ private fun CollectionsSegmentedUtilityGrid(
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 rowItems.forEachIndexed { colIndex, item ->
-                    val flatIndex = rowIndex * 2 + colIndex
+                    val flatIndex = rowIndex * columnCount + colIndex
+                    val isFirstColumn = colIndex == 0
+                    val isLastColumnInRow = colIndex == rowItems.lastIndex
                     val outerRadius = 22.dp
                     val innerRadius = 8.dp
                     val tileShape = RoundedCornerShape(
-                        topStart = if (isFirstRow && colIndex == 0) outerRadius else innerRadius,
-                        topEnd = if (isFirstRow && colIndex == 1) outerRadius else innerRadius,
-                        bottomStart = if (isLastRow && colIndex == 0) outerRadius else innerRadius,
-                        bottomEnd = if (isLastRow && colIndex == 1) outerRadius else innerRadius
+                        topStart = if (isFirstRow && isFirstColumn) outerRadius else innerRadius,
+                        topEnd = if (isFirstRow && isLastColumnInRow) outerRadius else innerRadius,
+                        bottomStart = if (isLastRow && isFirstColumn) outerRadius else innerRadius,
+                        bottomEnd = if (isLastRow && isLastColumnInRow) outerRadius else innerRadius
                     )
                     val tileInteraction = remember { MutableInteractionSource() }
                     Surface(
@@ -814,7 +817,7 @@ private fun CollectionsSegmentedUtilityGrid(
                         }
                     }
                 }
-                if (rowItems.size < 2) {
+                repeat(columnCount - rowItems.size) {
                     Spacer(modifier = Modifier.weight(1f))
                 }
             }
