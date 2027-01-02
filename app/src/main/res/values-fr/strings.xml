@@ -793,4 +793,7 @@ Vous ne pourrez plus détecter de nouveaux visages sans le retélécharger. Les 
     <string name="metadata_batch_preview_fields">Champs : %1$s</string>
     <string name="metadata_batch_confirm_note">Les originaux ne sont jamais modifiés. Vous choisissez ensuite un dossier de destination.</string>
     <string name="metadata_batch_choose_folder">Choisir un dossier</string>
+    <string name="album_display_apply_to_all">Appliquer à tous</string>
+    <string name="album_display_apply_to_all_summary">Utiliser cette vue et ce tri pour tous les albums.</string>
+    <string name="album_display_exclude_from_apply_to_all">Garder cet album séparément</string>
 </resources>
