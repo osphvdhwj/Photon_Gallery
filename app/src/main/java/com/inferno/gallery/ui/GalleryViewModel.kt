@@ -3305,8 +3305,10 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 }
                 database.mediaDao().insertPhotoSpheres(updates)
                 Log.d("GalleryViewModel", "Classified ${updates.size} photo sphere candidates")
-            } catch (e: Exception) {
-                Log.e("GalleryViewModel", "Failed to scan photo spheres: ${e.message}")
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e("GalleryViewModel", "Failed to scan photo spheres", error)
             }
         }
     }
