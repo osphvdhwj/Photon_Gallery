@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.room.withTransaction
 import com.inferno.gallery.data.ai.FaceRecognitionEngine
 import com.inferno.gallery.data.ai.SmartSearchEngine
 import com.inferno.gallery.data.db.CoreMediaEntity
@@ -530,19 +531,29 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
                 }
 
                 val uniqueToDelete = toDelete.distinct()
-                if (uniqueToDelete.isNotEmpty() && toInsert.isNotEmpty()) {
-                    migrateMovedMediaMetadata(uniqueToDelete, toInsert)
-                }
-                if (uniqueToDelete.isNotEmpty()) {
-                    Log.d(TAG, "Deleting ${uniqueToDelete.size} items from Room SSOT.")
-                    database.mediaDao().deleteByIdsChunked(uniqueToDelete)
-                    TrashRetentionTracker.removeTrashed(appContext, uniqueToDelete)
-                }
-
                 if (toInsert.isNotEmpty()) {
                     Log.d(TAG, "Inserting/Updating ${toInsert.size} items in Room SSOT.")
                     dropStaleScanResults(edited)
-                    database.mediaDao().insertAllChunked(toInsert)
+                }
+                // New MediaStore IDs are FK parents of faces and scan status. Insert/upsert
+                // replacement rows before migrating child records, then remove old parents.
+                // Keep the ID migration, deletion and final metadata upsert atomic so a failed
+                // migration cannot leave a half-reconciled gallery.
+                database.withTransaction {
+                    if (uniqueToDelete.isNotEmpty() && toInsert.isNotEmpty()) {
+                        database.mediaDao().insertAllChunked(toInsert)
+                        migrateMovedMediaMetadata(uniqueToDelete, toInsert)
+                    }
+                    if (uniqueToDelete.isNotEmpty()) {
+                        Log.d(TAG, "Deleting ${uniqueToDelete.size} items from Room SSOT.")
+                        database.mediaDao().deleteByIdsChunked(uniqueToDelete)
+                    }
+                    if (toInsert.isNotEmpty()) {
+                        database.mediaDao().insertAllChunked(toInsert)
+                    }
+                }
+                if (uniqueToDelete.isNotEmpty()) {
+                    TrashRetentionTracker.removeTrashed(appContext, uniqueToDelete)
                 }
 
                 scheduleIndexing(newPhotosCount + edited.size)
@@ -571,8 +582,9 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
     }
 
     /**
-     * Preserves People face links, scan status, and indexing flags when Android assigns a new
-     * MediaStore ID to a moved/renamed file before the old core_media row is deleted.
+     * Preserves People face links and reusable metadata when Android assigns a new MediaStore
+     * ID to a moved/renamed file. Completed face status is kept only for unchanged content;
+     * OCR is re-indexed because its cache tables are keyed by the old media ID.
      */
     private suspend fun migrateMovedMediaMetadata(
         oldIds: List<Long>,
@@ -594,15 +606,23 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
             val oldEntity = oldByPath[normPath] ?: continue
             if (oldEntity.id == newEntity.id) continue
 
+            val sameVersion = oldEntity.isSameVersion(newEntity.dateModified, newEntity.size)
+            // Keep user-assigned face/person links across a move. Only carry the completed
+            // scan status when the bytes are unchanged; otherwise the face worker must rescan
+            // the retained boxes and refresh their geometry for the new content.
             faceDao.reassignFacesMediaId(oldEntity.id, newEntity.id)
-            faceDao.reassignFaceStatusMediaId(oldEntity.id, newEntity.id)
+            if (sameVersion) {
+                faceDao.reassignFaceStatusMediaId(oldEntity.id, newEntity.id)
+            }
             upserts[i] = newEntity.copy(
-                isIndexedOcr = newEntity.isIndexedOcr || oldEntity.isIndexedOcr,
-                isIndexedFaces = newEntity.isIndexedFaces || oldEntity.isIndexedFaces,
-                pHash = newEntity.pHash ?: oldEntity.pHash,
-                latitude = newEntity.latitude ?: oldEntity.latitude,
-                longitude = newEntity.longitude ?: oldEntity.longitude,
-                fileHash = newEntity.fileHash ?: oldEntity.fileHash
+                // OCR cache tables are keyed by media ID and are removed with the old
+                // row, so never carry the completion flag across an ID migration.
+                isIndexedOcr = false,
+                isIndexedFaces = sameVersion && (newEntity.isIndexedFaces || oldEntity.isIndexedFaces),
+                pHash = if (sameVersion) newEntity.pHash ?: oldEntity.pHash else newEntity.pHash,
+                latitude = if (sameVersion) newEntity.latitude ?: oldEntity.latitude else newEntity.latitude,
+                longitude = if (sameVersion) newEntity.longitude ?: oldEntity.longitude else newEntity.longitude,
+                fileHash = if (sameVersion) newEntity.fileHash ?: oldEntity.fileHash else newEntity.fileHash
             )
         }
     }
@@ -620,7 +640,7 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
         // Count unindexed items only when this feature would actually use the count
         if (autoIndexSmartEnabled && newPhotosCount > 0 && smartReady) {
             val indexRequest = com.inferno.gallery.workers.utils.AiWorkerCoordinator
-                .buildBackgroundAiWorkRequest<SmartSearchIndexWorker>(aiSchedule)
+                .buildBackgroundAiWorkRequest<SmartSearchIndexWorker>(aiSchedule, minimumInitialDelayMs = 20_000L)
             WorkManager.getInstance(appContext).enqueueUniqueWork(
                 "SmartSearchIndexWorker",
                 ExistingWorkPolicy.KEEP,
@@ -635,7 +655,7 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
             com.inferno.gallery.data.ai.AiIndexingSupport.getEligibleUnindexedFaceCount(database, aiConfig, galleryExcluded) > 0
         ) {
             val faceIndexRequest = com.inferno.gallery.workers.utils.AiWorkerCoordinator
-                .buildBackgroundAiWorkRequest<FaceIndexWorker>(aiSchedule)
+                .buildBackgroundAiWorkRequest<FaceIndexWorker>(aiSchedule, minimumInitialDelayMs = 20_000L)
             WorkManager.getInstance(appContext).enqueueUniqueWork(
                 "FaceIndexWorker",
                 ExistingWorkPolicy.KEEP,
@@ -649,7 +669,7 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
             com.inferno.gallery.data.ai.AiIndexingSupport.getEligibleUnindexedOcrCount(database, aiConfig, galleryExcluded) > 0
         ) {
             val ocrIndexRequest = com.inferno.gallery.workers.utils.AiWorkerCoordinator
-                .buildBackgroundAiWorkRequest<OcrIndexWorker>(aiSchedule)
+                .buildBackgroundAiWorkRequest<OcrIndexWorker>(aiSchedule, minimumInitialDelayMs = 20_000L)
             WorkManager.getInstance(appContext).enqueueUniqueWork(
                 "OcrIndexWorker",
                 ExistingWorkPolicy.KEEP,
@@ -747,7 +767,14 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
             currentCoroutineContext().ensureActive()
             if (root.isBlank()) continue
             val prefix = if (root.endsWith("/")) root else "$root/"
-            val candidates = runCatching { database.mediaDao().getMediaByPathPrefix(prefix) }.getOrDefault(emptyList())
+            val candidates = try {
+                database.mediaDao().getMediaByPathPrefix(prefix)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Unable to inspect indexed files under $root", error)
+                emptyList()
+            }
             val deletedIds = candidates
                 .filter { it.bucketName != "Trash" && it.filePath.isNotBlank() && !File(it.filePath).exists() }
                 .map { it.id }
@@ -865,24 +892,34 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
             mimeType = mimeType,
             isVideo = isVideo,
             durationMs = row.durationMs,
-            isIndexedOcr = existing?.isIndexedOcr == true && !versionChanged,
+            // OCR layouts, FTS text and document classifications are keyed by the
+            // old MediaStore ID and are not migrated below. Re-run OCR for a replacement ID.
+            isIndexedOcr = existing?.isIndexedOcr == true && !versionChanged && existing.id == row.id,
             isIndexedFaces = existing?.isIndexedFaces == true && !versionChanged,
             pHash = existing?.pHash?.takeIf { !versionChanged },
-            // Fast profile does not read EXIF GPS. Keep existing coordinates instead of erasing them.
-            latitude = if (readExifMetadata) latitude else existing?.latitude,
-            longitude = if (readExifMetadata) longitude else existing?.longitude,
+            // Fast profile may reuse GPS only when the file version is unchanged.
+            latitude = if (readExifMetadata) latitude else existing?.latitude?.takeIf { !versionChanged },
+            longitude = if (readExifMetadata) longitude else existing?.longitude?.takeIf { !versionChanged },
             fileHash = existing?.fileHash?.takeIf { !versionChanged },
             trashedAt = existing?.trashedAt ?: 0L
         )
         if (existing != null && existing.id != row.id) {
-            runCatching { database.faceDao().reassignFacesMediaId(existing.id, row.id) }
-            runCatching { database.faceDao().reassignFaceStatusMediaId(existing.id, row.id) }
-            database.mediaDao().deleteByIdsChunked(listOf(existing.id))
+            // Insert the new parent row before moving FK-backed face/status rows. The old
+            // ordering attempted the child updates first, which violates the core_media
+            // foreign key; the swallowed failure then let deleting the old row cascade-delete
+            // the user's face assignments. Keep the whole ID migration atomic.
+            database.withTransaction {
+                database.mediaDao().insert(entity)
+                database.faceDao().reassignFacesMediaId(existing.id, row.id)
+                database.faceDao().reassignFaceStatusMediaId(existing.id, row.id)
+                database.mediaDao().deleteByIds(listOf(existing.id))
+            }
+        } else {
+            database.mediaDao().insert(entity)
         }
         if (versionChanged) {
-            dropStaleScanResults(listOf(existing!!.id, row.id).distinct())
+            dropStaleScanResults(listOfNotNull(existing?.id, row.id).distinct())
         }
-        database.mediaDao().insert(entity)
         return TargetedPathOutcome(
             path = path,
             status = if (action == com.inferno.gallery.data.indexing.TargetedIndexAction.INSERT) {
@@ -899,7 +936,9 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
                 MediaScannerConnection.scanFile(appContext, arrayOf(path), null) { _, uri ->
                     if (continuation.isActive) continuation.resume(uri?.toString())
                 }
-            } catch (e: Exception) {
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
                 if (continuation.isActive) continuation.resume(null)
             }
         }

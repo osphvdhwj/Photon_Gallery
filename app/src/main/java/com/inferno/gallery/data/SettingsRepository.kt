@@ -26,6 +26,28 @@ enum class DockPosition { BOTTOM_LEFT, BOTTOM_CENTER, BOTTOM_RIGHT }
 enum class PillLabelMode { ICONS_ONLY, ACTIVE_LABEL, ALL_LABELS }
 enum class TimelineLayoutMode { STANDARD_GRID, EDITORIAL_MOSAIC }
 enum class AlbumLayoutMode { GRID, LIST }
+
+data class AlbumDetailDisplayOverride(
+    val viewMode: String,
+    val sortOrder: String
+)
+
+data class AlbumDetailDisplayPreferences(
+    val applyToAll: Boolean = false,
+    val defaultViewMode: String = "Grouped",
+    val defaultSortOrder: String = "NewToOld",
+    val overrides: Map<String, AlbumDetailDisplayOverride> = emptyMap(),
+    val excludedAlbums: Set<String> = emptySet()
+) {
+    fun resolveViewMode(albumName: String): String =
+        if (applyToAll && albumName !in excludedAlbums) defaultViewMode
+        else overrides[albumName]?.viewMode ?: defaultViewMode
+
+    fun resolveSortOrder(albumName: String): String =
+        if (applyToAll && albumName !in excludedAlbums) defaultSortOrder
+        else overrides[albumName]?.sortOrder ?: defaultSortOrder
+}
+
 enum class AiIndexingSchedule { ANYTIME, CHARGING_ONLY, AT_NIGHT }
 enum class MemoriesCarouselStyle(val id: String) {
     STORIES("stories"),
@@ -95,6 +117,11 @@ class SettingsRepository private constructor(private val context: Context) {
         val SORT_ORDER = stringPreferencesKey("sort_order")
         val ALBUM_SORT_ORDER = stringPreferencesKey("album_sort_order")
         val ALBUM_LAYOUT_MODE = stringPreferencesKey("album_layout_mode")
+        val ALBUM_DETAIL_APPLY_TO_ALL = booleanPreferencesKey("album_detail_apply_to_all")
+        val ALBUM_DETAIL_DEFAULT_VIEW_MODE = stringPreferencesKey("album_detail_default_view_mode")
+        val ALBUM_DETAIL_DEFAULT_SORT_ORDER = stringPreferencesKey("album_detail_default_sort_order")
+        val ALBUM_DETAIL_OVERRIDES = stringPreferencesKey("album_detail_overrides")
+        val ALBUM_DETAIL_EXCLUDED = stringSetPreferencesKey("album_detail_excluded")
         val PINNED_ALBUMS_STYLE = stringPreferencesKey("pinned_albums_style")
         val DOCK_STYLE = stringPreferencesKey("dock_style")
         val DOCK_POSITION = stringPreferencesKey("dock_position")
@@ -448,6 +475,34 @@ class SettingsRepository private constructor(private val context: Context) {
                 AlbumLayoutMode.LIST.name -> AlbumLayoutMode.LIST
                 else -> AlbumLayoutMode.GRID
             }
+        }
+
+    val albumDetailDisplayPreferencesFlow: Flow<AlbumDetailDisplayPreferences> =
+        context.dataStore.data.map { preferences ->
+            val overridesJson = runCatching {
+                JSONObject(preferences[ALBUM_DETAIL_OVERRIDES] ?: "{}")
+            }.getOrDefault(JSONObject())
+            val overrides = buildMap {
+                val keys = overridesJson.keys()
+                while (keys.hasNext()) {
+                    val album = keys.next()
+                    val value = overridesJson.optJSONObject(album) ?: continue
+                    put(
+                        album,
+                        AlbumDetailDisplayOverride(
+                            viewMode = value.optString("viewMode", "Grouped"),
+                            sortOrder = value.optString("sortOrder", "NewToOld")
+                        )
+                    )
+                }
+            }
+            AlbumDetailDisplayPreferences(
+                applyToAll = preferences[ALBUM_DETAIL_APPLY_TO_ALL] ?: false,
+                defaultViewMode = preferences[ALBUM_DETAIL_DEFAULT_VIEW_MODE] ?: "Grouped",
+                defaultSortOrder = preferences[ALBUM_DETAIL_DEFAULT_SORT_ORDER] ?: "NewToOld",
+                overrides = overrides,
+                excludedAlbums = preferences[ALBUM_DETAIL_EXCLUDED] ?: emptySet()
+            )
         }
 
     val dockStyleFlow: Flow<String> = context.dataStore.data
@@ -1031,6 +1086,88 @@ class SettingsRepository private constructor(private val context: Context) {
     suspend fun updateAlbumLayoutMode(mode: AlbumLayoutMode) {
         context.dataStore.edit { preferences ->
             preferences[ALBUM_LAYOUT_MODE] = mode.name
+        }
+    }
+
+    private fun readAlbumDetailOverrides(raw: String?): JSONObject =
+        runCatching { JSONObject(raw ?: "{}") }.getOrDefault(JSONObject())
+
+    private fun writeAlbumDetailOverride(
+        json: JSONObject,
+        albumName: String,
+        viewMode: String,
+        sortOrder: String
+    ) {
+        json.put(
+            albumName,
+            JSONObject()
+                .put("viewMode", viewMode)
+                .put("sortOrder", sortOrder)
+        )
+    }
+
+    suspend fun updateAlbumDetailDisplay(
+        albumName: String,
+        viewMode: String,
+        sortOrder: String
+    ) {
+        if (albumName.isBlank()) return
+        context.dataStore.edit { preferences ->
+            val applyToAll = preferences[ALBUM_DETAIL_APPLY_TO_ALL] ?: false
+            val excluded = preferences[ALBUM_DETAIL_EXCLUDED] ?: emptySet()
+            if (applyToAll && albumName !in excluded) {
+                preferences[ALBUM_DETAIL_DEFAULT_VIEW_MODE] = viewMode
+                preferences[ALBUM_DETAIL_DEFAULT_SORT_ORDER] = sortOrder
+            } else {
+                val overrides = readAlbumDetailOverrides(preferences[ALBUM_DETAIL_OVERRIDES])
+                writeAlbumDetailOverride(overrides, albumName, viewMode, sortOrder)
+                preferences[ALBUM_DETAIL_OVERRIDES] = overrides.toString()
+            }
+        }
+    }
+
+    suspend fun setAlbumDetailApplyToAll(
+        enabled: Boolean,
+        currentAlbum: String,
+        currentViewMode: String,
+        currentSortOrder: String
+    ) {
+        if (currentAlbum.isBlank()) return
+        context.dataStore.edit { preferences ->
+            preferences[ALBUM_DETAIL_APPLY_TO_ALL] = enabled
+            preferences[ALBUM_DETAIL_DEFAULT_VIEW_MODE] = currentViewMode
+            preferences[ALBUM_DETAIL_DEFAULT_SORT_ORDER] = currentSortOrder
+            val overrides = readAlbumDetailOverrides(preferences[ALBUM_DETAIL_OVERRIDES])
+            if (enabled) {
+                val excluded = preferences[ALBUM_DETAIL_EXCLUDED] ?: emptySet()
+                val iterator = overrides.keys().asSequence().toList()
+                iterator.filter { it !in excluded }.forEach { key -> overrides.remove(key) }
+            } else {
+                writeAlbumDetailOverride(overrides, currentAlbum, currentViewMode, currentSortOrder)
+            }
+            preferences[ALBUM_DETAIL_OVERRIDES] = overrides.toString()
+        }
+    }
+
+    suspend fun setAlbumDetailExcluded(
+        albumName: String,
+        excluded: Boolean,
+        currentViewMode: String,
+        currentSortOrder: String
+    ) {
+        if (albumName.isBlank()) return
+        context.dataStore.edit { preferences ->
+            val excludedAlbums = (preferences[ALBUM_DETAIL_EXCLUDED] ?: emptySet()).toMutableSet()
+            val overrides = readAlbumDetailOverrides(preferences[ALBUM_DETAIL_OVERRIDES])
+            if (excluded) {
+                excludedAlbums.add(albumName)
+                writeAlbumDetailOverride(overrides, albumName, currentViewMode, currentSortOrder)
+            } else {
+                excludedAlbums.remove(albumName)
+                overrides.remove(albumName)
+            }
+            preferences[ALBUM_DETAIL_EXCLUDED] = excludedAlbums
+            preferences[ALBUM_DETAIL_OVERRIDES] = overrides.toString()
         }
     }
 

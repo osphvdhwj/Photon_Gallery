@@ -793,4 +793,7 @@ Neue Gesichter können erst nach erneutem Download erkannt werden. Vorhandene Pe
     <string name="metadata_batch_preview_fields">Felder: %1$s</string>
     <string name="metadata_batch_confirm_note">Originale werden nie verändert. Als Nächstes wählst du einen Zielordner.</string>
     <string name="metadata_batch_choose_folder">Ordner wählen</string>
+    <string name="album_display_apply_to_all">Auf alle anwenden</string>
+    <string name="album_display_apply_to_all_summary">Diese Ansicht und Sortierung für alle Alben verwenden.</string>
+    <string name="album_display_exclude_from_apply_to_all">Dieses Album separat halten</string>
 </resources>

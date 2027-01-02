@@ -34,7 +34,12 @@ class AutoBackupWorker(
             val categories = repo.backupCategoriesFlow.first()
                 .mapNotNull { BackupCategory.fromId(it) }
                 .toSet()
-                .ifEmpty { BackupCategory.ALL }
+            if (categories.isEmpty()) {
+                if (repo.backupNotificationsEnabledFlow.first()) {
+                    AutoBackupNotifications.notify(applicationContext, success = false, error = "No backup categories selected")
+                }
+                return Result.failure()
+            }
             val file = manager.createInternalBackup(categories)
             val keepLatest = repo.backupKeepLatestFlow.first()
             val maxAgeDays = repo.backupMaxAgeDaysFlow.first()

@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.asPaddingValues
@@ -49,6 +50,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 
 import androidx.compose.animation.AnimatedVisibility
@@ -92,6 +94,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.core.animate
 import kotlinx.coroutines.Job
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -242,6 +245,21 @@ fun MainAppLayout(
 
     val rawAlbumName = navBackStackEntry?.arguments?.getString("bucketName")
     val albumNameArg = remember(rawAlbumName) { rawAlbumName?.let { try { android.net.Uri.decode(it) } catch (e: Exception) { it } } }
+    val albumDetailDisplayPreferences by viewModel.albumDetailDisplayPreferences.collectAsState()
+    val albumDetailViewMode = remember(albumNameArg, albumDetailDisplayPreferences, viewMode) {
+        albumNameArg?.let { name ->
+            runCatching {
+                ViewMode.valueOf(albumDetailDisplayPreferences.resolveViewMode(name))
+            }.getOrDefault(viewMode)
+        } ?: viewMode
+    }
+    val albumDetailSortOrder = remember(albumNameArg, albumDetailDisplayPreferences, sortOrder) {
+        albumNameArg?.let { name ->
+            runCatching {
+                SortOrder.valueOf(albumDetailDisplayPreferences.resolveSortOrder(name))
+            }.getOrDefault(sortOrder)
+        } ?: sortOrder
+    }
     var showAlbumOptionsMenu by remember { mutableStateOf(false) }
     var showRenameAlbumDialog by remember { mutableStateOf(false) }
     var showFilterAlbumSheet by remember { mutableStateOf(false) }
@@ -480,6 +498,8 @@ fun MainAppLayout(
     val showOnboardingFlow = (onboardingV210Completed == false && !onboardingFinishedLocally)
 
     if (showOnboardingFlow || !hasRequiredPermissions) {
+        // Keep the welcome step for first-run users; returning users who revoked media access
+        // go directly to the required Library Access step.
         val initialStep = if ((!hasRequiredPermissions && !showOnboardingFlow) || (hasRequiredPermissions && showOnboardingFlow)) 1 else 0
         PermissionOnboardingScreen(
             photosGranted = photosGranted,
@@ -538,8 +558,17 @@ fun MainAppLayout(
         return
     }
 
-    val isHomeScreen = currentRoute == "photos" || currentRoute == null
-    val isCollapsibleTopBarActive = isHomeScreen && !isSelectionMode
+    // Keep the shared gallery toolbar collapsible on every scrollable library destination,
+    // not only Photos. Selection mode intentionally pins the contextual action bar.
+    val isCollapsibleTopBarActive = !isSelectionMode && (
+        currentRoute == "photos" ||
+            currentRoute == "videos" ||
+            currentRoute == "albums" ||
+            currentRoute == "collections" ||
+            currentRoute == "search" ||
+            currentRoute == "album/{bucketName}" ||
+            currentRoute == null
+        )
 
     var topBarOffsetY by remember { mutableFloatStateOf(0f) }
     var topBarHeightPx by remember { mutableFloatStateOf(0f) }
@@ -553,19 +582,15 @@ fun MainAppLayout(
 
                 val delta = available.y
 
-                // Only cancel animation and track offset when the user is actively dragging
-                if (source == NestedScrollSource.UserInput) {
+                // Collapse in parallel with the content scroll. Consuming this delta here
+                // made the toolbar move away first while the photo grid stayed stationary.
+                // Let the child list receive the full gesture so its first rows move with the
+                // toolbar instead of waiting for the toolbar to finish hiding.
+                if (source == NestedScrollSource.UserInput && delta < 0f) {
                     topBarAnimationJob?.cancel()
                     topBarAnimationJob = null
                     lastScrollDelta = delta
-
-                    val prevOffset = topBarOffsetY
-                    val newOffset = (prevOffset + delta).coerceIn(-topBarHeightPx, 0f)
-                    topBarOffsetY = newOffset
-
-                    // Consume the delta used to collapse or expand the top bar
-                    val consumedY = newOffset - prevOffset
-                    return Offset(0f, consumedY)
+                    topBarOffsetY = (topBarOffsetY + delta).coerceIn(-topBarHeightPx, 0f)
                 }
 
                 return Offset.Zero
@@ -667,23 +692,52 @@ fun MainAppLayout(
                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                     label = "topBarColor"
                 )
-                Column(
+                // Shrink the Scaffold app-bar slot as the toolbar scrolls away. The
+                // content viewport then follows it upward instead of leaving an empty strip.
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .graphicsLayer {
-                            translationY = if (isCollapsibleTopBarActive) topBarOffsetY else 0f
-                            alpha = if (isCollapsibleTopBarActive && topBarHeightPx > 0f) {
-                                (1f + topBarOffsetY / (topBarHeightPx * 0.7f)).coerceIn(0f, 1f)
-                            } else 1f
-                        }
-                        .background(topBarColor)
-                        .statusBarsPadding()
-                        .onGloballyPositioned { coords ->
-                            if (coords.size.height > 0) {
-                                topBarHeightPx = coords.size.height.toFloat()
+                        .then(
+                            if (topBarHeightPx > 0f && isCollapsibleTopBarActive) {
+                                Modifier.height(
+                                    with(androidx.compose.ui.platform.LocalDensity.current) {
+                                        (topBarHeightPx + topBarOffsetY).coerceAtLeast(0f).toDp()
+                                    }
+                                )
+                            } else {
+                                Modifier.wrapContentHeight()
                             }
-                        }
+                        )
+                        .clipToBounds()
                 ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (topBarHeightPx > 0f) {
+                                    Modifier.requiredHeight(
+                                        with(androidx.compose.ui.platform.LocalDensity.current) {
+                                            topBarHeightPx.toDp()
+                                        }
+                                    )
+                                } else {
+                                    Modifier.wrapContentHeight()
+                                }
+                            )
+                            .graphicsLayer {
+                                translationY = if (isCollapsibleTopBarActive) topBarOffsetY else 0f
+                                alpha = if (isCollapsibleTopBarActive && topBarHeightPx > 0f) {
+                                    (1f + topBarOffsetY / topBarHeightPx).coerceIn(0f, 1f)
+                                } else 1f
+                            }
+                            .background(topBarColor)
+                            .statusBarsPadding()
+                            .onGloballyPositioned { coords ->
+                                if (coords.size.height > 0) {
+                                    topBarHeightPx = coords.size.height.toFloat()
+                                }
+                            }
+                    ) {
                     if (isSelectionMode) {
                         Surface(
                             color = topBarColor,
@@ -1046,6 +1100,7 @@ fun MainAppLayout(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
@@ -3256,18 +3311,58 @@ fun MainAppLayout(
     }
 
     if (showDisplaySortSheet) {
+        val isAlbumDetailForSheet = isAlbumScreen && !albumNameArg.isNullOrBlank()
         DisplayAndSortBottomSheet(
             isAlbumsScreen = (currentRoute == "albums" || currentRoute == "all_albums" || currentRoute == "pinned_albums"),
-            viewMode = viewMode,
-            onViewModeChange = { viewModel.setViewMode(it) },
+            viewMode = if (isAlbumDetailForSheet) albumDetailViewMode else viewMode,
+            onViewModeChange = { selected ->
+                if (isAlbumDetailForSheet) {
+                    albumNameArg?.let {
+                        viewModel.setAlbumDetailDisplay(it, selected, albumDetailSortOrder)
+                    }
+                } else {
+                    viewModel.setViewMode(selected)
+                }
+            },
             groupBy = timelineGroupBy,
             onGroupByChange = { viewModel.setTimelineGroupBy(it) },
             albumLayoutMode = albumLayoutMode,
             onAlbumLayoutModeChange = { viewModel.setAlbumLayoutMode(it) },
-            sortOrder = sortOrder,
-            onSortOrderChange = { viewModel.setSortOrder(it) },
+            sortOrder = if (isAlbumDetailForSheet) albumDetailSortOrder else sortOrder,
+            onSortOrderChange = { selected ->
+                if (isAlbumDetailForSheet) {
+                    albumNameArg?.let {
+                        viewModel.setAlbumDetailDisplay(it, albumDetailViewMode, selected)
+                    }
+                } else {
+                    viewModel.setSortOrder(selected)
+                }
+            },
             albumSortOrder = albumSortOrder,
             onAlbumSortOrderChange = { viewModel.setAlbumSortOrder(it) },
+            isAlbumDetailScreen = isAlbumDetailForSheet,
+            applyToAllAlbums = albumDetailDisplayPreferences.applyToAll,
+            excludeFromApplyToAll = albumNameArg?.let { it in albumDetailDisplayPreferences.excludedAlbums } == true,
+            onApplyToAllAlbumsChange = { enabled ->
+                albumNameArg?.let {
+                    viewModel.setAlbumDetailApplyToAll(
+                        enabled,
+                        it,
+                        albumDetailViewMode,
+                        albumDetailSortOrder
+                    )
+                }
+            },
+            onExcludeFromApplyToAllChange = { excluded ->
+                albumNameArg?.let {
+                    viewModel.setAlbumDetailExcluded(
+                        it,
+                        excluded,
+                        albumDetailViewMode,
+                        albumDetailSortOrder
+                    )
+                }
+            },
             onDismissRequest = { showDisplaySortSheet = false }
         )
     }

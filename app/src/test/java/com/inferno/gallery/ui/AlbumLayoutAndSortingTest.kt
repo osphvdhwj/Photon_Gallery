@@ -2,6 +2,8 @@ package com.inferno.gallery.ui
 
 import android.net.FakeUri
 import com.inferno.gallery.data.AlbumLayoutMode
+import com.inferno.gallery.data.AlbumDetailDisplayOverride
+import com.inferno.gallery.data.AlbumDetailDisplayPreferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,6 +19,59 @@ class AlbumLayoutAndSortingTest {
             maxDate = maxDate,
             defaultCoverUri = FakeUri()
         )
+    }
+
+    @Test
+    fun albumDisplayApplyToAllUsesSharedDefaultsForNonExcludedAlbums() {
+        val preferences = AlbumDetailDisplayPreferences(
+            applyToAll = true,
+            defaultViewMode = "Immersive",
+            defaultSortOrder = "DateModifiedNewToOld",
+            overrides = mapOf(
+                "Camera" to AlbumDetailDisplayOverride("Grouped", "OldToNew")
+            ),
+            excludedAlbums = emptySet()
+        )
+
+        assertEquals("Immersive", preferences.resolveViewMode("Camera"))
+        assertEquals("DateModifiedNewToOld", preferences.resolveSortOrder("Camera"))
+        assertEquals("Immersive", preferences.resolveViewMode("Trips"))
+        assertEquals("DateModifiedNewToOld", preferences.resolveSortOrder("Trips"))
+    }
+
+    @Test
+    fun excludedAlbumKeepsItsOwnDisplayAndSortPreferences() {
+        val preferences = AlbumDetailDisplayPreferences(
+            applyToAll = true,
+            defaultViewMode = "Immersive",
+            defaultSortOrder = "DateModifiedNewToOld",
+            overrides = mapOf(
+                "Camera" to AlbumDetailDisplayOverride("Grouped", "OldToNew")
+            ),
+            excludedAlbums = setOf("Camera")
+        )
+
+        assertEquals("Grouped", preferences.resolveViewMode("Camera"))
+        assertEquals("OldToNew", preferences.resolveSortOrder("Camera"))
+        assertEquals("Immersive", preferences.resolveViewMode("Trips"))
+        assertEquals("DateModifiedNewToOld", preferences.resolveSortOrder("Trips"))
+    }
+
+    @Test
+    fun individualAlbumOverridesRemainScopedWhenApplyToAllIsDisabled() {
+        val preferences = AlbumDetailDisplayPreferences(
+            applyToAll = false,
+            defaultViewMode = "Grouped",
+            defaultSortOrder = "NewToOld",
+            overrides = mapOf(
+                "Camera" to AlbumDetailDisplayOverride("Immersive", "OldToNew")
+            )
+        )
+
+        assertEquals("Immersive", preferences.resolveViewMode("Camera"))
+        assertEquals("OldToNew", preferences.resolveSortOrder("Camera"))
+        assertEquals("Grouped", preferences.resolveViewMode("Trips"))
+        assertEquals("NewToOld", preferences.resolveSortOrder("Trips"))
     }
 
     @Test

@@ -64,6 +64,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateTopPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -229,8 +230,21 @@ fun GalleryScreen(
             nativeTimelineItemsRaw
         }
     }
-    val viewMode by viewModel.viewMode.collectAsState()
-    val sortOrder by viewModel.sortOrder.collectAsState()
+    val globalViewMode by viewModel.viewMode.collectAsState()
+    val globalSortOrder by viewModel.sortOrder.collectAsState()
+    val albumDetailDisplayPreferences by viewModel.albumDetailDisplayPreferences.collectAsState()
+    val viewMode = remember(bucketName, globalViewMode, albumDetailDisplayPreferences) {
+        if (bucketName == null) globalViewMode
+        else runCatching {
+            ViewMode.valueOf(albumDetailDisplayPreferences.resolveViewMode(bucketName))
+        }.getOrDefault(globalViewMode)
+    }
+    val sortOrder = remember(bucketName, globalSortOrder, albumDetailDisplayPreferences) {
+        if (bucketName == null) globalSortOrder
+        else runCatching {
+            SortOrder.valueOf(albumDetailDisplayPreferences.resolveSortOrder(bucketName))
+        }.getOrDefault(globalSortOrder)
+    }
     val albumMediaFilter by viewModel.albumMediaFilter.collectAsState()
 
     val isDateSorted = sortOrder == SortOrder.NewToOld ||
@@ -238,6 +252,15 @@ fun GalleryScreen(
         sortOrder == SortOrder.DateModifiedNewToOld ||
         sortOrder == SortOrder.DateModifiedOldToNew
     val showDateBadge = !com.inferno.gallery.data.BucketNames.isFlatGridBucket(bucketName) && isDateSorted
+    val placeNameByMediaId by viewModel.placeNameByMediaId.collectAsState()
+    var scrollDateBadgeVisible by remember { mutableStateOf(false) }
+    var scrollDateBadgeText by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(showDateBadge) {
+        if (!showDateBadge) {
+            scrollDateBadgeVisible = false
+            scrollDateBadgeText = null
+        }
+    }
     val showFastScroller = com.inferno.gallery.data.BucketNames.supportsFastScroller(bucketName)
 
     var isMosaicEmpty by remember { mutableStateOf(false) }
@@ -418,7 +441,10 @@ fun GalleryScreen(
                 showFastScroller = showFastScroller,
                 showDateBadge = showDateBadge,
                 headerContent = memoriesHeaderContent,
-                onDateBadgeChanged = { _, _ -> },
+                onDateBadgeChanged = { visible, date ->
+                    scrollDateBadgeVisible = visible
+                    scrollDateBadgeText = date
+                },
                 onLoadStateChanged = { empty, notLoading ->
                     isMosaicEmpty = empty
                     isMosaicNotLoading = notLoading
@@ -460,7 +486,11 @@ fun GalleryScreen(
                     scrollToTopKey = nativeScrollToTopKey,
                     onScrolledAwayFromTop = onScrolledAwayFromTopStable,
                     onSaveScrollPosition = onSaveScrollPositionStable,
-                    onScrollDateStateChanged = null,
+                    onScrollDateStateChanged = { visible, date ->
+                        scrollDateBadgeVisible = visible
+                        scrollDateBadgeText = date
+                    },
+                    placeNameByMediaId = placeNameByMediaId,
                     showFastScroller = showFastScroller,
                     showFastScrollerDateBubble = showDateBadge,
                     onFastScrollStateChanged = remember(viewModel) {
@@ -469,6 +499,14 @@ fun GalleryScreen(
                 )
             }
         }
+
+        DynamicDateBadge(
+            visible = { scrollDateBadgeVisible },
+            dateText = { scrollDateBadgeText },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = contentPadding.calculateTopPadding() + 12.dp)
+        )
 
         // ── Initial sync loading ────────────────────────────────────────────
         val isSyncRunning by viewModel.isInitialSyncRunning.collectAsState()
@@ -691,7 +729,9 @@ private fun androidx.compose.foundation.layout.BoxScope.EditorialMosaicGridHost(
             }
     }
 
-    LaunchedEffect(lazyGridState, showDateBadge) {
+    val placeNameByMediaId by viewModel.placeNameByMediaId.collectAsState()
+
+    LaunchedEffect(lazyGridState, showDateBadge, placeNameByMediaId) {
         if (!showDateBadge) {
             onDateBadgeChanged(false, null)
             return@LaunchedEffect
@@ -723,8 +763,14 @@ private fun androidx.compose.foundation.layout.BoxScope.EditorialMosaicGridHost(
                         }
                         null -> null
                     }
-                    if (!dateStr.isNullOrBlank()) {
-                        emittedDate = dateStr
+                    val placeName = (listItem as? GalleryListItem.Item)?.galleryItem?.id?.toLongOrNull()
+                        ?.let(placeNameByMediaId::get)
+                        ?.takeIf { it.isNotBlank() && !it.startsWith("Location (") }
+                    val displayDate = if (!dateStr.isNullOrBlank() && placeName != null) {
+                        "$dateStr\n$placeName"
+                    } else dateStr
+                    if (!displayDate.isNullOrBlank()) {
+                        emittedDate = displayDate
                     }
                 }
                 if (atTop) {
@@ -904,20 +950,32 @@ private fun DynamicDateBadge(
             )
         ) {
             val rawDate = dateText() ?: ""
-            val displayDate = when (rawDate) {
+            val rawDay = rawDate.substringBefore('\n')
+            val location = rawDate.substringAfter('\n', "")
+            val displayDate = when (rawDay) {
                 "Today" -> stringResource(R.string.today)
                 "Yesterday" -> stringResource(R.string.yesterday)
-                else -> rawDate
+                else -> rawDay
             }
-            Text(
-                text = displayDate,
-                style = com.inferno.gallery.ui.theme.TimelineDateHeaderStyle,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(
-                    horizontal = 10.dp,
-                    vertical = 6.dp
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = displayDate.substringBefore('\n'),
+                    style = com.inferno.gallery.ui.theme.TimelineDateHeaderStyle,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-            )
+                location.takeIf { it.isNotBlank() }?.let { place ->
+                    Text(
+                        text = place,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
         }
     }
 }

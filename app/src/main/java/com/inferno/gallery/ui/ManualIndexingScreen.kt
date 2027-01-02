@@ -48,6 +48,13 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import com.inferno.gallery.data.IndexingProgressManager
+import com.inferno.gallery.workers.FaceIndexWorker
+import com.inferno.gallery.workers.OcrIndexWorker
+import com.inferno.gallery.workers.SmartSearchIndexWorker
 import com.inferno.gallery.R
 import com.inferno.gallery.data.indexing.IndexingHistoryEntry
 import com.inferno.gallery.data.indexing.IndexingProfile
@@ -74,6 +81,13 @@ fun ManualIndexingScreen(
     val run by ManualIndexingManager.run.collectAsState()
     val history by ManualIndexingManager.history.collectAsState()
     var selectedFailureIndices by remember { mutableStateOf(setOf<Int>()) }
+    var indexObjects by remember { mutableStateOf(true) }
+    var indexFaces by remember { mutableStateOf(true) }
+    var indexText by remember { mutableStateOf(true) }
+    var showTargetedScan by remember(run.status) { mutableStateOf(run.status != IndexingRunStatus.IDLE) }
+    val objectProgress by IndexingProgressManager.clipProgress.collectAsState()
+    val faceProgress by IndexingProgressManager.faceProgress.collectAsState()
+    val textProgress by IndexingProgressManager.ocrProgress.collectAsState()
 
     val persistTargets: (List<Uri>, IndexingTargetKind) -> Unit = { uris, kind ->
         val now = System.currentTimeMillis()
@@ -145,6 +159,67 @@ fun ManualIndexingScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            SectionCard(stringResource(R.string.manual_indexing_ai_title)) {
+                Text(
+                    text = stringResource(R.string.manual_indexing_ai_sub),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                ManualAiCategoryRow(
+                    title = stringResource(R.string.manual_indexing_objects),
+                    subtitle = stringResource(R.string.manual_indexing_objects_sub),
+                    checked = indexObjects,
+                    onCheckedChange = { indexObjects = it },
+                    progress = objectProgress.progress,
+                    total = objectProgress.total,
+                    isRunning = objectProgress.isIndexing
+                )
+                ManualAiCategoryRow(
+                    title = stringResource(R.string.setting_face_clustering),
+                    subtitle = stringResource(R.string.setting_face_clustering_desc),
+                    checked = indexFaces,
+                    onCheckedChange = { indexFaces = it },
+                    progress = faceProgress.progress,
+                    total = faceProgress.total,
+                    isRunning = faceProgress.isIndexing
+                )
+                ManualAiCategoryRow(
+                    title = stringResource(R.string.setting_ocr_search),
+                    subtitle = stringResource(R.string.setting_ocr_search_desc),
+                    checked = indexText,
+                    onCheckedChange = { indexText = it },
+                    progress = textProgress.progress,
+                    total = textProgress.total,
+                    isRunning = textProgress.isIndexing
+                )
+                Button(
+                    onClick = {
+                        val workManager = WorkManager.getInstance(context)
+                        if (indexObjects) workManager.enqueueUniqueWork(
+                            "SmartSearchIndexWorker", ExistingWorkPolicy.KEEP,
+                            OneTimeWorkRequestBuilder<SmartSearchIndexWorker>().build()
+                        )
+                        if (indexFaces) workManager.enqueueUniqueWork(
+                            "FaceIndexWorker", ExistingWorkPolicy.KEEP,
+                            OneTimeWorkRequestBuilder<FaceIndexWorker>().build()
+                        )
+                        if (indexText) workManager.enqueueUniqueWork(
+                            "OcrIndexWorker", ExistingWorkPolicy.KEEP,
+                            OneTimeWorkRequestBuilder<OcrIndexWorker>().build()
+                        )
+                        Toast.makeText(context, R.string.manual_indexing_ai_queued, Toast.LENGTH_SHORT).show()
+                    },
+                    enabled = indexObjects || indexFaces || indexText,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(stringResource(R.string.manual_indexing_start_ai)) }
+            }
+            TextButton(
+                onClick = { showTargetedScan = !showTargetedScan },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(if (showTargetedScan) R.string.manual_indexing_targeted_hide else R.string.manual_indexing_targeted_show))
+            }
+            if (showTargetedScan) {
             // ── Profile selector ─────────────────────────────────────────
             SectionCard(stringResource(R.string.manual_indexing_profile_title)) {
                 IndexingProfile.entries.forEach { option ->
@@ -347,6 +422,7 @@ fun ManualIndexingScreen(
                         Text(stringResource(R.string.manual_indexing_clear_history))
                     }
                 }
+            }
             }
         }
     }
@@ -732,4 +808,33 @@ private fun IndexingStage.labelRes(): Int = when (this) {
     IndexingStage.FINALIZING -> R.string.manual_indexing_stage_finalizing
     IndexingStage.AI -> R.string.manual_indexing_stage_ai
     IndexingStage.DONE -> R.string.manual_indexing_stage_done
+}
+
+@Composable
+private fun ManualAiCategoryRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    progress: Int,
+    total: Int,
+    isRunning: Boolean
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { onCheckedChange(!checked) }.padding(vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+        Column(modifier = Modifier.weight(1f).padding(start = 8.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (isRunning || total > 0) {
+                Text(
+                    text = stringResource(if (isRunning) R.string.manual_indexing_ai_progress else R.string.manual_indexing_ai_last_progress, progress, total),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    }
 }

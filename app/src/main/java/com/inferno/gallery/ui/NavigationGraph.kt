@@ -100,6 +100,11 @@ fun NavigationGraph(
         var detailOverlay by androidx.compose.runtime.remember {
             androidx.compose.runtime.mutableStateOf<DetailOverlayArgs?>(null)
         }
+        // Keep the selected viewer destination while the editor is on top. Hide it during
+        // editing, then reveal the same media page when the editor is popped.
+        var isDetailOverlaySuspendedForEditor by androidx.compose.runtime.remember {
+            androidx.compose.runtime.mutableStateOf(false)
+        }
 
         LaunchedEffect(viewIntentUri, isLoading) {
             val uri = viewIntentUri
@@ -107,6 +112,7 @@ fun NavigationGraph(
                 val editMode = isEditIntent
                 val encoded = android.net.Uri.encode(uri.toString())
                 detailOverlay = null
+                isDetailOverlaySuspendedForEditor = false
                 com.inferno.gallery.ui.components.MediaTransitionRegistry.clear()
                 navController.popBackStack("gallery", inclusive = false)
                 if (editMode) {
@@ -558,7 +564,19 @@ fun NavigationGraph(
                 val uri = android.net.Uri.parse(android.net.Uri.decode(uriString))
                 PhotonEditorScreen(
                     imageUri = uri,
-                    onBack = { navController.popBackStackSafely(backStackEntry) },
+                    // The editor is always pushed above its source screen. Pop the active
+                    // entry directly: lifecycle-aware safe-pop can reject a committed predictive
+                    // back while this entry is transitioning, leaving navigation on the wrong page.
+                    onBack = {
+                        val popped = if (navController.currentBackStackEntry === backStackEntry) {
+                            navController.popBackStack()
+                        } else {
+                            navController.popBackStackSafely(backStackEntry)
+                        }
+                        if (popped && isDetailOverlaySuspendedForEditor) {
+                            isDetailOverlaySuspendedForEditor = false
+                        }
+                    },
                     onSaved = { savedUri ->
                         // In-place metadata edits keep the same URI, so this refreshes index, search
                         // and the open detail view. A "save as copy" adds a new row with its own URI.
@@ -736,7 +754,7 @@ fun NavigationGraph(
         }
 
         androidx.compose.animation.AnimatedVisibility(
-            visible = detailOverlay != null,
+            visible = detailOverlay != null && !isDetailOverlaySuspendedForEditor,
             enter = if (com.inferno.gallery.ui.components.MediaTransitionRegistry.activeLaunchBounds != null) {
                 EnterTransition.None
             } else {
@@ -774,7 +792,19 @@ fun NavigationGraph(
                         animatedVisibilityScope = this@AnimatedVisibility,
                         onBack = { detailOverlay = null },
                         onNavigateToEditor = { editUri ->
-                            detailOverlay = null
+                            // The viewer may have been swiped to another page before Edit was
+                            // opened. Persist that active page in the overlay arguments.
+                            val editedItem = galleryViewModel.detailMedia.value.firstOrNull {
+                                it.uri == editUri ||
+                                    it.resolvedUri == editUri ||
+                                    it.uriString == editUri.toString()
+                            }
+                            if (editedItem != null) {
+                                detailOverlay = detailOverlay?.copy(mediaId = editedItem.id)
+                            }
+                            // Suspend, rather than discard, the viewer so Back returns to this
+                            // exact image and pager position instead of the top of the gallery.
+                            isDetailOverlaySuspendedForEditor = true
                             val encoded = android.net.Uri.encode(editUri.toString())
                             navController.navigate("editor?uri=$encoded")
                         },

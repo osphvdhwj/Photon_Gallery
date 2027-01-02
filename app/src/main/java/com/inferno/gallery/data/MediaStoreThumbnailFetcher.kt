@@ -47,17 +47,13 @@ class MediaStoreThumbnailFetcher(
     override suspend fun fetch(): FetchResult? = withContext(Dispatchers.IO) {
         coroutineContext.ensureActive()
 
-        // 90ms Fling Throttle:
-        // If the user is actively flinging or dragging the fast scrollbar, delay thumbnail fetch.
-        // If the cell scrolls off-screen before 90ms, the coroutine is cancelled immediately,
-        // avoiding ContentResolver.loadThumbnail IPCs, hardware bitmap decodes, and GC thrashing.
-        if (ThumbnailScrollThrottle.isFastScrolling) {
-            kotlinx.coroutines.delay(90L)
-            coroutineContext.ensureActive()
-        }
+        // Do not delay visible thumbnail requests during fast scrolling. Coil cancels
+        // requests as cells leave composition, and the provider/decode semaphores below
+        // already bound concurrent work. A fixed fling delay made the fast-scroll rail
+        // feel blank even when requests could have started immediately.
 
         val effectiveUri = MediaUriUtils.normalizeMediaUri(uri)
-        val isVideo = effectiveUri.toString().contains("video", ignoreCase = true)
+        val isVideo = isVideoUri(context, effectiveUri)
         val preserveFullAspect = options.getExtra(EXTRA_PRESERVE_FULL_ASPECT)
         
         // Dynamically resolve target dimension based on Coil request size (clamped 128..768)
@@ -82,8 +78,14 @@ class MediaStoreThumbnailFetcher(
         // Fetch from direct ImageDecoder / MediaProvider / MediaMetadataRetriever under concurrency limit
         var isFromSystem = false
         val bitmap: Bitmap? = try {
-            if (effectiveUri.scheme == "file") {
-                // Direct file URI: decode downsampled under semaphore with HARDWARE bitmap
+            if (effectiveUri.scheme == "file" && isVideo) {
+                // File URIs cannot use MediaStore.loadThumbnail; extract a bounded video frame.
+                videoDecodeSemaphore.withPermit {
+                    coroutineContext.ensureActive()
+                    getVideoFrameFallback(context, effectiveUri, providerDim)
+                }
+            } else if (effectiveUri.scheme == "file") {
+                // Direct image file URI: decode downsampled under semaphore with HARDWARE bitmap.
                 mediaProviderSemaphore.withPermit {
                     coroutineContext.ensureActive()
                     if (com.inferno.gallery.data.decoder.RawImageHelper.isRawUri(context, effectiveUri)) {
@@ -134,7 +136,12 @@ class MediaStoreThumbnailFetcher(
                 val isRecentlyModified = keyDateModified > 0L &&
                     ((System.currentTimeMillis() / 1000L) - keyDateModified) in 0L..120L
 
-                var tempBitmap: Bitmap? = if (targetDim >= 256 || isRecentlyModified) {
+                // During fast scrolling prefer the MediaStore thumbnail cache over a
+                // per-file ImageDecoder pass. The provider request is still sized for a
+                // crisp grid preview; full-resolution decoding resumes once scrolling settles.
+                var tempBitmap: Bitmap? = if (
+                    !ThumbnailScrollThrottle.isFastScrolling && (targetDim >= 256 || isRecentlyModified)
+                ) {
                     mediaProviderSemaphore.withPermit {
                         coroutineContext.ensureActive()
                         decodeSharpImageThumbnail(context, effectiveUri, targetDim, preserveFullAspect)
@@ -424,6 +431,18 @@ class MediaStoreThumbnailFetcher(
             } catch (_: Throwable) {
             }
         }
+    }
+
+    private fun isVideoUri(context: Context, uri: Uri): Boolean {
+        val mimeType = runCatching { context.contentResolver.getType(uri) }.getOrNull()
+        if (mimeType?.startsWith("video/", ignoreCase = true) == true) return true
+        val extension = uri.lastPathSegment
+            ?.substringAfterLast('.', "")
+            ?.lowercase()
+            .orEmpty()
+        return extension in setOf(
+            "mp4", "mkv", "mov", "webm", "3gp", "ts", "avi", "flv", "m4v", "mpeg", "mpg"
+        )
     }
 
     private fun getVideoFrameFallback(context: Context, uri: Uri, targetDim: Int): Bitmap? {

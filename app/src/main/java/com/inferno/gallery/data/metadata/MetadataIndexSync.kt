@@ -32,7 +32,7 @@ object MetadataIndexSync {
     suspend fun onCopySaved(context: Context, outputUri: Uri, edited: EditableMetadata): Boolean =
         withContext(Dispatchers.IO) {
             val appContext = context.applicationContext
-            val path = resolveDocumentPath(outputUri)
+            val path = resolveDocumentPath(appContext, outputUri)
             try {
                 if (path == null) return@withContext false
                 scanAndWait(appContext, path)
@@ -101,7 +101,7 @@ object MetadataIndexSync {
         }
     }
 
-    private fun resolveDocumentPath(uri: Uri): String? {
+    private fun resolveDocumentPath(context: Context, uri: Uri): String? {
         if (uri.scheme == "file") return uri.path
         return runCatching {
             when (uri.authority) {
@@ -116,13 +116,19 @@ object MetadataIndexSync {
                     "$root/$relative"
                 }
                 else -> {
-                    val id = runCatching { android.content.ContentUris.parseId(uri) }.getOrNull()
-                    if (id != null) {
-                        // MediaStore URI: query the data path with the same resolution mechanism
-                        // as the media picker. If this fails the quick sync still runs.
+                    // Never treat a document ID or URI segment as a filesystem path. For
+                    // MediaStore-backed destinations, use DATA only when the provider exposes it.
+                    context.contentResolver.query(
+                        uri,
+                        arrayOf(MediaStore.MediaColumns.DATA),
+                        null,
+                        null,
                         null
-                    } else {
-                        uri.lastPathSegment?.substringAfter('/')
+                    )?.use { cursor ->
+                        val index = cursor.getColumnIndex(MediaStore.MediaColumns.DATA)
+                        if (index >= 0 && cursor.moveToFirst()) {
+                            cursor.getString(index)?.takeIf { it.isNotBlank() && File(it).isFile }
+                        } else null
                     }
                 }
             }

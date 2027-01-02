@@ -170,12 +170,13 @@ object MediaUriUtils {
                 }
 
                 try {
-                    context.contentResolver.query(
+                    val cursor = context.contentResolver.query(
                         MediaStore.Files.getContentUri("external"),
                         projection,
                         bundle,
                         null
-                    )?.use { cursor ->
+                    ) ?: throw IllegalStateException("MediaStore validation query returned no cursor")
+                    cursor.use {
                         val idCol = cursor.getColumnIndex(MediaStore.MediaColumns._ID)
                         val mediaTypeCol = cursor.getColumnIndex(MediaStore.Files.FileColumns.MEDIA_TYPE)
                         val pendingCol = cursor.getColumnIndex(MediaStore.MediaColumns.IS_PENDING)

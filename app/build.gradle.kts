@@ -140,6 +140,9 @@ dependencies {
     // ── AndroidX Core ──
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    // Navigation Event 1.2.0 ignores predictive-back callbacks delivered after an input is detached.
+    // This prevents OnBackInvokedInput from crashing during rapid destination disposal.
+    implementation("androidx.navigationevent:navigationevent:1.2.0")
     implementation("androidx.core:core-splashscreen:1.0.1")
 
     // ── Lifecycle ──

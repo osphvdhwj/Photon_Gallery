@@ -62,6 +62,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -877,9 +878,13 @@ fun DetailScreen(
                     } else {
                         isOcrRecognizing = true
                         withContext(Dispatchers.IO) {
-                            val fresh = runCatching {
+                            val fresh = try {
                                 ocrEngine.recognizeUriForViewer(context, targetUri, targetPath)
-                            }.getOrNull()
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                null
+                            }
                             if (fresh != null && numericId != null) {
                                 withContext(kotlinx.coroutines.NonCancellable) {
                                     com.inferno.gallery.data.db.DatabaseProvider.saveCachedOcrResult(
@@ -929,8 +934,12 @@ fun DetailScreen(
     androidx.compose.runtime.LaunchedEffect(isOcrSupported, viewerTextSelectionEnabled) {
         if (isOcrSupported && viewerTextSelectionEnabled) {
             withContext(Dispatchers.IO) {
-                runCatching {
+                try {
                     com.inferno.gallery.data.ai.OcrEngine.getInstance(context).warmUpIfDownloaded()
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // OCR warm-up is optional and must not interrupt the viewer.
                 }
             }
         }
@@ -967,9 +976,13 @@ fun DetailScreen(
             // Skip normal camera roll photos that background indexing already confirmed have zero text
             if (cacheState.isOcrIndexed && !cacheState.hasSearchableText) return@withContext
 
-            val fresh = runCatching {
+            val fresh = try {
                 ocrEngine.recognizeUriForViewer(context, targetUri, targetItem.path)
-            }.getOrNull()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
             if (fresh != null) {
                 withContext(kotlinx.coroutines.NonCancellable) {
                     com.inferno.gallery.data.db.DatabaseProvider.saveCachedOcrResult(
@@ -2123,6 +2136,9 @@ fun DetailScreen(
                                 placeholderCacheKey = thumbnailMemoryKey(item.id, placeholderSizePx, item.dateModified),
                                 sharedPlayerHolder = sharedVideoPlayerHolder,
                                 onScrubbingChanged = { isVideoScrubbing = it },
+                                controlsBottomPadding = if (viewerFilmstripEnabled && galleryItems.isNotEmpty()) {
+                                    if (activePhotoStack != null && activeStackMembers.size > 1) 220.dp else 150.dp
+                                } else 88.dp,
                                 onScaleChanged = { newScale ->
                                     if (page == pagerState.currentPage) {
                                         currentScale = newScale
@@ -2145,6 +2161,9 @@ fun DetailScreen(
                                             showUi = true
                                         }
                                     }
+                                },
+                                onSwipeUpInfo = {
+                                    if (!isFilmstripOverview) showInfoCard = true
                                 },
                                 onPinchOverview = {
                                     isFilmstripOverview = true
@@ -2663,8 +2682,12 @@ fun DetailScreen(
                             LaunchedEffect(item.id) {
                                 val job = coroutineContext[kotlinx.coroutines.Job]
                                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                    runCatching {
+                                    try {
                                         com.inferno.gallery.data.decoder.RawImageHelper.readDngZoomPreview(context, item.uri) { job?.isActive == false }
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        // Deep-zoom preview is an optional enhancement.
                                     }
                                 }
                             }
@@ -4060,7 +4083,7 @@ fun DetailScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = if (viewerFilmstripEnabled && galleryItems.size > 1) 180.dp else 130.dp)
+                    .padding(bottom = if (viewerFilmstripEnabled && galleryItems.isNotEmpty()) 180.dp else 130.dp)
             )
         }
 
@@ -4083,7 +4106,7 @@ fun DetailScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (viewerFilmstripEnabled && galleryItems.size > 1 && !isFilmstripOverview) {
+                if (viewerFilmstripEnabled && galleryItems.isNotEmpty() && !isFilmstripOverview) {
                     ViewerFilmstripRow(
                         galleryItems = galleryItems,
                         currentPage = pagerState.currentPage,
@@ -4509,27 +4532,34 @@ private fun ViewerFilmstripRow(
     LaunchedEffect(listState.isScrollInProgress) {
         onScrollInProgress(listState.isScrollInProgress)
     }
-    val configuration = LocalConfiguration.current
-    val density = LocalDensity.current
-    val screenWidth = configuration.screenWidthDp.dp
+    val itemWidth = 44.dp
+    val itemSpacing = 3.dp
 
-    // Center the active thumbnail when currentPage changes
-    LaunchedEffect(currentPage, galleryItems.size) {
-        if (galleryItems.isNotEmpty() && currentPage in galleryItems.indices) {
-            val offset = with(density) { -(screenWidth / 2 - 24.dp).roundToPx() }
-            listState.animateScrollToItem(index = currentPage, scrollOffset = offset)
-        }
-    }
-
-    LazyRow(
-        state = listState,
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .fillMaxWidth()
-            .height(54.dp)
+    // Keep the selected thumbnail on the true visual centre, including at either end.
+    // The row is capped at seven full thumbnails plus a half-preview on both edges.
+    BoxWithConstraints(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center
     ) {
+        val stripWidth = minOf(maxWidth, 8 * itemWidth + 7 * itemSpacing)
+        val sidePadding = ((stripWidth - itemWidth) / 2).coerceAtLeast(0.dp)
+        LaunchedEffect(currentPage, galleryItems.size, stripWidth) {
+            if (galleryItems.isNotEmpty() && currentPage in galleryItems.indices) {
+                // Symmetric content padding already places the target item at centre.
+                listState.animateScrollToItem(index = currentPage, scrollOffset = 0)
+            }
+        }
+
+        LazyRow(
+            state = listState,
+            contentPadding = PaddingValues(horizontal = sidePadding),
+            horizontalArrangement = Arrangement.spacedBy(itemSpacing),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .width(stripWidth)
+                .height(50.dp)
+                .clipToBounds()
+        ) {
         itemsIndexed(
             items = galleryItems,
             key = { _, item -> item.id }
@@ -4548,7 +4578,7 @@ private fun ViewerFilmstripRow(
 
             Box(
                 modifier = Modifier
-                    .size(width = 48.dp, height = 50.dp)
+                    .size(width = itemWidth, height = 46.dp)
                     .clip(ShapeExtraSmall)
                     .then(
                         if (borderStroke != null) Modifier.border(borderStroke, ShapeExtraSmall)
@@ -4586,6 +4616,7 @@ private fun ViewerFilmstripRow(
                     }
                 }
             }
+        }
         }
     }
 }

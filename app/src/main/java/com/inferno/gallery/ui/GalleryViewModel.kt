@@ -19,6 +19,7 @@ import com.inferno.gallery.data.FavoritesManager
 import com.inferno.gallery.data.VaultAuthManager
 import com.inferno.gallery.data.BucketNames
 import com.inferno.gallery.data.AlbumLayoutMode
+import com.inferno.gallery.data.AlbumDetailDisplayPreferences
 import com.inferno.gallery.data.MediaQueryBuilder
 import com.inferno.gallery.data.MediaSyncEngine
 import com.inferno.gallery.data.MediaUriUtils
@@ -307,6 +308,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     // ── Duplicate & Similar Photo Scan State ──
     private val _duplicateScanState = MutableStateFlow<DuplicateScanState>(DuplicateScanState.Idle)
     val duplicateScanState: StateFlow<DuplicateScanState> = _duplicateScanState.asStateFlow()
+    private val photoSphereScanInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
     private val _qualityCacheTick = MutableStateFlow(0)
 
     // ── Toast Event Channel ──
@@ -411,6 +413,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 val excluded = settingsRepository.excludedFoldersFlow.first() + settingsRepository.memoriesExcludedFoldersFlow.first()
                 val excludedPaths = settingsRepository.excludedPathRulesFlow.first()
                 val favs = favoritesManager.favoritesFlow.first()
+                awaitGalleryIdle()
                 val groups = com.inferno.gallery.data.MemoriesManager.loadOnThisDayMemories(
                     mediaDao = database.mediaDao(),
                     excludedFolders = excluded,
@@ -420,6 +423,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                     faceDao = database.faceDao()
                 )
                 _onThisDayMemories.value = groups
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 Log.e("GalleryViewModel", "Failed to load On This Day memories", e)
             }
@@ -449,6 +454,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 refreshEmptyAlbums()
                 nativeTimelineRepository.refresh()
                 refreshActiveDetailMediaAfterMediaStoreChange()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 Log.e("GalleryViewModel", "Refresh failed", e)
             } finally {
@@ -559,6 +566,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     // up to five full MediaStore reads in parallel.
     // Declared before init {} because init calls runFastInitialSync().
     private val initialSyncInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+    // init and Activity.onResume can arrive back-to-back; coalesce them into one delta sync.
+    private val lastFastSyncRequestAtMs = java.util.concurrent.atomic.AtomicLong(0L)
 
     private val mediaStoreChangeChannel = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
     private val observerThread = android.os.HandlerThread("MediaStoreObserver").apply { start() }
@@ -648,10 +657,26 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             }
         }
 
-        // Silently scan for duplicates and photo spheres in the background on startup
-        scanForDuplicates()
-        scanPhotoSpheres()
+        // These maintenance scans can touch hundreds of files and compete with the first
+        // thumbnail decode burst. Defer them until the gallery has been usable for a while,
+        // then stagger them so cold start remains focused on showing the library.
         viewModelScope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(12_000L)
+            awaitGalleryIdle()
+            scanForDuplicates()
+            while (_duplicateScanState.value is DuplicateScanState.Scanning) {
+                kotlinx.coroutines.delay(500L)
+            }
+
+            kotlinx.coroutines.delay(18_000L)
+            awaitGalleryIdle()
+            scanPhotoSpheres()
+            while (photoSphereScanInFlight.get()) {
+                kotlinx.coroutines.delay(500L)
+            }
+
+            kotlinx.coroutines.delay(18_000L)
+            awaitGalleryIdle()
             val currentVersion = 3
             val storedVersion = settingsRepository.docClassifierVersionFlow.first()
             val force = storedVersion < currentVersion
@@ -676,6 +701,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 Triple(excluded, excludedPaths, favs)
             }.debounce(500L).collectLatest { (excluded, excludedPaths, favs) ->
                 try {
+                    awaitGalleryIdle()
                     val groups = com.inferno.gallery.data.MemoriesManager.loadOnThisDayMemories(
                         mediaDao = database.mediaDao(),
                         excludedFolders = excluded,
@@ -685,6 +711,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                         faceDao = database.faceDao()
                     )
                     _onThisDayMemories.value = groups
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (e: Exception) {
                     Log.e("GalleryViewModel", "Error loading memories in collector", e)
                 }
@@ -696,6 +724,27 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             settingsRepository.memoriesDismissedFlow.collect { dismissed ->
                 _isMemoriesDismissed.value = dismissed
             }
+        }
+    }
+
+    /**
+     * Wait until the user has stopped interacting with the native gallery grid before
+     * starting noncritical file scans. This keeps maintenance IO from competing with scroll
+     * and thumbnail decoding on mid-range devices.
+     */
+    private suspend fun awaitGalleryIdle() {
+        while (true) {
+            while (com.inferno.gallery.data.ThumbnailScrollThrottle.isFastScrolling) {
+                kotlinx.coroutines.delay(400L)
+            }
+            kotlinx.coroutines.delay(1_200L)
+            if (!com.inferno.gallery.data.ThumbnailScrollThrottle.isFastScrolling) return
+        }
+    }
+
+    private suspend fun awaitGalleryNotScrolling() {
+        while (com.inferno.gallery.data.ThumbnailScrollThrottle.isFastScrolling) {
+            kotlinx.coroutines.delay(400L)
         }
     }
 
@@ -718,35 +767,31 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             android.util.Log.d("GalleryViewModel", "Fast sync deferred: storage permissions not yet granted")
             return
         }
+        val requestAt = android.os.SystemClock.elapsedRealtime().coerceAtLeast(1L)
+        while (true) {
+            val previousRequestAt = lastFastSyncRequestAtMs.get()
+            if (!force && previousRequestAt > 0L && requestAt - previousRequestAt < 5_000L) return
+            if (lastFastSyncRequestAtMs.compareAndSet(previousRequestAt, requestAt)) break
+        }
         if (!initialSyncInFlight.compareAndSet(false, true)) return
         _isInitialSyncRunning.value = true
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val count = database.mediaDao().getAllMediaCount()
-                if (count == 0 || force) {
-                    android.util.Log.d("GalleryViewModel", "Room empty or forced — running fast initial sync on IO")
-                    // The engine does the one-time import (no per-file EXIF reads, saves the
-                    // generation, queues a background date pass); a second caller just waits for it.
-                    com.inferno.gallery.data.MediaSyncEngine.getInstance(getApplication()).syncDelta()
-                    _isInitialSyncRunning.value = false
-                    refreshMemories()
-                    nativeTimelineRepository.refresh()
-                    scanPhotoSpheres()
-                } else {
-                    _isInitialSyncRunning.value = false
-                    try {
-                        com.inferno.gallery.data.MediaSyncEngine.getInstance(getApplication()).syncDelta()
-                        refreshMemories()
-                        nativeTimelineRepository.refresh()
-                        scanPhotoSpheres()
-                    } catch (e: Exception) {
-                        android.util.Log.e("GalleryViewModel", "Startup sync failed: ${e.message}")
-                    }
-                }
-            } catch (e: Exception) {
-                android.util.Log.e("GalleryViewModel", "Fast sync failed: ${e.message}")
-                _isInitialSyncRunning.value = false
+                android.util.Log.d("GalleryViewModel", "Running fast MediaStore delta sync on IO")
+                // The engine performs the import/delta sync; downstream refreshes are only
+                // needed after a successful sync. Keep cancellation cooperative so a cleared
+                // ViewModel never continues doing gallery work in the background.
+                com.inferno.gallery.data.MediaSyncEngine.getInstance(getApplication()).syncDelta()
+                refreshMemories()
+                nativeTimelineRepository.refresh()
+                // Photo-sphere classification is scheduled after the gallery has settled;
+                // do not start a full metadata sweep in the initial-sync critical window.
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                android.util.Log.e("GalleryViewModel", "Fast sync failed", error)
             } finally {
+                _isInitialSyncRunning.value = false
                 initialSyncInFlight.set(false)
             }
         }
@@ -1061,7 +1106,13 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         onResult: (Result<Int>) -> Unit
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            val result = runCatching { vaultRepository.exportEncryptedBackup(outputUri, password) }
+            val result = try {
+                Result.success(vaultRepository.exportEncryptedBackup(outputUri, password))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
             kotlinx.coroutines.withContext(Dispatchers.Main) {
                 onResult(result)
             }
@@ -1074,7 +1125,13 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         onResult: (Result<Int>) -> Unit
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            val result = runCatching { vaultRepository.importEncryptedBackup(inputUri, password) }
+            val result = try {
+                Result.success(vaultRepository.importEncryptedBackup(inputUri, password))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
             kotlinx.coroutines.withContext(Dispatchers.Main) {
                 onResult(result)
             }
@@ -1089,6 +1146,13 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
 
     private val _albumLayoutMode = MutableStateFlow(AlbumLayoutMode.GRID)
     val albumLayoutMode: StateFlow<AlbumLayoutMode> = _albumLayoutMode.asStateFlow()
+
+    val albumDetailDisplayPreferences: StateFlow<AlbumDetailDisplayPreferences> =
+        settingsRepository.albumDetailDisplayPreferencesFlow.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = AlbumDetailDisplayPreferences()
+        )
 
     val albumsGridCellsCount: StateFlow<Int> = settingsRepository.albumsGridCellsCountFlow
         .stateIn(
@@ -1221,6 +1285,9 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                         _restorableStackCount.value = 0
                         return@collectLatest
                     }
+                    // Building stacks may walk the entire media library. Wait until the
+                    // user has finished the initial gallery interaction before doing that work.
+                    awaitGalleryIdle()
                     recomputePhotoStacks(
                         manualPicks = inputs.manualPicks,
                         unstackedIds = inputs.unstackedIds,
@@ -1329,12 +1396,16 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                                     )
                                 }
                             }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
                         } catch (e: Exception) {
                             android.util.Log.w("GalleryViewModel", "Lazy burst pHash pass failed: ${e.message}")
                         }
                     }
                 }
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             android.util.Log.w("GalleryViewModel", "Failed to compute photo stacks: ${e.message}")
         }
@@ -3177,6 +3248,11 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
 
     fun scanForDuplicates(scanLimit: Int = 500) {
         if (_duplicateScanState.value is DuplicateScanState.Scanning) return
+        _duplicateScanState.value = DuplicateScanState.Scanning(
+            0,
+            0,
+            getApplication<Application>().getString(R.string.cleaner_stage_exact)
+        )
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val app = getApplication<Application>()
@@ -3206,6 +3282,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 var processed = 0
 
                 for (entity in needsHash) {
+                    awaitGalleryNotScrolling()
                     val uri = Uri.parse(entity.uriString)
                     val hash = com.inferno.gallery.utils.HashUtils.computeMediaHash(
                         app.contentResolver,
@@ -3242,6 +3319,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                     val pHashBatch = ArrayList<Pair<Long, Long>>(40)
 
                     for (entity in needsPHash) {
+                        awaitGalleryNotScrolling()
                         val sig = com.inferno.gallery.data.SimilarPhotoAnalyzer.analyze(
                             contentResolver = app.contentResolver,
                             uri = Uri.parse(entity.uriString),
@@ -3282,6 +3360,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 }
 
                 _duplicateScanState.value = DuplicateScanState.Done
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 e.printStackTrace()
                 _duplicateScanState.value = DuplicateScanState.Done
@@ -3290,23 +3370,35 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun scanPhotoSpheres() {
+        if (!photoSphereScanInFlight.compareAndSet(false, true)) return
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val candidates = database.mediaDao().getUncheckedSphereCandidates()
                 if (candidates.isEmpty()) return@launch
                 val app = getApplication<Application>()
-                val updates = candidates.map { candidate ->
+                val updates = ArrayList<com.inferno.gallery.data.db.PhotoSphereEntity>(candidates.size)
+                for (candidate in candidates) {
+                    awaitGalleryNotScrolling()
                     val isSphere = com.inferno.gallery.data.PhotoSphereHelper.isPhotoSphere(
                         context = app,
                         filePath = candidate.filePath,
                         uriString = candidate.uriString
                     )
-                    com.inferno.gallery.data.db.PhotoSphereEntity(mediaId = candidate.id, isSphere = isSphere)
+                    updates.add(
+                        com.inferno.gallery.data.db.PhotoSphereEntity(
+                            mediaId = candidate.id,
+                            isSphere = isSphere
+                        )
+                    )
                 }
                 database.mediaDao().insertPhotoSpheres(updates)
                 Log.d("GalleryViewModel", "Classified ${updates.size} photo sphere candidates")
-            } catch (e: Exception) {
-                Log.e("GalleryViewModel", "Failed to scan photo spheres: ${e.message}")
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e("GalleryViewModel", "Failed to scan photo spheres", error)
+            } finally {
+                photoSphereScanInFlight.set(false)
             }
         }
     }
@@ -4244,6 +4336,44 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun setAlbumDetailDisplay(albumName: String, viewMode: ViewMode, sortOrder: SortOrder) {
+        viewModelScope.launch {
+            settingsRepository.updateAlbumDetailDisplay(albumName, viewMode.name, sortOrder.name)
+        }
+    }
+
+    fun setAlbumDetailApplyToAll(
+        enabled: Boolean,
+        albumName: String,
+        viewMode: ViewMode,
+        sortOrder: SortOrder
+    ) {
+        viewModelScope.launch {
+            settingsRepository.setAlbumDetailApplyToAll(
+                enabled,
+                albumName,
+                viewMode.name,
+                sortOrder.name
+            )
+        }
+    }
+
+    fun setAlbumDetailExcluded(
+        albumName: String,
+        excluded: Boolean,
+        viewMode: ViewMode,
+        sortOrder: SortOrder
+    ) {
+        viewModelScope.launch {
+            settingsRepository.setAlbumDetailExcluded(
+                albumName,
+                excluded,
+                viewMode.name,
+                sortOrder.name
+            )
+        }
+    }
+
     private var saveViewModeJob: kotlinx.coroutines.Job? = null
     fun setViewMode(mode: ViewMode) {
         if (_viewMode.value == mode) return
@@ -4422,6 +4552,16 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    private suspend fun syncAfterMediaOperation() {
+        try {
+            MediaSyncEngine.getInstance(getApplication<Application>()).syncDelta()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w("GalleryViewModel", "Media operation completed, but follow-up indexing failed", error)
+        }
+    }
+
     fun moveMedia(
         uris: List<Uri>,
         targetBucket: String,
@@ -4439,11 +4579,15 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             }?.directoryPath
             val targetPath = existingPath?.let { MediaOperationsController.toRelativePath(it) }
                 ?: MediaOperationsController.albumRelativePath(targetBucket)
-            val result = mediaOps.move(uris, targetPath)
+            val result = try {
+                mediaOps.move(uris, targetPath)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                MediaOpResult.Failed(error.message ?: "Move failed", error)
+            }
             if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
-                runCatching {
-                    MediaSyncEngine.getInstance(getApplication<Application>()).syncDelta()
-                }
+                syncAfterMediaOperation()
             }
             withContext(Dispatchers.Main) {
                 when (result) {
@@ -4470,13 +4614,15 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
-            val result = runCatching {
+            val result = try {
                 mediaOps.move(uris, MediaOperationsController.toRelativePath(targetDirectoryPath))
-            }.getOrElse { MediaOpResult.Failed(it.message ?: "Move failed", it) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                MediaOpResult.Failed(error.message ?: "Move failed", error)
+            }
             if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
-                runCatching {
-                    MediaSyncEngine.getInstance(getApplication<Application>()).syncDelta()
-                }
+                syncAfterMediaOperation()
             }
             withContext(Dispatchers.Main) {
                 if (result is MediaOpResult.Failed) showToast(result.message)
@@ -4534,13 +4680,23 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             val oldDirectoryRelative = MediaOperationsController.toRelativePath(parentAbsolute)
             val parentRelative = oldDirectoryRelative.trimEnd('/').substringBeforeLast('/', "")
             val targetRelativePath = if (parentRelative.isBlank()) trimmed else "$parentRelative/$trimmed"
-            val result = mediaOps.move(sourceUris, targetRelativePath)
+            val result = try {
+                mediaOps.move(sourceUris, targetRelativePath)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                MediaOpResult.Failed(error.message ?: "Rename failed", error)
+            }
 
             if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
-                runCatching {
-                    MediaSyncEngine.getInstance(getApplication<Application>()).syncDelta()
+                syncAfterMediaOperation()
+                try {
+                    settingsRepository.renamePinnedFolder(oldBucketName, trimmed)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w("GalleryViewModel", "Unable to rename pinned album metadata", error)
                 }
-                runCatching { settingsRepository.renamePinnedFolder(oldBucketName, trimmed) }
                 withContext(Dispatchers.Main) {
                     val shape = albumCustomShapes.value[oldBucketName]
                     if (shape != null) {
@@ -4626,9 +4782,15 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             if (uriStrings.isNotEmpty()) {
                 database.mediaDao().deleteByUrisChunked(uriStrings)
             }
-            runCatching { MediaSyncEngine.getInstance(getApplication<Application>()).syncDelta() }
+            syncAfterMediaOperation()
             if (userPinnedAlbums.value.any { it.bucketName == bucketName }) {
-                runCatching { settingsRepository.togglePinnedFolder(bucketName) }
+                try {
+                    settingsRepository.togglePinnedFolder(bucketName)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w("GalleryViewModel", "Unable to update pinned album metadata", error)
+                }
             }
             withContext(Dispatchers.Main) {
                 if (albumCustomShapes.value.containsKey(bucketName)) removeAlbumCustomShape(bucketName)
@@ -4653,7 +4815,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 ScopedStorageFolders.copyUrisToDocumentTree(app.contentResolver, uris, treeUri)
             }.getOrDefault(emptyList())
             if (copied.isNotEmpty()) {
-                runCatching { MediaSyncEngine.getInstance(app).syncDelta() }
+                syncAfterMediaOperation()
             }
             withContext(Dispatchers.Main) { onComplete?.invoke(copied.isNotEmpty()) }
         }
@@ -4678,7 +4840,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 withContext(Dispatchers.Main) {
                     copied.forEach { removeMediaOptimistically(it.toString()) }
                 }
-                runCatching { MediaSyncEngine.getInstance(app).syncDelta() }
+                syncAfterMediaOperation()
             }
             withContext(Dispatchers.Main) { onResult(result) }
         }
@@ -4735,11 +4897,15 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             }?.directoryPath
             val targetPath = existingPath?.let { MediaOperationsController.toRelativePath(it) }
                 ?: MediaOperationsController.albumRelativePath(targetBucket)
-            val result = mediaOps.copy(uris, targetPath)
+            val result = try {
+                mediaOps.copy(uris, targetPath)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                MediaOpResult.Failed(error.message ?: "Copy failed", error)
+            }
             if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
-                runCatching {
-                    MediaSyncEngine.getInstance(getApplication<Application>()).syncDelta()
-                }
+                syncAfterMediaOperation()
             }
             withContext(Dispatchers.Main) {
                 when (result) {
@@ -4766,13 +4932,15 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
-            val result = runCatching {
+            val result = try {
                 mediaOps.copy(uris, MediaOperationsController.toRelativePath(targetDirectoryPath))
-            }.getOrElse { MediaOpResult.Failed(it.message ?: "Copy failed", it) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                MediaOpResult.Failed(error.message ?: "Copy failed", error)
+            }
             if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
-                runCatching {
-                    MediaSyncEngine.getInstance(getApplication<Application>()).syncDelta()
-                }
+                syncAfterMediaOperation()
             }
             withContext(Dispatchers.Main) {
                 if (result is MediaOpResult.Failed) showToast(result.message)

@@ -49,6 +49,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.rememberNestedScrollInteropConnection
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
@@ -194,6 +196,7 @@ fun NativePhotonGrid(
     initialFirstVisibleItemScrollOffset: Int = 0,
     onSaveScrollPosition: ((Int, Int) -> Unit)? = null,
     onScrollDateStateChanged: ((visible: Boolean, dateText: String) -> Unit)? = null,
+    placeNameByMediaId: Map<Long, String> = emptyMap(),
     showFastScroller: Boolean = true,
     showFastScrollerDateBubble: Boolean = true,
     onFastScrollStateChanged: ((Boolean) -> Unit)? = null
@@ -240,6 +243,7 @@ fun NativePhotonGrid(
     val currentOnScrolledAwayFromTop by rememberUpdatedState(onScrolledAwayFromTop)
     val currentOnSaveScrollPosition by rememberUpdatedState(onSaveScrollPosition)
     val currentOnScrollDateStateChanged by rememberUpdatedState(onScrollDateStateChanged)
+    val currentPlaceNameByMediaId by rememberUpdatedState(placeNameByMediaId)
     val currentOnFastScrollStateChanged by rememberUpdatedState(onFastScrollStateChanged)
 
     val dragSelectHelper = remember {
@@ -308,7 +312,13 @@ fun NativePhotonGrid(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    // Bridge RecyclerView's nested scroll deltas into Compose so the shared
+    // collapsing toolbar and pull-to-refresh receive the same scroll stream.
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .nestedScroll(rememberNestedScrollInteropConnection())
+    ) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
@@ -414,9 +424,14 @@ fun NativePhotonGrid(
                                 recyclerView,
                                 newState != RecyclerView.SCROLL_STATE_IDLE
                             )
+                            // Use the lightweight cached-thumbnail path for both finger
+                            // drags and flings, including fast-scroll thumb interactions.
+                            ThumbnailScrollThrottle.isFastScrolling =
+                                newState != RecyclerView.SCROLL_STATE_IDLE
                             if (newState == RecyclerView.SCROLL_STATE_DRAGGING || newState == RecyclerView.SCROLL_STATE_SETTLING) {
                                 userInitiatedScroll = true
                             } else if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                                currentOnScrollDateStateChanged?.invoke(false, "")
                                 if (userInitiatedScroll) {
                                     val lm = recyclerView.layoutManager as? GridLayoutManager
                                     val firstPos = lm?.findFirstVisibleItemPosition() ?: 0
@@ -452,10 +467,24 @@ fun NativePhotonGrid(
                             } else if (isPinnedToTop[0]) {
                                 // Ignore synthetic layout-shift scroll callbacks while pinned at the top
                                 emitScrolledAway(false)
+                                currentOnScrollDateStateChanged?.invoke(false, "")
                                 return
                             }
-                            val isScrolled = lm.findFirstVisibleItemPosition() > 0 || recyclerView.computeVerticalScrollOffset() > 32
+                            val firstPosition = lm.findFirstVisibleItemPosition()
+                            val isScrolled = firstPosition > 0 || recyclerView.computeVerticalScrollOffset() > 32
                             emitScrolledAway(isScrolled)
+                            val visibleItem = (recyclerView.adapter as? NativePhotonAdapter)?.getItem(firstPosition)
+                            val dateText = when (visibleItem) {
+                                is NativeTimelineItem.Header -> visibleItem.title
+                                is NativeTimelineItem.Media -> {
+                                    val date = GalleryViewModel.formatGroupHeader(visibleItem.dateAdded)
+                                    val place = visibleItem.id.toLongOrNull()?.let(currentPlaceNameByMediaId::get)
+                                        ?.takeIf { it.isNotBlank() && !it.startsWith("Location (") }
+                                    if (place == null) date else "$date\n$place"
+                                }
+                                null -> null
+                            }
+                            currentOnScrollDateStateChanged?.invoke(isScrolled && !dateText.isNullOrBlank(), dateText.orEmpty())
                         }
                     })
 
@@ -804,6 +833,7 @@ fun NativePhotonGrid(
     initialFirstVisibleItemScrollOffset: Int = 0,
     onSaveScrollPosition: ((Int, Int) -> Unit)? = null,
     onScrollDateStateChanged: ((visible: Boolean, dateText: String) -> Unit)? = null,
+    placeNameByMediaId: Map<Long, String> = emptyMap(),
     showFastScroller: Boolean = true,
     showFastScrollerDateBubble: Boolean = true,
     onFastScrollStateChanged: ((Boolean) -> Unit)? = null
@@ -833,6 +863,7 @@ fun NativePhotonGrid(
     initialFirstVisibleItemScrollOffset = initialFirstVisibleItemScrollOffset,
     onSaveScrollPosition = onSaveScrollPosition,
     onScrollDateStateChanged = onScrollDateStateChanged,
+    placeNameByMediaId = placeNameByMediaId,
     showFastScroller = showFastScroller,
     showFastScrollerDateBubble = showFastScrollerDateBubble,
     onFastScrollStateChanged = onFastScrollStateChanged

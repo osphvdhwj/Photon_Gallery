@@ -24,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -105,6 +106,7 @@ fun MetadataEditorScreen(
     var isSaving by remember { mutableStateOf(false) }
     var showConfirm by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }
+    var indexRefreshPending by remember { mutableStateOf(false) }
     val fieldErrors = remember { mutableStateMapOf<MetadataField, String>() }
 
     fun applySnapshot(editable: EditableMetadata) {
@@ -148,6 +150,7 @@ fun MetadataEditorScreen(
     LaunchedEffect(imageUri) {
         isLoading = true
         loadError = null
+        indexRefreshPending = false
         try {
             val result = withContext(Dispatchers.IO) { manager.read(imageUri) }
             snapshot = result
@@ -166,13 +169,14 @@ fun MetadataEditorScreen(
             scope.launch {
                 isSaving = true
                 saveError = null
+                indexRefreshPending = false
                 try {
                     val editedSnapshot = edited
                     val changed = withContext(Dispatchers.IO) {
                         manager.writeCopy(imageUri, outUri, editedSnapshot)
                     }
                     snapshot = snapshot?.copy(editable = editedSnapshot)
-                    withContext(Dispatchers.IO) {
+                    indexRefreshPending = !withContext(Dispatchers.IO) {
                         MetadataIndexSync.onCopySaved(context, outUri, editedSnapshot)
                     }
                     Toast.makeText(
@@ -310,15 +314,15 @@ fun MetadataEditorScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = stringResource(R.string.metadata_copy_note),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(14.dp)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                         )
                     }
 
@@ -352,57 +356,28 @@ fun MetadataEditorScreen(
                         }
                     }
 
-                    // Format support card
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier.fillMaxWidth()
+                    // Compact format status; the full compatibility matrix stays in the info dialog.
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = current.formatSupport.displayName,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = stringResource(
-                                        if (current.formatSupport.writable) R.string.metadata_format_writable
-                                        else R.string.metadata_format_read_only
-                                    ),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (current.formatSupport.writable) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.error
-                                )
-                            }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${current.formatSupport.displayName} · ${stringResource(if (current.formatSupport.writable) R.string.metadata_format_writable else R.string.metadata_format_read_only)}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (current.formatSupport.writable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                            )
                             Text(
                                 text = stringResource(formatNoteRes(current.formatSupport)),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            if (current.formatSupport.id == "jpeg" && current.iptcXmpEditable) {
-                                Text(
-                                    text = stringResource(R.string.metadata_iptc_xmp_available),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            } else if (current.formatSupport.writable && !iptcXmpAvailable) {
-                                Text(
-                                    text = stringResource(R.string.metadata_iptc_xmp_jpeg_only),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            TextButton(onClick = { showFormatDialog = true }) {
-                                Text(stringResource(R.string.metadata_formats_title))
-                            }
+                        }
+                        TextButton(onClick = { showFormatDialog = true }) {
+                            Text(stringResource(R.string.metadata_formats_title))
                         }
                     }
-
                     if (current.videoInfo != null) {
                         val video = current.videoInfo
                         SectionTitle(stringResource(R.string.metadata_video_section))
@@ -666,6 +641,13 @@ fun MetadataEditorScreen(
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
+                    if (indexRefreshPending) {
+                        Text(
+                            text = stringResource(R.string.metadata_index_refresh_pending),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -822,11 +804,20 @@ fun MetadataEditorScreen(
 
 @Composable
 private fun SectionTitle(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-        modifier = Modifier.padding(top = 4.dp)
-    )
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        HorizontalDivider(
+            modifier = Modifier.weight(1f).padding(start = 12.dp),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+        )
+    }
 }
 
 private fun fieldLabelRes(field: MetadataField): Int = when (field) {
@@ -894,6 +885,7 @@ private fun MetadataFieldInput(
 
 @Composable
 private fun ReadOnlyRow(label: String, value: String) {
+    if (value.isBlank()) return
     Row(
         modifier = Modifier
             .fillMaxWidth()
