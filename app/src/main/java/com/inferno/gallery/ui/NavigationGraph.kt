@@ -334,6 +334,14 @@ fun NavigationGraph(
                         val encoded = android.net.Uri.encode(editUri.toString())
                         navController.navigate("editor?uri=$encoded")
                     },
+                    onNavigateToMetadataEditor = { editUri ->
+                        val encoded = android.net.Uri.encode(editUri.toString())
+                        navController.navigate("metadata_editor?uri=$encoded")
+                    },
+                    onNavigateToMetadataEditor = { editUri ->
+                        val encoded = android.net.Uri.encode(editUri.toString())
+                        navController.navigate("metadata_editor?uri=$encoded")
+                    },
                     onNavigateToFrameExtractor = { videoUri ->
                         val encoded = android.net.Uri.encode(videoUri.toString())
                         navController.navigate("frame_extractor?uri=$encoded")
@@ -371,6 +379,39 @@ fun NavigationGraph(
                 val uris = decodeNavUriList(backStackEntry.arguments?.getString("uris"))
                 StitchScreen(
                     initialUris = uris,
+                    onBack = { navController.popBackStackSafely(backStackEntry) }
+                )
+            }
+
+            composable(
+                route = "metadata_editor?uri={uri}",
+                arguments = listOf(
+                    navArgument("uri") { type = NavType.StringType }
+                ),
+                enterTransition = {
+                    slideInVertically(
+                        animationSpec = tween(MotionTokens.Durations.Long, easing = MotionTokens.EmphasizedEasing),
+                        initialOffsetY = { (it * 0.3f).toInt() }
+                    ) + fadeIn(MotionTokens.fastEffectsSpec())
+                },
+                exitTransition = {
+                    slideOutVertically(
+                        animationSpec = tween(MotionTokens.Durations.Medium, easing = MotionTokens.EmphasizedEasing),
+                        targetOffsetY = { (it * 0.3f).toInt() }
+                    ) + fadeOut(MotionTokens.fastEffectsSpec())
+                },
+                popEnterTransition = { fadeIn(MotionTokens.fastEffectsSpec()) },
+                popExitTransition = {
+                    slideOutVertically(
+                        animationSpec = tween(MotionTokens.Durations.Medium, easing = MotionTokens.EmphasizedEasing),
+                        targetOffsetY = { (it * 0.3f).toInt() }
+                    ) + fadeOut(MotionTokens.fastEffectsSpec())
+                }
+            ) { backStackEntry ->
+                val rawUri = backStackEntry.arguments?.getString("uri") ?: return@composable
+                val decodedUri = android.net.Uri.parse(android.net.Uri.decode(rawUri))
+                MetadataEditorScreen(
+                    imageUri = decodedUri,
                     onBack = { navController.popBackStackSafely(backStackEntry) }
                 )
             }
