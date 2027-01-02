@@ -8,25 +8,36 @@ import org.junit.Test
 class VideoGestureAndCropTest {
 
     @Test
-    fun seekDeltaIsBoundedByDurationAndTwoMinutes() {
-        assertEquals(0L, VideoGestureMath.seekDeltaMs(0L, 0.5f))
-        assertEquals(45_000L, VideoGestureMath.seekDeltaMs(60_000L, 0.5f))
-        assertEquals(-45_000L, VideoGestureMath.seekDeltaMs(60_000L, -0.5f))
-        assertEquals(120_000L, VideoGestureMath.seekDeltaMs(600_000L, 1f))
-        assertEquals(120_000L, VideoGestureMath.seekDeltaMs(600_000L, 0.5f))
-    }
-
-    @Test
-    fun seekPreviewClampsToVideoBounds() {
-        assertEquals(0L, VideoGestureMath.seekPreviewMs(5_000L, 60_000L, -0.5f))
-        assertEquals(60_000L, VideoGestureMath.seekPreviewMs(59_000L, 60_000L, 0.5f))
-        assertEquals(32_500L, VideoGestureMath.seekPreviewMs(10_000L, 60_000L, 0.25f))
-    }
-
-    @Test
-    fun gestureSensitivityReachesSeekAndVolumeTargetsWithShorterSwipes() {
-        assertEquals(120_000L, VideoGestureMath.seekDeltaMs(600_000L, 0.5f))
+    fun gestureSensitivityReachesVolumeTargetsWithShorterSwipes() {
         assertEquals(0.125f, VideoGestureMath.adjustVolume(0.5f, 250f, 1000f), 0.001f)
+    }
+
+    @Test
+    fun horizontalSwipesAreReservedForMediaPaging() {
+        assertEquals(
+            VideoGestureMath.GESTURE_NONE,
+            VideoGestureMath.classifyVerticalGesture(120f, 20f, 100f, 300f)
+        )
+    }
+
+    @Test
+    fun verticalGestureZonesAreSeparatedIntoThreeAreas() {
+        assertEquals(
+            VideoGestureMath.GESTURE_BRIGHTNESS,
+            VideoGestureMath.classifyVerticalGesture(0f, -80f, 40f, 300f)
+        )
+        assertEquals(
+            VideoGestureMath.GESTURE_INFO,
+            VideoGestureMath.classifyVerticalGesture(0f, -80f, 150f, 300f)
+        )
+        assertEquals(
+            VideoGestureMath.GESTURE_VOLUME,
+            VideoGestureMath.classifyVerticalGesture(0f, -80f, 260f, 300f)
+        )
+        assertEquals(
+            VideoGestureMath.GESTURE_NONE,
+            VideoGestureMath.classifyVerticalGesture(0f, 80f, 150f, 300f)
+        )
     }
 
     @Test
