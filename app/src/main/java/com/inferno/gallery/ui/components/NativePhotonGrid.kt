@@ -431,6 +431,7 @@ fun NativePhotonGrid(
                             if (newState == RecyclerView.SCROLL_STATE_DRAGGING || newState == RecyclerView.SCROLL_STATE_SETTLING) {
                                 userInitiatedScroll = true
                             } else if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                                currentOnScrollDateStateChanged?.invoke(false, "")
                                 if (userInitiatedScroll) {
                                     val lm = recyclerView.layoutManager as? GridLayoutManager
                                     val firstPos = lm?.findFirstVisibleItemPosition() ?: 0
