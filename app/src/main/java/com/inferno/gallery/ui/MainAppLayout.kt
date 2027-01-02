@@ -555,8 +555,17 @@ fun MainAppLayout(
         return
     }
 
-    val isHomeScreen = currentRoute == "photos" || currentRoute == null
-    val isCollapsibleTopBarActive = isHomeScreen && !isSelectionMode
+    // Keep the shared gallery toolbar collapsible on every scrollable library destination,
+    // not only Photos. Selection mode intentionally pins the contextual action bar.
+    val isCollapsibleTopBarActive = !isSelectionMode && (
+        currentRoute == "photos" ||
+            currentRoute == "videos" ||
+            currentRoute == "albums" ||
+            currentRoute == "collections" ||
+            currentRoute == "search" ||
+            currentRoute == "album/{bucketName}" ||
+            currentRoute == null
+        )
 
     var topBarOffsetY by remember { mutableFloatStateOf(0f) }
     var topBarHeightPx by remember { mutableFloatStateOf(0f) }
@@ -570,19 +579,15 @@ fun MainAppLayout(
 
                 val delta = available.y
 
-                // Only cancel animation and track offset when the user is actively dragging
-                if (source == NestedScrollSource.UserInput) {
+                // Collapse in parallel with the content scroll. Consuming this delta here
+                // made the toolbar move away first while the photo grid stayed stationary.
+                // Let the child list receive the full gesture so its first rows move with the
+                // toolbar instead of waiting for the toolbar to finish hiding.
+                if (source == NestedScrollSource.UserInput && delta < 0f) {
                     topBarAnimationJob?.cancel()
                     topBarAnimationJob = null
                     lastScrollDelta = delta
-
-                    val prevOffset = topBarOffsetY
-                    val newOffset = (prevOffset + delta).coerceIn(-topBarHeightPx, 0f)
-                    topBarOffsetY = newOffset
-
-                    // Consume the delta used to collapse or expand the top bar
-                    val consumedY = newOffset - prevOffset
-                    return Offset(0f, consumedY)
+                    topBarOffsetY = (topBarOffsetY + delta).coerceIn(-topBarHeightPx, 0f)
                 }
 
                 return Offset.Zero
