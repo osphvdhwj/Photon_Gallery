@@ -198,7 +198,8 @@ fun SettingsScreen(
     onBackClick: () -> Unit = {},
     activeSection: String? = null,
     onActiveSectionChange: (String?) -> Unit = {},
-    onNavigateToVault: () -> Unit = {}
+    onNavigateToVault: () -> Unit = {},
+    onNavigateToBackupRestore: (() -> Unit)? = null
 ) {
     val themeMode by viewModel.themeMode.collectAsState()
     val useMaterialYou by viewModel.useMaterialYou.collectAsState()
@@ -2952,6 +2953,20 @@ fun SettingsScreen(
                                             icon = ImageVector.vectorResource(R.drawable.ic_ms_download),
                                             onClick = {
                                                 importSettingsLauncher.launch(arrayOf("application/json", "*/*"))
+                                            }
+                                        )
+                                    },
+                                    {
+                                        ClickableSettingItem(
+                                            title = stringResource(R.string.backup_advanced_title),
+                                            subtitle = stringResource(R.string.backup_advanced_sub),
+                                            icon = ImageVector.vectorResource(R.drawable.ic_ms_settings),
+                                            onClick = {
+                                                if (onNavigateToBackupRestore != null) {
+                                                    onNavigateToBackupRestore()
+                                                } else {
+                                                    exportSettingsLauncher.launch("photon_gallery_settings.json")
+                                                }
                                             }
                                         )
                                     }
