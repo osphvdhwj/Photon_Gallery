@@ -55,9 +55,9 @@ class ReverseGeocodeWorker(
                     fun fileVersionFingerprint(path: String): String {
                         val file = path.takeIf { it.isNotBlank() }?.let(::File)
                         return if (file != null && file.exists()) {
-                            "\u0024{path}|\u0024{file.length()}|\u0024{file.lastModified()}"
+                            "${path}|${file.length()}|${file.lastModified()}"
                         } else {
-                            "\u0024{path}|missing"
+                            "${path}|missing"
                         }
                     }
                     val pending = page.filter { candidate ->
