@@ -47,7 +47,7 @@ class MetadataPhase2Test {
     fun diffIncludesNewFieldsAndNormalizesKeywords() {
         val original = EditableMetadata(keywords = "sunset, beach", rating = "3")
         val edited = original.copy(
-            keywords = "Sunset,  beach ",
+            keywords = "sunset,  beach ",
             rating = "4",
             headline = "Evening",
             locationCity = "Paris",

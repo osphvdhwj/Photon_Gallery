@@ -75,6 +75,7 @@ fun MetadataEditorScreen(
     val uiLocale = LocalLocale.current.platformLocale
     val metadataSavedCopyFormat = stringResource(R.string.metadata_saved_copy)
     val metadataSaveFailedLabel = stringResource(R.string.metadata_save_failed)
+    val fieldLabels = MetadataField.entries.associateWith { stringResource(fieldLabelRes(it)) }
     val scope = rememberCoroutineScope()
     val manager = remember { MetadataEditorManager.getInstance(context) }
 
@@ -266,12 +267,12 @@ fun MetadataEditorScreen(
                 val original = current.editable
                 val errors = MetadataValidation.validate(edited)
                 val changes = MetadataDiff.changedFields(original, edited)
-                val normalizedQuery = searchQuery.trim().lowercase(Locale.getDefault())
+                val normalizedQuery = searchQuery.trim().lowercase(uiLocale)
                 val iptcXmpAvailable = current.formatSupport.iptcXmpWritable
 
                 fun fieldMatches(field: MetadataField): Boolean {
                     if (normalizedQuery.isEmpty()) return true
-                    val label = context.getString(fieldLabelRes(field)).lowercase(Locale.getDefault())
+                    val label = fieldLabels[field].orEmpty().lowercase(uiLocale)
                     if (label.contains(normalizedQuery)) return true
                     val value = when (field) {
                         MetadataField.TITLE -> title
@@ -291,7 +292,7 @@ fun MetadataEditorScreen(
                         MetadataField.RATING -> rating
                         MetadataField.LABEL -> label
                     }
-                    return value.lowercase(Locale.getDefault()).contains(normalizedQuery)
+                    return value.lowercase(uiLocale).contains(normalizedQuery)
                 }
 
                 fun fieldVisible(field: MetadataField): Boolean {

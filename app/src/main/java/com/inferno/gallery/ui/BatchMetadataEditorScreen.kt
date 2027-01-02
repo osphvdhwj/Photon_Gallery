@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
@@ -89,6 +90,8 @@ fun BatchMetadataEditorScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val uiLocale = LocalLocale.current.platformLocale
+    val metadataBatchDoneFormat = stringResource(R.string.metadata_batch_done)
     val scope = rememberCoroutineScope()
     val manager = remember { MetadataEditorManager.getInstance(context) }
 
@@ -192,7 +195,7 @@ fun BatchMetadataEditorScreen(
             val fail = outcome.size - ok
             Toast.makeText(
                 context,
-                context.getString(R.string.metadata_batch_done, ok, fail),
+                String.format(uiLocale, metadataBatchDoneFormat, ok, fail),
                 Toast.LENGTH_LONG
             ).show()
         }

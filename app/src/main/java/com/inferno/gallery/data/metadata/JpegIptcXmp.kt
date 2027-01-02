@@ -33,7 +33,8 @@ object MetadataKeywords {
         return out
     }
 
-    fun join(values: List<String>): String = values.joinToString(", ")
+    /** Joins keywords, trims them, and drops case-insensitive duplicates while keeping the first spelling. */
+    fun join(values: List<String>): String = parse(values.joinToString(",")).joinToString(", ")
 }
 
 /** IPTC and XMP editable data. Shared EXIF/IPTC/XMP fields use one value. */
