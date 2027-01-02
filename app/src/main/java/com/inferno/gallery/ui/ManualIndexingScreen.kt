@@ -434,6 +434,7 @@ private fun RunProgressCard(
     onRetrySingle: (Int) -> Unit
 ) {
     val context = LocalContext.current
+    val queue by ManualIndexingManager.queue.collectAsState()
     SectionCard(stringResource(R.string.manual_indexing_progress_title)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
