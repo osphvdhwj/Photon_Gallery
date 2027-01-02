@@ -906,13 +906,7 @@ fun VideoTrimmerScreen(
         // allowing the dock to be clipped below the viewport.
         val isCompactEditorLayout = maxHeight < 520.dp
         val editorScrollState = rememberScrollState()
-        Column(
-            modifier = if (isCompactEditorLayout) {
-                Modifier.fillMaxWidth().verticalScroll(editorScrollState)
-            } else {
-                Modifier.fillMaxSize()
-            }
-        ) {
+        Column(modifier = Modifier.fillMaxSize()) {
             // ── Top Bar ───────────────────────────────────────────────────────
             Row(
                 modifier = Modifier
@@ -984,6 +978,16 @@ fun VideoTrimmerScreen(
                 }
             }
 
+            // Keep the title and Save action visible while the editing workspace scrolls.
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .then(
+                        if (isCompactEditorLayout) Modifier.verticalScroll(editorScrollState)
+                        else Modifier
+                    )
+            ) {
             // ── Live Video Viewport (tightly fitted to video aspect — zero letterbox bars) ───
             BoxWithConstraints(
                 modifier = Modifier
@@ -2171,6 +2175,7 @@ fun VideoTrimmerScreen(
                         }
                     }
                 }
+            }
             }
         }
 
