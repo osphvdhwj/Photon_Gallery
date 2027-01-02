@@ -949,7 +949,7 @@ fun CollageScreen(
                                     text = stringResource(R.string.collage_tap_to_swap),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
                                 )
-                                IconButton(modifier = Modifier.size(48.dp), onClick = { swapSourceIndex = -1 }, modifier = Modifier.size(48.dp)) {
+                                IconButton(onClick = { swapSourceIndex = -1 }, modifier = Modifier.size(48.dp)) {
                                     Icon(ImageVector.vectorResource(R.drawable.ic_ms_close), contentDescription = stringResource(R.string.action_cancel), modifier = Modifier.size(16.dp))
                                 }
                             }

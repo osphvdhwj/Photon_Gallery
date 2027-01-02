@@ -100,7 +100,7 @@ fun PhotoSphereViewerDialog(
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = Color.Black,
-            shape = androidx.compose.foundation.shape.RectangleShape
+            shape = androidx.compose.ui.graphics.RectangleShape
         ) {
             Box(Modifier.fillMaxSize()) {
                 val image = bitmap
