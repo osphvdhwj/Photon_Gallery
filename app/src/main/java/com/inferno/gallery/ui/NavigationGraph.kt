@@ -100,6 +100,11 @@ fun NavigationGraph(
         var detailOverlay by androidx.compose.runtime.remember {
             androidx.compose.runtime.mutableStateOf<DetailOverlayArgs?>(null)
         }
+        // Keep the selected viewer destination while the editor is on top. Hide it during
+        // editing, then reveal the same media page when the editor is popped.
+        var isDetailOverlaySuspendedForEditor by androidx.compose.runtime.remember {
+            androidx.compose.runtime.mutableStateOf(false)
+        }
 
         LaunchedEffect(viewIntentUri, isLoading) {
             val uri = viewIntentUri
@@ -107,6 +112,7 @@ fun NavigationGraph(
                 val editMode = isEditIntent
                 val encoded = android.net.Uri.encode(uri.toString())
                 detailOverlay = null
+                isDetailOverlaySuspendedForEditor = false
                 com.inferno.gallery.ui.components.MediaTransitionRegistry.clear()
                 navController.popBackStack("gallery", inclusive = false)
                 if (editMode) {
@@ -562,10 +568,13 @@ fun NavigationGraph(
                     // entry directly: lifecycle-aware safe-pop can reject a committed predictive
                     // back while this entry is transitioning, leaving navigation on the wrong page.
                     onBack = {
-                        if (navController.currentBackStackEntry === backStackEntry) {
+                        val popped = if (navController.currentBackStackEntry === backStackEntry) {
                             navController.popBackStack()
                         } else {
                             navController.popBackStackSafely(backStackEntry)
+                        }
+                        if (popped && isDetailOverlaySuspendedForEditor) {
+                            isDetailOverlaySuspendedForEditor = false
                         }
                     },
                     onSaved = { savedUri ->
@@ -743,7 +752,7 @@ fun NavigationGraph(
         }
 
         androidx.compose.animation.AnimatedVisibility(
-            visible = detailOverlay != null,
+            visible = detailOverlay != null && !isDetailOverlaySuspendedForEditor,
             enter = if (com.inferno.gallery.ui.components.MediaTransitionRegistry.activeLaunchBounds != null) {
                 EnterTransition.None
             } else {
@@ -781,7 +790,9 @@ fun NavigationGraph(
                         animatedVisibilityScope = this@AnimatedVisibility,
                         onBack = { detailOverlay = null },
                         onNavigateToEditor = { editUri ->
-                            detailOverlay = null
+                            // Suspend, rather than discard, the viewer so Back returns to this
+                            // exact image and pager position instead of the top of the gallery.
+                            isDetailOverlaySuspendedForEditor = true
                             val encoded = android.net.Uri.encode(editUri.toString())
                             navController.navigate("editor?uri=$encoded")
                         },
