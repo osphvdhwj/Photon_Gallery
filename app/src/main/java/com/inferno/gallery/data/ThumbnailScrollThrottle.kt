@@ -1,11 +1,11 @@
 package com.inferno.gallery.data
 
 /**
- * High-performance thread-safe throttle controller for thumbnail decoding.
- * 100ms fling throttle: during active scrolling or fast scrubbing,
- * thumbnail fetch requests are delayed by 80-100ms. If an item scrolls off-screen before
- * the delay expires, the coroutine is cancelled, preventing MediaProvider IPC calls,
- * hardware bitmap decodes, and GC pressure.
+ * Thread-safe signal set by the native fast scroller.
+ *
+ * While the user is scrubbing, thumbnail requests use the MediaStore provider cache instead
+ * of performing an additional per-file ImageDecoder pass. Visible requests are never delayed;
+ * normal sharp decoding resumes after fast scrolling settles.
  */
 object ThumbnailScrollThrottle {
     @Volatile
