@@ -2433,6 +2433,7 @@ You will not be able to scan new photos for text until you download them again. 
     <string name="metadata_choose_destination">Choose destination</string>
     <string name="metadata_saved_copy">Saved a new copy with %1$d metadata changes</string>
     <string name="metadata_save_failed">Could not save metadata</string>
+    <string name="metadata_index_refresh_pending">Copy saved. Gallery indexing could not be refreshed immediately; the next library scan will pick it up.</string>
     <string name="metadata_edit_action">Edit metadata</string>
     <string name="indexing_manual_title">Manual indexing</string>
     <string name="indexing_manual_sub">Run a library scan or reindex AI data. Progress is shown in notifications/work status where supported.</string>
