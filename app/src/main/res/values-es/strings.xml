@@ -816,4 +816,7 @@ No podrás escanear ni agrupar rostros nuevos hasta que lo descargues de nuevo. 
     <string name="metadata_batch_preview_fields">Campos: %1$s</string>
     <string name="metadata_batch_confirm_note">Los originales nunca cambian. A continuación elige una carpeta de destino.</string>
     <string name="metadata_batch_choose_folder">Elegir carpeta</string>
+    <string name="album_display_apply_to_all">Aplicar a todos</string>
+    <string name="album_display_apply_to_all_summary">Usar esta vista y orden para todos los álbumes.</string>
+    <string name="album_display_exclude_from_apply_to_all">Mantener este álbum por separado</string>
 </resources>
