@@ -158,15 +158,15 @@ fun ManualIndexingScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            SectionCard("AI indexing categories") {
+            SectionCard(stringResource(R.string.manual_indexing_ai_title)) {
                 Text(
-                    text = "Choose which existing on-device AI indexes to run. Object and scene recognition uses Smart Search; faces and text are separate indexes.",
+                    text = stringResource(R.string.manual_indexing_ai_sub),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 ManualAiCategoryRow(
-                    title = stringResource(R.string.setting_smart_search_title),
-                    subtitle = "Objects, scenes, and visual concepts",
+                    title = stringResource(R.string.manual_indexing_objects),
+                    subtitle = stringResource(R.string.manual_indexing_objects_sub),
                     checked = indexObjects,
                     onCheckedChange = { indexObjects = it },
                     progress = objectProgress.progress,
@@ -206,14 +206,11 @@ fun ManualIndexingScreen(
                             "OcrIndexWorker", ExistingWorkPolicy.KEEP,
                             OneTimeWorkRequestBuilder<OcrIndexWorker>().build()
                         )
-                        Toast.makeText(context, "Selected AI indexing jobs queued", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, R.string.manual_indexing_ai_queued, Toast.LENGTH_SHORT).show()
                     },
-                    enabled = (indexObjects || indexFaces || indexText) &&
-                        !(indexObjects && objectProgress.isIndexing) &&
-                        !(indexFaces && faceProgress.isIndexing) &&
-                        !(indexText && textProgress.isIndexing),
+                    enabled = indexObjects || indexFaces || indexText,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Start selected AI indexing") }
+                ) { Text(stringResource(R.string.manual_indexing_start_ai)) }
             }
 
             // ── Profile selector ─────────────────────────────────────────
@@ -825,7 +822,7 @@ private fun ManualAiCategoryRow(
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (isRunning || total > 0) {
                 Text(
-                    text = if (isRunning) "Indexing: $progress / $total" else "Last progress: $progress / $total",
+                    text = stringResource(if (isRunning) R.string.manual_indexing_ai_progress else R.string.manual_indexing_ai_last_progress, progress, total),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
