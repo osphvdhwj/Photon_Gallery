@@ -412,6 +412,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 val excluded = settingsRepository.excludedFoldersFlow.first() + settingsRepository.memoriesExcludedFoldersFlow.first()
                 val excludedPaths = settingsRepository.excludedPathRulesFlow.first()
                 val favs = favoritesManager.favoritesFlow.first()
+                awaitGalleryIdle()
                 val groups = com.inferno.gallery.data.MemoriesManager.loadOnThisDayMemories(
                     mediaDao = database.mediaDao(),
                     excludedFolders = excluded,
