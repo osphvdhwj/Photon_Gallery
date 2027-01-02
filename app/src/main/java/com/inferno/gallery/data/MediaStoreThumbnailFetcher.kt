@@ -53,7 +53,7 @@ class MediaStoreThumbnailFetcher(
         // feel blank even when requests could have started immediately.
 
         val effectiveUri = MediaUriUtils.normalizeMediaUri(uri)
-        val isVideo = effectiveUri.toString().contains("video", ignoreCase = true)
+        val isVideo = isVideoUri(context, effectiveUri)
         val preserveFullAspect = options.getExtra(EXTRA_PRESERVE_FULL_ASPECT)
         
         // Dynamically resolve target dimension based on Coil request size (clamped 128..768)
@@ -78,8 +78,14 @@ class MediaStoreThumbnailFetcher(
         // Fetch from direct ImageDecoder / MediaProvider / MediaMetadataRetriever under concurrency limit
         var isFromSystem = false
         val bitmap: Bitmap? = try {
-            if (effectiveUri.scheme == "file") {
-                // Direct file URI: decode downsampled under semaphore with HARDWARE bitmap
+            if (effectiveUri.scheme == "file" && isVideo) {
+                // File URIs cannot use MediaStore.loadThumbnail; extract a bounded video frame.
+                videoDecodeSemaphore.withPermit {
+                    coroutineContext.ensureActive()
+                    getVideoFrameFallback(context, effectiveUri, providerDim)
+                }
+            } else if (effectiveUri.scheme == "file") {
+                // Direct image file URI: decode downsampled under semaphore with HARDWARE bitmap.
                 mediaProviderSemaphore.withPermit {
                     coroutineContext.ensureActive()
                     if (com.inferno.gallery.data.decoder.RawImageHelper.isRawUri(context, effectiveUri)) {
@@ -425,6 +431,18 @@ class MediaStoreThumbnailFetcher(
             } catch (_: Throwable) {
             }
         }
+    }
+
+    private fun isVideoUri(context: Context, uri: Uri): Boolean {
+        val mimeType = runCatching { context.contentResolver.getType(uri) }.getOrNull()
+        if (mimeType?.startsWith("video/", ignoreCase = true) == true) return true
+        val extension = uri.lastPathSegment
+            ?.substringAfterLast('.', "")
+            ?.lowercase()
+            .orEmpty()
+        return extension in setOf(
+            "mp4", "mkv", "mov", "webm", "3gp", "ts", "avi", "flv", "m4v", "mpeg", "mpg"
+        )
     }
 
     private fun getVideoFrameFallback(context: Context, uri: Uri, targetDim: Int): Bitmap? {
