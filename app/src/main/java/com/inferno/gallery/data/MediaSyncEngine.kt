@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.room.withTransaction
 import com.inferno.gallery.data.ai.FaceRecognitionEngine
 import com.inferno.gallery.data.ai.SmartSearchEngine
 import com.inferno.gallery.data.db.CoreMediaEntity
@@ -875,14 +876,22 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
             trashedAt = existing?.trashedAt ?: 0L
         )
         if (existing != null && existing.id != row.id) {
-            runCatching { database.faceDao().reassignFacesMediaId(existing.id, row.id) }
-            runCatching { database.faceDao().reassignFaceStatusMediaId(existing.id, row.id) }
-            database.mediaDao().deleteByIdsChunked(listOf(existing.id))
+            // Insert the new parent row before moving FK-backed face/status rows. The old
+            // ordering attempted the child updates first, which violates the core_media
+            // foreign key; the swallowed failure then let deleting the old row cascade-delete
+            // the user's face assignments. Keep the whole ID migration atomic.
+            database.withTransaction {
+                database.mediaDao().insert(entity)
+                database.faceDao().reassignFacesMediaId(existing.id, row.id)
+                database.faceDao().reassignFaceStatusMediaId(existing.id, row.id)
+                database.mediaDao().deleteByIds(listOf(existing.id))
+            }
+        } else {
+            database.mediaDao().insert(entity)
         }
         if (versionChanged) {
-            dropStaleScanResults(listOf(existing!!.id, row.id).distinct())
+            dropStaleScanResults(listOfNotNull(existing?.id, row.id).distinct())
         }
-        database.mediaDao().insert(entity)
         return TargetedPathOutcome(
             path = path,
             status = if (action == com.inferno.gallery.data.indexing.TargetedIndexAction.INSERT) {
