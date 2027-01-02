@@ -53,16 +53,16 @@ class ReverseGeocodeWorker(
                     val page = mediaDao.getMediaNeedingGpsPage(afterId = afterId, limit = batchSize)
                     if (page.isEmpty()) break
                     fun fileVersionFingerprint(path: String): String {
-                val file = path.takeIf { it.isNotBlank() }?.let(::File)
-                return if (file != null && file.exists()) {
-                    "$"+"path|$"+"{file.length()}|$"+"{file.lastModified()}"
-                } else {
-                    "$"+"path|missing"
-                }
-            }
-            val pending = page.filter { candidate ->
-                (checkedNoGps[candidate.id.toString()] as? String) != fileVersionFingerprint(candidate.filePath)
-            }
+                        val file = path.takeIf { it.isNotBlank() }?.let(::File)
+                        return if (file != null && file.exists()) {
+                            "\u0024{path}|\u0024{file.length()}|\u0024{file.lastModified()}"
+                        } else {
+                            "\u0024{path}|missing"
+                        }
+                    }
+                    val pending = page.filter { candidate ->
+                        (checkedNoGps[candidate.id.toString()] as? String) != fileVersionFingerprint(candidate.filePath)
+                    }
                     val updates = pending.mapNotNull { candidate ->
                         try {
                             val path = candidate.filePath
