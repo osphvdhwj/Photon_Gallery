@@ -654,15 +654,12 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         // then stagger them so cold start remains focused on showing the library.
         viewModelScope.launch(Dispatchers.IO) {
             kotlinx.coroutines.delay(12_000L)
-            if (!kotlinx.coroutines.currentCoroutineContext().isActive) return@launch
             scanForDuplicates()
 
             kotlinx.coroutines.delay(18_000L)
-            if (!kotlinx.coroutines.currentCoroutineContext().isActive) return@launch
             scanPhotoSpheres()
 
             kotlinx.coroutines.delay(18_000L)
-            if (!kotlinx.coroutines.currentCoroutineContext().isActive) return@launch
             val currentVersion = 3
             val storedVersion = settingsRepository.docClassifierVersionFlow.first()
             val force = storedVersion < currentVersion
