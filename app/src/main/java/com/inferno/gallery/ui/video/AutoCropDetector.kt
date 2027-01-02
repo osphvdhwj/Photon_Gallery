@@ -228,6 +228,94 @@ object AutoCropDetector {
         return if (result.isSignificant) result else CropInsets.None
     }
 
+    private data class TemporalFrame(val width: Int, val height: Int, val pixels: IntArray)
+
+    /**
+     * Finds static side panels by comparing the same edge pixels across time. This covers
+     * embedded vertical-video layouts whose side panels contain artwork or text rather than
+     * black/solid bars. A quiet centre is deliberately rejected to avoid cropping still scenes.
+     */
+    private fun detectTemporalStaticBorders(frames: List<TemporalFrame>): CropInsets {
+        if (frames.size < 3) return CropInsets.None
+        val width = frames.first().width
+        val height = frames.first().height
+        if (width <= 0 || height <= 0 || frames.any { it.width != width || it.height != height || it.pixels.size < width * height }) {
+            return CropInsets.None
+        }
+
+        fun rgbDifference(a: Int, b: Int): Float {
+            val dr = kotlin.math.abs(((a shr 16) and 0xFF) - ((b shr 16) and 0xFF))
+            val dg = kotlin.math.abs(((a shr 8) and 0xFF) - ((b shr 8) and 0xFF))
+            val db = kotlin.math.abs((a and 0xFF) - (b and 0xFF))
+            return (dr + dg + db) / 3f
+        }
+
+        fun columnVariation(x: Int): Float {
+            val step = (height / 48).coerceAtLeast(1)
+            var total = 0f
+            var count = 0
+            for (frameIndex in 1 until frames.size) {
+                val before = frames[frameIndex - 1].pixels
+                val after = frames[frameIndex].pixels
+                var y = 0
+                while (y < height) {
+                    total += rgbDifference(before[y * width + x], after[y * width + x])
+                    count++
+                    y += step
+                }
+            }
+            return if (count == 0) 0f else total / count
+        }
+
+        fun rowVariation(y: Int): Float {
+            val step = (width / 80).coerceAtLeast(1)
+            var total = 0f
+            var count = 0
+            for (frameIndex in 1 until frames.size) {
+                val before = frames[frameIndex - 1].pixels
+                val after = frames[frameIndex].pixels
+                var x = 0
+                while (x < width) {
+                    total += rgbDifference(before[y * width + x], after[y * width + x])
+                    count++
+                    x += step
+                }
+            }
+            return if (count == 0) 0f else total / count
+        }
+
+        fun symmetricBorder(values: FloatArray, centerStart: Int, centerEnd: Int, maxEdge: Int): Int {
+            val centre = values.copyOfRange(centerStart, centerEnd).sortedArray()
+            if (centre.isEmpty()) return 0
+            val centreMotion = centre[centre.size / 2]
+            if (centreMotion < 2.5f) return 0
+            val staticThreshold = maxOf(1.5f, centreMotion * 0.28f)
+            var leading = 0
+            while (leading < maxEdge && values[leading] <= staticThreshold) leading++
+            var trailing = 0
+            while (trailing < maxEdge && values[values.size - 1 - trailing] <= staticThreshold) trailing++
+            return minOf(leading, trailing).takeIf { it >= (values.size * MIN_EDGE_FRACTION).toInt().coerceAtLeast(2) } ?: 0
+        }
+
+        val columnMotion = FloatArray(width) { columnVariation(it) }
+        val rowMotion = FloatArray(height) { rowVariation(it) }
+        val sidePx = symmetricBorder(
+            columnMotion,
+            (width * 0.30f).toInt().coerceAtLeast(1),
+            (width * 0.70f).toInt().coerceAtMost(width),
+            (width * MAX_EDGE_FRACTION).toInt().coerceAtLeast(1)
+        )
+        val verticalPx = symmetricBorder(
+            rowMotion,
+            (height * 0.30f).toInt().coerceAtLeast(1),
+            (height * 0.70f).toInt().coerceAtMost(height),
+            (height * MAX_EDGE_FRACTION).toInt().coerceAtLeast(1)
+        )
+        val side = (sidePx.toFloat() / width - SAFETY_MARGIN_FRACTION).coerceAtLeast(0f)
+        val vertical = (verticalPx.toFloat() / height - SAFETY_MARGIN_FRACTION).coerceAtLeast(0f)
+        val result = CropInsets(side, vertical, side, vertical)
+        return if (result.isSignificant) result else CropInsets.None
+    }
     /** A border is used only when every sampled frame agrees on it (take the smallest). */
     fun combineSamples(samples: List<CropInsets>): CropInsets {
         if (samples.isEmpty()) return CropInsets.None
@@ -248,13 +336,14 @@ object AutoCropDetector {
                 val durationMs = retriever
                     .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                     ?.toLongOrNull() ?: 0L
-                val fractions = listOf(0.12f, 0.5f, 0.88f).take(sampleCount.coerceIn(1, 3))
+                val fractions = listOf(0.08f, 0.27f, 0.48f, 0.70f, 0.92f).take(sampleCount.coerceIn(3, 5))
                 val samples = mutableListOf<CropInsets>()
+                val temporalFrames = mutableListOf<TemporalFrame>()
                 for (fraction in fractions) {
                     val timeUs = (durationMs * fraction * 1000L).toLong()
                     val frame = retriever.getFrameAtTime(
                         timeUs,
-                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+                        MediaMetadataRetriever.OPTION_CLOSEST
                     ) ?: continue
                     try {
                         val targetHeight = (SAMPLE_WIDTH * frame.height / frame.width.coerceAtLeast(1))
@@ -264,6 +353,7 @@ object AutoCropDetector {
                             val pixels = IntArray(scaled.width * scaled.height)
                             scaled.getPixels(pixels, 0, scaled.width, 0, 0, scaled.width, scaled.height)
                             samples += detectFrame(pixels, scaled.width, scaled.height)
+                            temporalFrames += TemporalFrame(scaled.width, scaled.height, pixels)
                         } finally {
                             if (scaled !== frame) scaled.recycle()
                         }
@@ -271,7 +361,15 @@ object AutoCropDetector {
                         frame.recycle()
                     }
                 }
-                combineSamples(samples)
+                val conservative = combineSamples(samples)
+                val temporal = detectTemporalStaticBorders(temporalFrames)
+                val combined = CropInsets(
+                    maxOf(conservative.left, temporal.left),
+                    maxOf(conservative.top, temporal.top),
+                    maxOf(conservative.right, temporal.right),
+                    maxOf(conservative.bottom, temporal.bottom)
+                )
+                if (combined.isSignificant) combined else CropInsets.None
             } finally {
                 runCatching { retriever.release() }
             }
