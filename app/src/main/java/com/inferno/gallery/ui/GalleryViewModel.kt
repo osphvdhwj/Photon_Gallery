@@ -454,6 +454,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 refreshEmptyAlbums()
                 nativeTimelineRepository.refresh()
                 refreshActiveDetailMediaAfterMediaStoreChange()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 Log.e("GalleryViewModel", "Refresh failed", e)
             } finally {
@@ -1397,6 +1399,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                                     )
                                 }
                             }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
                         } catch (e: Exception) {
                             android.util.Log.w("GalleryViewModel", "Lazy burst pHash pass failed: ${e.message}")
                         }
