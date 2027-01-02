@@ -285,7 +285,10 @@ object AutoCropDetector {
         }
 
         fun symmetricBorder(values: FloatArray, centerStart: Int, centerEnd: Int, maxEdge: Int): Int {
-            val centre = values.copyOfRange(centerStart, centerEnd).sortedArray()
+            if (values.isEmpty()) return 0
+            val safeStart = centerStart.coerceIn(0, values.lastIndex)
+            val safeEnd = centerEnd.coerceIn(safeStart + 1, values.size)
+            val centre = values.copyOfRange(safeStart, safeEnd).sortedArray()
             if (centre.isEmpty()) return 0
             val centreMotion = centre[centre.size / 2]
             if (centreMotion < 2.5f) return 0
