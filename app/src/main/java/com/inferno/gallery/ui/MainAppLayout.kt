@@ -49,6 +49,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 
 import androidx.compose.animation.AnimatedVisibility
@@ -92,6 +93,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.core.animate
 import kotlinx.coroutines.Job
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -689,23 +691,52 @@ fun MainAppLayout(
                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                     label = "topBarColor"
                 )
-                Column(
+                // Shrink the Scaffold app-bar slot as the toolbar scrolls away. The
+                // content viewport then follows it upward instead of leaving an empty strip.
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .graphicsLayer {
-                            translationY = if (isCollapsibleTopBarActive) topBarOffsetY else 0f
-                            alpha = if (isCollapsibleTopBarActive && topBarHeightPx > 0f) {
-                                (1f + topBarOffsetY / (topBarHeightPx * 0.7f)).coerceIn(0f, 1f)
-                            } else 1f
-                        }
-                        .background(topBarColor)
-                        .statusBarsPadding()
-                        .onGloballyPositioned { coords ->
-                            if (coords.size.height > 0) {
-                                topBarHeightPx = coords.size.height.toFloat()
+                        .then(
+                            if (topBarHeightPx > 0f && isCollapsibleTopBarActive) {
+                                Modifier.height(
+                                    with(androidx.compose.ui.platform.LocalDensity.current) {
+                                        (topBarHeightPx + topBarOffsetY).coerceAtLeast(0f).toDp()
+                                    }
+                                )
+                            } else {
+                                Modifier.wrapContentHeight()
                             }
-                        }
+                        )
+                        .clipToBounds()
                 ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (topBarHeightPx > 0f) {
+                                    Modifier.height(
+                                        with(androidx.compose.ui.platform.LocalDensity.current) {
+                                            topBarHeightPx.toDp()
+                                        }
+                                    )
+                                } else {
+                                    Modifier.wrapContentHeight()
+                                }
+                            )
+                            .graphicsLayer {
+                                translationY = if (isCollapsibleTopBarActive) topBarOffsetY else 0f
+                                alpha = if (isCollapsibleTopBarActive && topBarHeightPx > 0f) {
+                                    (1f + topBarOffsetY / (topBarHeightPx * 0.7f)).coerceIn(0f, 1f)
+                                } else 1f
+                            }
+                            .background(topBarColor)
+                            .statusBarsPadding()
+                            .onGloballyPositioned { coords ->
+                                if (coords.size.height > 0) {
+                                    topBarHeightPx = coords.size.height.toFloat()
+                                }
+                            }
+                    ) {
                     if (isSelectionMode) {
                         Surface(
                             color = topBarColor,
@@ -1068,6 +1099,7 @@ fun MainAppLayout(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
