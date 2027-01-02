@@ -4528,27 +4528,37 @@ private fun ViewerFilmstripRow(
     LaunchedEffect(listState.isScrollInProgress) {
         onScrollInProgress(listState.isScrollInProgress)
     }
-    val configuration = LocalConfiguration.current
     val density = LocalDensity.current
-    val screenWidth = configuration.screenWidthDp.dp
+    val itemWidth = 44.dp
+    val itemSpacing = 3.dp
 
-    // Center the active thumbnail when currentPage changes
-    LaunchedEffect(currentPage, galleryItems.size) {
-        if (galleryItems.isNotEmpty() && currentPage in galleryItems.indices) {
-            val offset = with(density) { -(screenWidth / 2 - 24.dp).roundToPx() }
-            listState.animateScrollToItem(index = currentPage, scrollOffset = offset)
-        }
-    }
-
-    LazyRow(
-        state = listState,
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .fillMaxWidth()
-            .height(54.dp)
+    // Keep the selected thumbnail on the true visual centre, including at either end.
+    // The row is capped at seven full thumbnails plus a half-preview on both edges.
+    BoxWithConstraints(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center
     ) {
+        val stripWidth = minOf(maxWidth, 8 * itemWidth + 7 * itemSpacing)
+        val sidePadding = ((stripWidth - itemWidth) / 2).coerceAtLeast(0.dp)
+        LaunchedEffect(currentPage, galleryItems.size, stripWidth) {
+            if (galleryItems.isNotEmpty() && currentPage in galleryItems.indices) {
+                val offset = with(density) {
+                    -(stripWidth / 2 - itemWidth / 2).roundToPx()
+                }
+                listState.animateScrollToItem(index = currentPage, scrollOffset = offset)
+            }
+        }
+
+        LazyRow(
+            state = listState,
+            contentPadding = PaddingValues(horizontal = sidePadding),
+            horizontalArrangement = Arrangement.spacedBy(itemSpacing),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .width(stripWidth)
+                .height(50.dp)
+                .clipToBounds()
+        ) {
         itemsIndexed(
             items = galleryItems,
             key = { _, item -> item.id }
@@ -4567,7 +4577,7 @@ private fun ViewerFilmstripRow(
 
             Box(
                 modifier = Modifier
-                    .size(width = 48.dp, height = 50.dp)
+                    .size(width = itemWidth, height = 46.dp)
                     .clip(ShapeExtraSmall)
                     .then(
                         if (borderStroke != null) Modifier.border(borderStroke, ShapeExtraSmall)
@@ -4605,6 +4615,7 @@ private fun ViewerFilmstripRow(
                     }
                 }
             }
+        }
         }
     }
 }
