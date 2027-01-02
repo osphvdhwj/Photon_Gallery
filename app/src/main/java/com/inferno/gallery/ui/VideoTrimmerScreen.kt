@@ -905,6 +905,7 @@ fun VideoTrimmerScreen(
         // In landscape / short windows, make the complete workspace scroll instead of
         // allowing the dock to be clipped below the viewport.
         val isCompactEditorLayout = maxHeight < 520.dp
+        val compactPreviewHeight = (maxHeight * 0.34f).coerceIn(112.dp, 180.dp)
         val editorScrollState = rememberScrollState()
         Column(modifier = Modifier.fillMaxSize()) {
             // ── Top Bar ───────────────────────────────────────────────────────
@@ -992,7 +993,7 @@ fun VideoTrimmerScreen(
             BoxWithConstraints(
                 modifier = Modifier
                     .then(
-                        if (isCompactEditorLayout) Modifier.height(180.dp)
+                        if (isCompactEditorLayout) Modifier.height(compactPreviewHeight)
                         else Modifier.weight(1f)
                     )
                     .fillMaxWidth()
