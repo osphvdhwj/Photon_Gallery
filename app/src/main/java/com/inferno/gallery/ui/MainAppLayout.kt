@@ -917,24 +917,29 @@ fun MainAppLayout(
                                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                             modifier = Modifier
                                                 .padding(end = 4.dp)
-                                                .height(28.dp)
+                                                .heightIn(min = 40.dp)
                                         ) {
                                             Row(
-                                                modifier = Modifier.padding(horizontal = 8.dp),
+                                                modifier = Modifier.padding(start = 10.dp, end = 2.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(2.dp)
                                             ) {
                                                 Text(
                                                     text = stringResource(albumMediaFilter.labelRes),
                                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
                                                 )
-                                                Icon(
-                                                    imageVector = ImageVector.vectorResource(R.drawable.ic_ms_close),
-                                                    contentDescription = stringResource(R.string.cd_clear_filter),
-                                                    modifier = Modifier
-                                                        .size(14.dp)
-                                                        .clickable { viewModel.setAlbumMediaFilter(com.inferno.gallery.data.AlbumMediaFilter.ALL) }
-                                                )
+                                                IconButton(
+                                                    onClick = {
+                                                        viewModel.setAlbumMediaFilter(com.inferno.gallery.data.AlbumMediaFilter.ALL)
+                                                    },
+                                                    modifier = Modifier.size(40.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = ImageVector.vectorResource(R.drawable.ic_ms_close),
+                                                        contentDescription = stringResource(R.string.cd_clear_filter),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
