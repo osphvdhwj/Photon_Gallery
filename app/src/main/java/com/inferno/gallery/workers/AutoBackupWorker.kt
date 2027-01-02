@@ -35,7 +35,10 @@ class AutoBackupWorker(
                 .mapNotNull { BackupCategory.fromId(it) }
                 .toSet()
             if (categories.isEmpty()) {
-                throw IllegalStateException("Select at least one automatic backup category")
+                if (repo.backupNotificationsEnabledFlow.first()) {
+                    AutoBackupNotifications.notify(applicationContext, success = false, error = "No backup categories selected")
+                }
+                return Result.failure()
             }
             val file = manager.createInternalBackup(categories)
             val keepLatest = repo.backupKeepLatestFlow.first()
