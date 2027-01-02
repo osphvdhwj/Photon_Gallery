@@ -360,9 +360,21 @@ class BackupManager private constructor(private val context: Context) {
 
     suspend fun readBackupFromUri(uri: Uri): DecodedBackup = withContext(Dispatchers.IO) {
         val text = context.contentResolver.openInputStream(uri)?.use { input ->
-            val bytes = input.readBytes()
-            if (bytes.size > 20 * 1024 * 1024) throw BackupException("Backup file is too large")
-            bytes.toString(Charsets.UTF_8)
+            // Enforce the limit while streaming. readBytes() would allocate the entire selected
+            // document before checking its size, allowing an oversized file to exhaust app RAM.
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8 * 1024)
+            var totalBytes = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                totalBytes += count
+                if (totalBytes > 20 * 1024 * 1024) {
+                    throw BackupException("Backup file is too large")
+                }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray().toString(Charsets.UTF_8)
         } ?: throw BackupException("Could not open the backup file")
         BackupCodec.decode(text)
     }
