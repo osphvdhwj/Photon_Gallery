@@ -465,6 +465,7 @@ fun NativePhotonGrid(
                             } else if (isPinnedToTop[0]) {
                                 // Ignore synthetic layout-shift scroll callbacks while pinned at the top
                                 emitScrolledAway(false)
+                                currentOnScrollDateStateChanged?.invoke(false, "")
                                 return
                             }
                             val firstPosition = lm.findFirstVisibleItemPosition()
