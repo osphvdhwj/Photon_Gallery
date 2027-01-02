@@ -934,7 +934,7 @@ fun VideoPlayerItemWithResolvedUri(
                             delay(650L)
                             gestureOverlay = null
                         }
-                    } else if (mode != 3) {
+                    } else {
                         gestureOverlay = null
                     }
                 }
