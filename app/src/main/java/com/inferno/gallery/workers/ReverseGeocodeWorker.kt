@@ -76,8 +76,12 @@ class ReverseGeocodeWorker(
                                 newlyCheckedNoGps.add(candidate.id to path)
                                 null
                             }
-                        } catch (_: Exception) {
-                            newlyCheckedNoGps.add(candidate.id to candidate.filePath)
+                        } catch (error: Exception) {
+                            // An EXIF read failure is not proof that the photo has no GPS.
+                            // Permission/provider/I/O errors can be transient; leave this row
+                            // eligible so a later worker run can retry instead of caching a
+                            // permanent false "no GPS" result for this file version.
+                            Log.w(TAG, "Unable to read EXIF GPS for media ${candidate.id}; will retry", error)
                             null
                         }
                     }
