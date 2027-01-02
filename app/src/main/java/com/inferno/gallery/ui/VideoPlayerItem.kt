@@ -76,6 +76,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.File
+import android.media.AudioManager
+import android.view.WindowManager
+import com.inferno.gallery.ui.video.AutoCropDetector
+import com.inferno.gallery.ui.video.CropInsets
+import com.inferno.gallery.ui.video.VideoGestureMath
+import kotlin.math.roundToInt
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -481,16 +487,53 @@ fun VideoPlayerItemWithResolvedUri(
     val settings = remember { com.inferno.gallery.data.SettingsRepository.getInstance(context) }
     val autoplayWithSound by settings.autoplayWithSoundEnabledFlow.collectAsState(initial = false)
     val autoLoopVideos by settings.autoLoopVideosEnabledFlow.collectAsState(initial = false)
+    val videoGesturesEnabled by settings.videoGesturesEnabledFlow.collectAsState(initial = true)
+    val videoAutoCropEnabled by settings.videoAutoCropEnabledFlow.collectAsState(initial = true)
     val viewerFilmstripEnabled = false // Feature backed up: re-bind to settings.viewerFilmstripEnabledFlow when requested
     var isMuted by remember(autoplayWithSound) { mutableStateOf(!autoplayWithSound) }
     var playbackSpeed by remember(uri) { mutableFloatStateOf(1.0f) }
+    var isTempSpeedBoost by remember(uri) { mutableStateOf(false) }
     var rotationDegrees by remember(uri) { mutableStateOf(0) }
     var isLooping by remember(uri, autoLoopVideos) { mutableStateOf(autoLoopVideos) }
     var resizeMode by remember(uri) { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var showControlsSheet by remember { mutableStateOf(false) }
+    var detectedCrop by remember(uri) { mutableStateOf(CropInsets.None) }
+    var gestureOverlay by remember(uri) { mutableStateOf<VideoGestureOverlay?>(null) }
+    var gestureOverlayHideJob by remember(uri) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var gestureSeekMs by remember(uri) { mutableStateOf<Long?>(null) }
+    val brightnessBeforeGesture = remember(uri) { mutableFloatStateOf(Float.NaN) }
+    val gestureWindow = remember(context) {
+        com.inferno.gallery.ui.utils.UltraHdrHelper.findActivity(context)?.window
+    }
+    val audioManager = remember(context) {
+        context.getSystemService(android.content.Context.AUDIO_SERVICE) as? AudioManager
+    }
 
-    LaunchedEffect(playbackSpeed) {
-        exoPlayer.setPlaybackSpeed(playbackSpeed)
+    LaunchedEffect(uri, videoAutoCropEnabled) {
+        if (!videoAutoCropEnabled) {
+            detectedCrop = CropInsets.None
+            return@LaunchedEffect
+        }
+        detectedCrop = withContext(Dispatchers.IO) {
+            runCatching { AutoCropDetector.detectVideo(context, uri) }.getOrDefault(CropInsets.None)
+        }
+    }
+
+    DisposableEffect(uri, gestureWindow) {
+        onDispose {
+            gestureOverlayHideJob?.cancel()
+            if (!brightnessBeforeGesture.floatValue.isNaN()) {
+                gestureWindow?.let { wnd ->
+                    val attrs = wnd.attributes
+                    attrs.screenBrightness = brightnessBeforeGesture.floatValue
+                    wnd.attributes = attrs
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(playbackSpeed, isTempSpeedBoost) {
+        exoPlayer.setPlaybackSpeed(if (isTempSpeedBoost) VideoGestureMath.TEMP_BOOST_SPEED else playbackSpeed)
     }
 
     LaunchedEffect(isLooping) {
@@ -668,6 +711,27 @@ fun VideoPlayerItemWithResolvedUri(
             .background(MaterialTheme.colorScheme.surface)
             .pointerInput(uri, exoPlayer) {
                 detectTapGestures(
+                    onPress = {
+                        if (!videoGesturesEnabled) {
+                            tryAwaitRelease()
+                        } else {
+                            var boosted = false
+                            val boostJob = coroutineScope.launch {
+                                delay(VideoGestureMath.LONG_PRESS_BOOST_MS)
+                                boosted = true
+                                isTempSpeedBoost = true
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                            }
+                            try {
+                                tryAwaitRelease()
+                            } finally {
+                                boostJob.cancel()
+                                if (boosted) {
+                                    isTempSpeedBoost = false
+                                }
+                            }
+                        }
+                    },
                     onTap = {
                         currentOnTap?.invoke()
                     },
@@ -763,6 +827,129 @@ fun VideoPlayerItemWithResolvedUri(
                         }
                     }
                 )
+            }
+            .pointerInput(uri, exoPlayer, videoGesturesEnabled) {
+                if (!videoGesturesEnabled) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val pointerId = down.id
+                    val start = down.position
+                    var last = start
+                    var total = Offset.Zero
+                    var mode = 0 // 0 = undecided, 1 = horizontal seek, 2 = brightness, 3 = volume, -1 = cancel
+                    val slop = viewConfiguration.touchSlop
+                    val w = size.width.toFloat().coerceAtLeast(1f)
+                    val h = size.height.toFloat().coerceAtLeast(1f)
+                    var startSeekPos = 0L
+                    var totalDuration = 0L
+                    var startBrightness = 0.5f
+                    var startVolume = 0.5f
+                    var maxVolume = 1
+
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                        if (!change.pressed) break
+                        if (event.changes.count { it.pressed } > 1) {
+                            // A second finger arrived: let the pinch/zoom handler take over.
+                            mode = -1
+                            break
+                        }
+                        total += change.position - last
+                        last = change.position
+
+                        if (mode == 0 && total.getDistance() > slop) {
+                            mode = when {
+                                VideoGestureMath.isHorizontalIntent(total.x, total.y) -> 1
+                                start.x < w / 2f -> 2
+                                else -> 3
+                            }
+                            when (mode) {
+                                1 -> {
+                                    startSeekPos = exoPlayer.currentPosition.coerceAtLeast(0L)
+                                    totalDuration = currentVideoDuration.takeIf { it > 0L }
+                                        ?: exoPlayer.duration.coerceAtLeast(0L)
+                                }
+                                2 -> {
+                                    val attrs = gestureWindow?.attributes
+                                    startBrightness = attrs?.screenBrightness?.takeIf { it >= 0f }
+                                        ?: (runCatching {
+                                            android.provider.Settings.System.getInt(
+                                                context.contentResolver,
+                                                android.provider.Settings.System.SCREEN_BRIGHTNESS,
+                                                128
+                                            ) / 255f
+                                        }.getOrDefault(0.5f))
+                                    if (brightnessBeforeGesture.floatValue.isNaN()) {
+                                        brightnessBeforeGesture.floatValue = attrs?.screenBrightness
+                                            ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                                    }
+                                }
+                                3 -> {
+                                    maxVolume = audioManager
+                                        ?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                                        ?.coerceAtLeast(1) ?: 1
+                                    startVolume = (audioManager
+                                        ?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0)
+                                        .toFloat() / maxVolume
+                                }
+                            }
+                        }
+
+                        if (mode in 1..3) {
+                            change.consume()
+                            when (mode) {
+                                1 -> {
+                                    val preview = VideoGestureMath.seekPreviewMs(
+                                        startSeekPos,
+                                        totalDuration,
+                                        total.x / w
+                                    )
+                                    gestureSeekMs = preview
+                                    gestureOverlay = VideoGestureOverlay.Seek(
+                                        positionMs = preview,
+                                        deltaMs = preview - startSeekPos
+                                    )
+                                }
+                                2 -> {
+                                    val value = VideoGestureMath.adjustBrightness(startBrightness, total.y, h)
+                                    gestureWindow?.let { wnd ->
+                                        val attrs = wnd.attributes
+                                        attrs.screenBrightness = value
+                                        wnd.attributes = attrs
+                                    }
+                                    gestureOverlay = VideoGestureOverlay.Brightness(value)
+                                }
+                                3 -> {
+                                    val value = VideoGestureMath.adjustVolume(startVolume, total.y, h)
+                                    val vol = (value * maxVolume).roundToInt().coerceIn(0, maxVolume)
+                                    audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, vol, 0)
+                                    if (value > 0f && isMuted) isMuted = false
+                                    gestureOverlay = VideoGestureOverlay.Volume(value)
+                                }
+                            }
+                        }
+                    }
+
+                    if (mode == 1) {
+                        gestureSeekMs?.let { target ->
+                            exoPlayer.seekTo(target)
+                            currentPosition = target
+                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        }
+                    }
+                    if (mode in 1..3) {
+                        gestureSeekMs = null
+                        gestureOverlayHideJob?.cancel()
+                        gestureOverlayHideJob = coroutineScope.launch {
+                            delay(650L)
+                            gestureOverlay = null
+                        }
+                    } else {
+                        gestureSeekMs = null
+                        gestureOverlay = null
+                    }
+                }
             }
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -960,35 +1147,41 @@ fun VideoPlayerItemWithResolvedUri(
             val rawRatio = videoAspectRatio ?: containerRatio
 
             val isFillMode = resizeMode == androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            val autoCropActive = videoAutoCropEnabled &&
+                resizeMode == androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT &&
+                detectedCrop.isSignificant
+            val effectiveRawRatio = if (autoCropActive) rawRatio * detectedCrop.aspectMultiplier else rawRatio
 
-            // Calculate target unrotated video dimensions based on Fit vs Fill
+            // Calculate target unrotated video dimensions based on Fit vs Fill.
+            // When auto-crop removes bars, the active region keeps its own aspect ratio.
             val (targetWidth, targetHeight) = if (isFillMode) {
                 // Crop to fill screen: expand beyond bounds so no black bars
-                if (rawRatio > containerRatio) {
-                    Pair(containerHeight * rawRatio, containerHeight)
+                if (effectiveRawRatio > containerRatio) {
+                    Pair(containerHeight * effectiveRawRatio, containerHeight)
                 } else {
-                    Pair(containerWidth, containerWidth / rawRatio)
+                    Pair(containerWidth, containerWidth / effectiveRawRatio)
                 }
             } else {
-                // Fit within screen: entire video visible with letterboxing
-                if (rawRatio > containerRatio) {
-                    Pair(containerWidth, containerWidth / rawRatio)
+                // Fit within screen: entire active region visible with letterboxing
+                if (effectiveRawRatio > containerRatio) {
+                    Pair(containerWidth, containerWidth / effectiveRawRatio)
                 } else {
-                    Pair(containerHeight * rawRatio, containerHeight)
+                    Pair(containerHeight * effectiveRawRatio, containerHeight)
                 }
             }
 
-            // Only animate box dimensions when the user explicitly toggles Fit <-> Fill.
+            // Only animate box dimensions when the user toggles Fit/Fill or auto-crop changes.
             // Initial load, async videoAspectRatio resolution, and container layout changes
             // must snap immediately so the video never rubber-bands or stretches when opened.
             val widthAnim = remember(uri) { Animatable(targetWidth.value) }
             val heightAnim = remember(uri) { Animatable(targetHeight.value) }
-            var lastResizeMode by remember(uri) { mutableStateOf(resizeMode) }
+            val displayModeKey = Pair(resizeMode, autoCropActive)
+            var lastDisplayModeKey by remember(uri) { mutableStateOf(displayModeKey) }
             var isAnimatingResize by remember(uri) { mutableStateOf(false) }
 
-            LaunchedEffect(targetWidth, targetHeight, resizeMode) {
-                val resizeModeToggled = resizeMode != lastResizeMode
-                lastResizeMode = resizeMode
+            LaunchedEffect(targetWidth, targetHeight, displayModeKey) {
+                val resizeModeToggled = displayModeKey != lastDisplayModeKey
+                lastDisplayModeKey = displayModeKey
                 if (resizeModeToggled) {
                     isAnimatingResize = true
                     try {
@@ -1006,12 +1199,12 @@ fun VideoPlayerItemWithResolvedUri(
                 }
             }
 
-            val displayWidth = if (resizeMode == lastResizeMode && !isAnimatingResize) {
+            val displayWidth = if (displayModeKey == lastDisplayModeKey && !isAnimatingResize) {
                 targetWidth
             } else {
                 widthAnim.value.dp
             }
-            val displayHeight = if (resizeMode == lastResizeMode && !isAnimatingResize) {
+            val displayHeight = if (displayModeKey == lastDisplayModeKey && !isAnimatingResize) {
                 targetHeight
             } else {
                 heightAnim.value.dp
@@ -1043,7 +1236,7 @@ fun VideoPlayerItemWithResolvedUri(
 
             // Keep PlayerView aspect-locked (FIT/ZOOM, never FILL) so even frames rendered before
             // videoAspectRatio resolves can never stretch or distort.
-            val playerResizeMode = if (isFillMode) {
+            val playerResizeMode = if (isFillMode || autoCropActive) {
                 androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
             } else {
                 androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -1176,6 +1369,105 @@ fun VideoPlayerItemWithResolvedUri(
                         ),
                         contentDescription = null,
                         modifier = Modifier.size(28.dp)
+                    )
+                }
+            }
+        }
+
+        // Gesture feedback: seek preview, brightness, and volume
+        AnimatedVisibility(
+            visible = gestureOverlay != null,
+            enter = fadeIn(MotionTokens.fastEffectsSpec()) + scaleIn(MotionTokens.snappySpring(), initialScale = 0.9f),
+            exit = fadeOut(MotionTokens.fastEffectsSpec()) + scaleOut(MotionTokens.fastEffectsSpec(), targetScale = 0.92f),
+            modifier = Modifier.align(Alignment.Center)
+        ) {
+            val overlay = gestureOverlay
+            if (overlay != null) {
+                Surface(
+                    shape = ShapeFull,
+                    color = Color(0xC2121216),
+                    contentColor = Color.White,
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.White.copy(alpha = 0.22f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        when (overlay) {
+                            is VideoGestureOverlay.Brightness -> {
+                                Icon(
+                                    imageVector = ImageVector.vectorResource(R.drawable.ic_ms_light_mode),
+                                    contentDescription = stringResource(R.string.video_gesture_brightness),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "${(overlay.fraction * 100).roundToInt()}%",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
+                                )
+                            }
+                            is VideoGestureOverlay.Volume -> {
+                                Icon(
+                                    imageVector = ImageVector.vectorResource(
+                                        if (overlay.fraction <= 0f) R.drawable.ic_ms_volume_off else R.drawable.ic_ms_volume_up
+                                    ),
+                                    contentDescription = stringResource(R.string.video_gesture_volume),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "${(overlay.fraction * 100).roundToInt()}%",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
+                                )
+                            }
+                            is VideoGestureOverlay.Seek -> {
+                                Icon(
+                                    imageVector = ImageVector.vectorResource(R.drawable.ic_ms_chevron_right),
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .graphicsLayer { rotationZ = if (overlay.deltaMs < 0L) 180f else 0f }
+                                )
+                                Text(
+                                    text = formatTime(overlay.positionMs) +
+                                        (if (overlay.deltaMs >= 0L) "  +" else "  -") +
+                                        formatTime(kotlin.math.abs(overlay.deltaMs)),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Temporary 2x playback speed on long press
+        AnimatedVisibility(
+            visible = isTempSpeedBoost,
+            enter = fadeIn(MotionTokens.fastEffectsSpec()) + scaleIn(MotionTokens.snappySpring(), initialScale = 0.9f),
+            exit = fadeOut(MotionTokens.fastEffectsSpec()),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 72.dp)
+        ) {
+            Surface(
+                shape = ShapeFull,
+                color = Color(0xC2121216),
+                contentColor = Color.White,
+                border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.White.copy(alpha = 0.22f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = ImageVector.vectorResource(R.drawable.ic_ms_speed),
+                        contentDescription = stringResource(R.string.video_gesture_speed_boost),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.video_gesture_speed_boost),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
                     )
                 }
             }
@@ -1338,6 +1630,14 @@ fun VideoPlayerItemWithResolvedUri(
                 onLoopingChange = { isLooping = it },
                 resizeMode = resizeMode,
                 onResizeModeChange = { resizeMode = it },
+                autoCropEnabled = videoAutoCropEnabled,
+                onAutoCropEnabledChange = { enabled ->
+                    coroutineScope.launch { settings.updateVideoAutoCropEnabled(enabled) }
+                },
+                gesturesEnabled = videoGesturesEnabled,
+                onGesturesEnabledChange = { enabled ->
+                    coroutineScope.launch { settings.updateVideoGesturesEnabled(enabled) }
+                },
                 onReset = {
                     playbackSpeed = 1.0f
                     rotationDegrees = 0
@@ -1411,6 +1711,12 @@ private fun DoubleTapSeekFeedbackPill(
             }
         }
     }
+}
+
+private sealed interface VideoGestureOverlay {
+    data class Brightness(val fraction: Float) : VideoGestureOverlay
+    data class Volume(val fraction: Float) : VideoGestureOverlay
+    data class Seek(val positionMs: Long, val deltaMs: Long) : VideoGestureOverlay
 }
 
 private fun formatTime(ms: Long): String {

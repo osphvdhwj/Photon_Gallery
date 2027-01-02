@@ -131,6 +131,15 @@ class SettingsRepository private constructor(private val context: Context) {
         val CONFIRM_DELETE_ENABLED = booleanPreferencesKey("confirm_delete_enabled")
         val AUTOPLAY_WITH_SOUND_ENABLED = booleanPreferencesKey("autoplay_with_sound_enabled")
         val AUTO_LOOP_VIDEOS_ENABLED = booleanPreferencesKey("auto_loop_videos_enabled")
+        val VIDEO_GESTURES_ENABLED = booleanPreferencesKey("video_gestures_enabled")
+        val VIDEO_AUTO_CROP_ENABLED = booleanPreferencesKey("video_auto_crop_enabled")
+        val BACKUP_AUTO_ENABLED = booleanPreferencesKey("backup_auto_enabled")
+        val BACKUP_FREQUENCY_DAYS = intPreferencesKey("backup_frequency_days")
+        val BACKUP_KEEP_LATEST = intPreferencesKey("backup_keep_latest")
+        val BACKUP_MAX_AGE_DAYS = intPreferencesKey("backup_max_age_days")
+        val BACKUP_MAX_STORAGE_MB = intPreferencesKey("backup_max_storage_mb")
+        val BACKUP_CATEGORIES = stringSetPreferencesKey("backup_categories")
+        val BACKUP_NOTIFICATIONS_ENABLED = booleanPreferencesKey("backup_notifications_enabled")
         val AUTO_CLEAN_TRASH_ENABLED = booleanPreferencesKey("auto_clean_trash_enabled")
         val AUTO_CLEAN_TRASH_DAYS = androidx.datastore.preferences.core.intPreferencesKey("auto_clean_trash_days")
         val MAX_BRIGHTNESS_ENABLED = booleanPreferencesKey("max_brightness_enabled")
@@ -587,6 +596,37 @@ class SettingsRepository private constructor(private val context: Context) {
         .map { preferences ->
             preferences[AUTO_LOOP_VIDEOS_ENABLED] ?: false
         }
+
+    val videoGesturesEnabledFlow: Flow<Boolean> = context.dataStore.data
+        .map { preferences ->
+            preferences[VIDEO_GESTURES_ENABLED] ?: true
+        }
+
+    val videoAutoCropEnabledFlow: Flow<Boolean> = context.dataStore.data
+        .map { preferences ->
+            preferences[VIDEO_AUTO_CROP_ENABLED] ?: true
+        }
+
+    val backupAutoEnabledFlow: Flow<Boolean> = context.dataStore.data
+        .map { preferences -> preferences[BACKUP_AUTO_ENABLED] ?: false }
+
+    val backupFrequencyDaysFlow: Flow<Int> = context.dataStore.data
+        .map { preferences -> (preferences[BACKUP_FREQUENCY_DAYS] ?: 1).coerceAtLeast(1) }
+
+    val backupKeepLatestFlow: Flow<Int> = context.dataStore.data
+        .map { preferences -> (preferences[BACKUP_KEEP_LATEST] ?: 3).coerceAtLeast(1) }
+
+    val backupMaxAgeDaysFlow: Flow<Int> = context.dataStore.data
+        .map { preferences -> (preferences[BACKUP_MAX_AGE_DAYS] ?: 30).coerceAtLeast(0) }
+
+    val backupMaxStorageMbFlow: Flow<Int> = context.dataStore.data
+        .map { preferences -> (preferences[BACKUP_MAX_STORAGE_MB] ?: 50).coerceAtLeast(1) }
+
+    val backupCategoriesFlow: Flow<Set<String>> = context.dataStore.data
+        .map { preferences -> preferences[BACKUP_CATEGORIES] ?: emptySet() }
+
+    val backupNotificationsEnabledFlow: Flow<Boolean> = context.dataStore.data
+        .map { preferences -> preferences[BACKUP_NOTIFICATIONS_ENABLED] ?: false }
 
     val autoCleanTrashEnabledFlow: Flow<Boolean> = context.dataStore.data
         .map { preferences ->
@@ -1318,6 +1358,46 @@ class SettingsRepository private constructor(private val context: Context) {
         }
     }
 
+    suspend fun updateVideoGesturesEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[VIDEO_GESTURES_ENABLED] = enabled
+        }
+    }
+
+    suspend fun updateVideoAutoCropEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[VIDEO_AUTO_CROP_ENABLED] = enabled
+        }
+    }
+
+    suspend fun updateBackupAutoEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences -> preferences[BACKUP_AUTO_ENABLED] = enabled }
+    }
+
+    suspend fun updateBackupFrequencyDays(days: Int) {
+        context.dataStore.edit { preferences -> preferences[BACKUP_FREQUENCY_DAYS] = days.coerceAtLeast(1) }
+    }
+
+    suspend fun updateBackupKeepLatest(count: Int) {
+        context.dataStore.edit { preferences -> preferences[BACKUP_KEEP_LATEST] = count.coerceAtLeast(1) }
+    }
+
+    suspend fun updateBackupMaxAgeDays(days: Int) {
+        context.dataStore.edit { preferences -> preferences[BACKUP_MAX_AGE_DAYS] = days.coerceAtLeast(0) }
+    }
+
+    suspend fun updateBackupMaxStorageMb(mb: Int) {
+        context.dataStore.edit { preferences -> preferences[BACKUP_MAX_STORAGE_MB] = mb.coerceAtLeast(1) }
+    }
+
+    suspend fun updateBackupCategories(categories: Set<String>) {
+        context.dataStore.edit { preferences -> preferences[BACKUP_CATEGORIES] = categories }
+    }
+
+    suspend fun updateBackupNotificationsEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences -> preferences[BACKUP_NOTIFICATIONS_ENABLED] = enabled }
+    }
+
     suspend fun updateAutoCleanTrashEnabled(enabled: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[AUTO_CLEAN_TRASH_ENABLED] = enabled
@@ -1878,8 +1958,28 @@ class SettingsRepository private constructor(private val context: Context) {
 
     suspend fun importSettingsFromJson(jsonString: String): Int {
         val decoded = decodeSettingsJsonToTypedMap(jsonString)
+        return applySettingsEntries(decoded)
+    }
+
+    suspend fun snapshotSettingsEntries(): Map<String, Any?> {
+        val prefs = context.dataStore.data.first()
+        return prefs.asMap().entries.associate { (k, v) -> k.name to v }
+    }
+
+    suspend fun applySettingsEntries(
+        entries: Map<String, TypedSettingValue>,
+        removeKeys: Set<String> = emptySet()
+    ): Int {
+        if (entries.isEmpty() && removeKeys.isEmpty()) return 0
         context.dataStore.edit { prefs ->
-            for ((key, typedVal) in decoded) {
+            if (removeKeys.isNotEmpty()) {
+                val keysToRemove = prefs.asMap().keys.filter { it.name in removeKeys }
+                @Suppress("UNCHECKED_CAST")
+                keysToRemove.forEach { key ->
+                    prefs.remove(key as androidx.datastore.preferences.core.Preferences.Key<Any>)
+                }
+            }
+            for ((key, typedVal) in entries) {
                 when (typedVal) {
                     is TypedSettingValue.BoolVal -> prefs[booleanPreferencesKey(key)] = typedVal.value
                     is TypedSettingValue.IntVal -> prefs[intPreferencesKey(key)] = typedVal.value
@@ -1890,6 +1990,6 @@ class SettingsRepository private constructor(private val context: Context) {
                 }
             }
         }
-        return decoded.size
+        return entries.size
     }
 }
