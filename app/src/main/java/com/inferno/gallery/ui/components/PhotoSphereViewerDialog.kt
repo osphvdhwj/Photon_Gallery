@@ -67,6 +67,7 @@ fun PhotoSphereViewerDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val viewerTitle = stringResource(R.string.photo_sphere_viewer_title)
     var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
     var loadFailed by remember(uri) { mutableStateOf(false) }
     var rendererFailed by remember(uri) { mutableStateOf(false) }
@@ -117,7 +118,7 @@ fun PhotoSphereViewerDialog(
                         modifier = Modifier
                             .fillMaxSize()
                             .semantics {
-                                contentDescription = context.getString(R.string.photo_sphere_viewer_title)
+                                contentDescription = viewerTitle
                             }
                     )
                     if (rendererFailed) {

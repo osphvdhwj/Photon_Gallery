@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
@@ -149,6 +150,28 @@ fun MediaToolsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val selectTwoToast = stringResource(R.string.toast_select_at_least_two_photos)
+    val toolEditorTitle = stringResource(R.string.tool_editor_title)
+    val toolEditorSubtitle = stringResource(R.string.tool_editor_sub)
+    val toolMetadataTitle = stringResource(R.string.tool_metadata_title)
+    val toolMetadataSubtitle = stringResource(R.string.tool_metadata_sub)
+    val toolCollageTitle = stringResource(R.string.tool_collage_title)
+    val toolCollageSubtitle = stringResource(R.string.tool_collage_sub)
+    val toolStitchTitle = stringResource(R.string.tool_stitch_title)
+    val toolStitchSubtitle = stringResource(R.string.tool_stitch_sub)
+    val toolDuplicatesTitle = stringResource(R.string.tool_duplicates_title)
+    val toolDuplicatesSubtitle = stringResource(R.string.tool_duplicates_sub)
+    val toolVideoTrimTitle = stringResource(R.string.tool_video_trim_title)
+    val toolVideoTrimSubtitle = stringResource(R.string.tool_video_trim_sub)
+    val toolFrameExtractTitle = stringResource(R.string.tool_frame_extract_title)
+    val toolFrameExtractSubtitle = stringResource(R.string.tool_frame_extract_sub)
+    val toolVideoInfoTitle = stringResource(R.string.tool_video_info_title)
+    val toolVideoInfoSubtitle = stringResource(R.string.tool_video_info_sub)
+    val toolChecksumTitle = stringResource(R.string.tool_checksum_title)
+    val toolChecksumSubtitle = stringResource(R.string.tool_checksum_sub)
+    val toolBatchMetadataTitle = stringResource(R.string.tool_batch_metadata_title)
+    val toolBatchMetadataSubtitle = stringResource(R.string.tool_batch_metadata_sub)
+    val toolManualIndexingTitle = stringResource(R.string.tool_manual_indexing_title)
+    val toolManualIndexingSubtitle = stringResource(R.string.tool_manual_indexing_sub)
 
     var query by remember { mutableStateOf("") }
     var videoInfo by remember { mutableStateOf<VideoInfoData?>(null) }
@@ -203,52 +226,53 @@ fun MediaToolsScreen(
     val imageRequest = remember { PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly) }
     val videoRequest = remember { PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly) }
 
-    val imageTools = remember(pickEditor, pickMetadata, pickCollage, pickStitch, onOpenBatchMetadataEditor) {
+    val imageTools = remember(pickEditor, pickMetadata, pickCollage, pickStitch, onOpenBatchMetadataEditor, toolEditorTitle, toolEditorSubtitle, toolMetadataTitle, toolMetadataSubtitle, toolCollageTitle, toolCollageSubtitle, toolStitchTitle, toolStitchSubtitle, toolDuplicatesTitle, toolDuplicatesSubtitle, toolBatchMetadataTitle, toolBatchMetadataSubtitle) {
         listOf(
-            MediaToolItem(R.drawable.ic_ms_tune, context.getString(R.string.tool_editor_title), context.getString(R.string.tool_editor_sub)) {
+            MediaToolItem(R.drawable.ic_ms_tune, toolEditorTitle, toolEditorSubtitle) {
                 pickEditor.launch(imageRequest)
             },
-            MediaToolItem(R.drawable.ic_ms_info, context.getString(R.string.tool_metadata_title), context.getString(R.string.tool_metadata_sub)) {
+            MediaToolItem(R.drawable.ic_ms_info, toolMetadataTitle, toolMetadataSubtitle) {
                 pickMetadata.launch(imageRequest)
             },
-            MediaToolItem(R.drawable.ic_ms_description, context.getString(R.string.tool_batch_metadata_title), context.getString(R.string.tool_batch_metadata_sub), onOpenBatchMetadataEditor),
-            MediaToolItem(R.drawable.ic_ms_dashboard, context.getString(R.string.tool_collage_title), context.getString(R.string.tool_collage_sub)) {
+            MediaToolItem(R.drawable.ic_ms_description, toolBatchMetadataTitle, toolBatchMetadataSubtitle, onOpenBatchMetadataEditor),
+            MediaToolItem(R.drawable.ic_ms_dashboard, toolCollageTitle, toolCollageSubtitle) {
                 pickCollage.launch(imageRequest)
             },
-            MediaToolItem(R.drawable.ic_ms_merge, context.getString(R.string.tool_stitch_title), context.getString(R.string.tool_stitch_sub)) {
+            MediaToolItem(R.drawable.ic_ms_merge, toolStitchTitle, toolStitchSubtitle) {
                 pickStitch.launch(imageRequest)
             },
-            MediaToolItem(R.drawable.ic_ms_cleaning_services, context.getString(R.string.tool_duplicates_title), context.getString(R.string.tool_duplicates_sub), onOpenDuplicateCleaner)
+            MediaToolItem(R.drawable.ic_ms_cleaning_services, toolDuplicatesTitle, toolDuplicatesSubtitle, onOpenDuplicateCleaner)
         )
     }
-    val videoTools = remember(pickTrimmer, pickFrames, pickVideoInfo) {
+    val videoTools = remember(pickTrimmer, pickFrames, pickVideoInfo, toolVideoTrimTitle, toolVideoTrimSubtitle, toolFrameExtractTitle, toolFrameExtractSubtitle, toolVideoInfoTitle, toolVideoInfoSubtitle) {
         listOf(
-            MediaToolItem(R.drawable.ic_ms_crop, context.getString(R.string.tool_video_trim_title), context.getString(R.string.tool_video_trim_sub)) {
+            MediaToolItem(R.drawable.ic_ms_crop, toolVideoTrimTitle, toolVideoTrimSubtitle) {
                 pickTrimmer.launch(videoRequest)
             },
-            MediaToolItem(R.drawable.ic_ms_image, context.getString(R.string.tool_frame_extract_title), context.getString(R.string.tool_frame_extract_sub)) {
+            MediaToolItem(R.drawable.ic_ms_image, toolFrameExtractTitle, toolFrameExtractSubtitle) {
                 pickFrames.launch(videoRequest)
             },
-            MediaToolItem(R.drawable.ic_ms_videocam, context.getString(R.string.tool_video_info_title), context.getString(R.string.tool_video_info_sub)) {
+            MediaToolItem(R.drawable.ic_ms_videocam, toolVideoInfoTitle, toolVideoInfoSubtitle) {
                 pickVideoInfo.launch(videoRequest)
             }
         )
     }
-    val utilityTools = remember(pickChecksum, onOpenManualIndexing) {
+    val utilityTools = remember(pickChecksum, onOpenManualIndexing, toolChecksumTitle, toolChecksumSubtitle, toolManualIndexingTitle, toolManualIndexingSubtitle) {
         listOf(
-            MediaToolItem(R.drawable.ic_ms_fingerprint, context.getString(R.string.tool_checksum_title), context.getString(R.string.tool_checksum_sub)) {
+            MediaToolItem(R.drawable.ic_ms_fingerprint, toolChecksumTitle, toolChecksumSubtitle) {
                 pickChecksum.launch(arrayOf("*/*"))
             },
-            MediaToolItem(R.drawable.ic_ms_refresh, context.getString(R.string.tool_manual_indexing_title), context.getString(R.string.tool_manual_indexing_sub), onOpenManualIndexing)
+            MediaToolItem(R.drawable.ic_ms_refresh, toolManualIndexingTitle, toolManualIndexingSubtitle, onOpenManualIndexing)
         )
     }
 
-    val normalizedQuery = query.trim().lowercase(Locale.getDefault())
+    val searchLocale = LocalLocale.current.platformLocale
+    val normalizedQuery = query.trim().lowercase(searchLocale)
     fun filterTools(tools: List<MediaToolItem>): List<MediaToolItem> =
         if (normalizedQuery.isEmpty()) tools
         else tools.filter {
-            it.title.lowercase(Locale.getDefault()).contains(normalizedQuery) ||
-                it.subtitle.lowercase(Locale.getDefault()).contains(normalizedQuery)
+            it.title.lowercase(searchLocale).contains(normalizedQuery) ||
+                it.subtitle.lowercase(searchLocale).contains(normalizedQuery)
         }
     val filteredImage = filterTools(imageTools)
     val filteredVideo = filterTools(videoTools)

@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
@@ -86,6 +87,14 @@ fun BackupRestoreScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val uiLocale = LocalLocale.current.platformLocale
+    val backupCreatingLabel = stringResource(R.string.backup_creating)
+    val backupReadingLabel = stringResource(R.string.backup_reading)
+    val backupRestoreFromFileLabel = stringResource(R.string.backup_restore_from_file)
+    val backupRestoreTitleLabel = stringResource(R.string.backup_restore_title)
+    val backupRestoringLabel = stringResource(R.string.backup_restoring)
+    val backupRestoredWithSafetyFormat = stringResource(R.string.backup_restored_with_safety)
+    val backupRestoredCountFormat = stringResource(R.string.backup_restored_count)
     val scope = rememberCoroutineScope()
     val repo = remember { SettingsRepository.getInstance(context) }
     val manager = remember { BackupManager.getInstance(context) }
@@ -160,7 +169,7 @@ fun BackupRestoreScreen(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri: Uri? ->
         if (uri != null) {
-            runBusy(context.getString(R.string.backup_creating)) {
+            runBusy(backupCreatingLabel) {
                 withContext(Dispatchers.IO) {
                     manager.writeBackupToUri(uri, selectedCategories)
                 }
@@ -173,10 +182,10 @@ fun BackupRestoreScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            runBusy(context.getString(R.string.backup_reading)) {
+            runBusy(backupReadingLabel) {
                 val decoded = withContext(Dispatchers.IO) { manager.readBackupFromUri(uri) }
                 pendingBackup = decoded
-                pendingBackupName = uri.lastPathSegment ?: context.getString(R.string.backup_restore_from_file)
+                pendingBackupName = uri.lastPathSegment ?: backupRestoreFromFileLabel
                 pendingBackupFile = null
             }
         }
@@ -337,7 +346,7 @@ fun BackupRestoreScreen(
                                     Toast.makeText(context, R.string.backup_select_category, Toast.LENGTH_SHORT).show()
                                     return@OutlinedButton
                                 }
-                                runBusy(context.getString(R.string.backup_creating)) {
+                                runBusy(backupCreatingLabel) {
                                     val file = withContext(Dispatchers.IO) {
                                         manager.createInternalBackup(selectedCategories)
                                     }
@@ -630,7 +639,7 @@ fun BackupRestoreScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable(enabled = !isBusy) {
-                                        runBusy(context.getString(R.string.backup_reading)) {
+                                        runBusy(backupReadingLabel) {
                                             val decoded = withContext(Dispatchers.IO) {
                                                 manager.readInternalBackup(info.file)
                                             }
@@ -673,7 +682,7 @@ fun BackupRestoreScreen(
                                 }
                                 TextButton(
                                     onClick = {
-                                        runBusy(context.getString(R.string.backup_restore_title)) {
+                                        runBusy(backupRestoreTitleLabel) {
                                             val decoded = withContext(Dispatchers.IO) {
                                                 manager.readInternalBackup(info.file)
                                             }
@@ -701,14 +710,14 @@ fun BackupRestoreScreen(
             isRestoring = isBusy,
             onDismiss = { if (!isBusy) { pendingBackup = null; pendingBackupFile = null } },
             onRestore = { categories, mode ->
-                runBusy(context.getString(R.string.backup_restoring)) {
+                runBusy(backupRestoringLabel) {
                     val (applied, safetyName) = withContext(Dispatchers.IO) {
                         manager.restore(backup, categories, mode)
                     }
                     val message = if (safetyName != null) {
-                        context.getString(R.string.backup_restored_with_safety, applied)
+                        String.format(uiLocale, backupRestoredWithSafetyFormat, applied)
                     } else {
-                        context.getString(R.string.backup_restored_count, applied)
+                        String.format(uiLocale, backupRestoredCountFormat, applied)
                     }
                     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                     pendingBackup = null
