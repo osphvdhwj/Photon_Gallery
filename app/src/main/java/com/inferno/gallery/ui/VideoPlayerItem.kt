@@ -470,7 +470,11 @@ fun VideoPlayerItemWithResolvedUri(
             try {
                 val metadata = android.media.MediaMetadataRetriever()
                 val dimensions = try {
-                    metadata.setDataSource(context, uri)
+                    if (uri.scheme == "http" || uri.scheme == "https") {
+                        metadata.setDataSource(uri.toString(), httpHeaders)
+                    } else {
+                        metadata.setDataSource(context, uri)
+                    }
                     Triple(
                         metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH),
                         metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT),
@@ -539,7 +543,7 @@ fun VideoPlayerItemWithResolvedUri(
         }
         detectedCrop = withContext(Dispatchers.IO) {
             try {
-                AutoCropDetector.detectVideo(context, uri)
+                AutoCropDetector.detectVideo(context, uri, httpHeaders = httpHeaders)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
