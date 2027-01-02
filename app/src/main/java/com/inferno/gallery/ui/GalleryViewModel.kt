@@ -654,12 +654,15 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         // then stagger them so cold start remains focused on showing the library.
         viewModelScope.launch(Dispatchers.IO) {
             kotlinx.coroutines.delay(12_000L)
+            awaitGalleryIdle()
             scanForDuplicates()
 
             kotlinx.coroutines.delay(18_000L)
+            awaitGalleryIdle()
             scanPhotoSpheres()
 
             kotlinx.coroutines.delay(18_000L)
+            awaitGalleryIdle()
             val currentVersion = 3
             val storedVersion = settingsRepository.docClassifierVersionFlow.first()
             val force = storedVersion < currentVersion
@@ -704,6 +707,21 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             settingsRepository.memoriesDismissedFlow.collect { dismissed ->
                 _isMemoriesDismissed.value = dismissed
             }
+        }
+    }
+
+    /**
+     * Wait until the user has stopped interacting with the native gallery grid before
+     * starting noncritical file scans. This keeps maintenance IO from competing with scroll
+     * and thumbnail decoding on mid-range devices.
+     */
+    private suspend fun awaitGalleryIdle() {
+        while (true) {
+            while (com.inferno.gallery.data.ThumbnailScrollThrottle.isFastScrolling) {
+                kotlinx.coroutines.delay(400L)
+            }
+            kotlinx.coroutines.delay(1_200L)
+            if (!com.inferno.gallery.data.ThumbnailScrollThrottle.isFastScrolling) return
         }
     }
 
