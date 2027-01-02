@@ -560,6 +560,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     // up to five full MediaStore reads in parallel.
     // Declared before init {} because init calls runFastInitialSync().
     private val initialSyncInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+    // init and Activity.onResume can arrive back-to-back; coalesce them into one delta sync.
+    private val lastFastSyncRequestAtMs = java.util.concurrent.atomic.AtomicLong(0L)
 
     private val mediaStoreChangeChannel = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
     private val observerThread = android.os.HandlerThread("MediaStoreObserver").apply { start() }
@@ -744,6 +746,12 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         if (!hasStoragePermissions(getApplication())) {
             android.util.Log.d("GalleryViewModel", "Fast sync deferred: storage permissions not yet granted")
             return
+        }
+        val requestAt = android.os.SystemClock.elapsedRealtime()
+        while (true) {
+            val previousRequestAt = lastFastSyncRequestAtMs.get()
+            if (!force && requestAt - previousRequestAt < 5_000L) return
+            if (lastFastSyncRequestAtMs.compareAndSet(previousRequestAt, requestAt)) break
         }
         if (!initialSyncInFlight.compareAndSet(false, true)) return
         _isInitialSyncRunning.value = true
