@@ -10,23 +10,23 @@ class VideoGestureAndCropTest {
     @Test
     fun seekDeltaIsBoundedByDurationAndTwoMinutes() {
         assertEquals(0L, VideoGestureMath.seekDeltaMs(0L, 0.5f))
-        assertEquals(30_000L, VideoGestureMath.seekDeltaMs(60_000L, 0.5f))
-        assertEquals(-30_000L, VideoGestureMath.seekDeltaMs(60_000L, -0.5f))
+        assertEquals(45_000L, VideoGestureMath.seekDeltaMs(60_000L, 0.5f))
+        assertEquals(-45_000L, VideoGestureMath.seekDeltaMs(60_000L, -0.5f))
         assertEquals(120_000L, VideoGestureMath.seekDeltaMs(600_000L, 1f))
-        assertEquals(60_000L, VideoGestureMath.seekDeltaMs(600_000L, 0.5f))
+        assertEquals(120_000L, VideoGestureMath.seekDeltaMs(600_000L, 0.5f))
     }
 
     @Test
     fun seekPreviewClampsToVideoBounds() {
         assertEquals(0L, VideoGestureMath.seekPreviewMs(5_000L, 60_000L, -0.5f))
         assertEquals(60_000L, VideoGestureMath.seekPreviewMs(59_000L, 60_000L, 0.5f))
-        assertEquals(25_000L, VideoGestureMath.seekPreviewMs(10_000L, 60_000L, 0.25f))
+        assertEquals(32_500L, VideoGestureMath.seekPreviewMs(10_000L, 60_000L, 0.25f))
     }
 
     @Test
     fun verticalDragUpIncreasesBrightnessAndVolume() {
-        assertEquals(0.75f, VideoGestureMath.adjustBrightness(0.5f, -250f, 1000f), 0.001f)
-        assertEquals(0.25f, VideoGestureMath.adjustVolume(0.5f, 250f, 1000f), 0.001f)
+        assertEquals(0.875f, VideoGestureMath.adjustBrightness(0.5f, -250f, 1000f), 0.001f)
+        assertEquals(0.125f, VideoGestureMath.adjustVolume(0.5f, 250f, 1000f), 0.001f)
         assertEquals(1f, VideoGestureMath.adjustBrightness(0.9f, -1000f, 1000f), 0.001f)
         assertEquals(0f, VideoGestureMath.adjustVolume(0.1f, 1000f, 1000f), 0.001f)
     }
