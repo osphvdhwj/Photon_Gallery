@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.asPaddingValues
@@ -714,7 +715,7 @@ fun MainAppLayout(
                             .fillMaxWidth()
                             .then(
                                 if (topBarHeightPx > 0f) {
-                                    Modifier.height(
+                                    Modifier.requiredHeight(
                                         with(androidx.compose.ui.platform.LocalDensity.current) {
                                             topBarHeightPx.toDp()
                                         }
