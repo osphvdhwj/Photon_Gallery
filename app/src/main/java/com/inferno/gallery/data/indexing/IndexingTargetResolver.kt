@@ -326,15 +326,26 @@ object IndexingTargetResolver {
         if (rootReadable && root != null) {
             folderRoots.add(root.absolutePath)
             val noMediaCache = HashMap<String, Boolean>()
-            walkDirectory(
+            val fullyReadable = walkDirectory(
                 dir = root,
                 root = root,
                 showHidden = showHidden,
                 noMediaCache = noMediaCache,
                 targetUri = target.uri,
                 files = files,
-                seenPaths = seenPaths
+                seenPaths = seenPaths,
+                visitedDirectories = linkedSetOf()
             )
+            if (!fullyReadable) {
+                failures.add(
+                    IndexingFailure(
+                        target = target.displayName.ifBlank { "Folder" },
+                        path = root.absolutePath,
+                        reason = "Some selected folder contents could not be read.",
+                        stage = "RESOLVE"
+                    )
+                )
+            }
             return
         }
 
@@ -372,18 +383,28 @@ object IndexingTargetResolver {
         noMediaCache: HashMap<String, Boolean>,
         targetUri: String,
         files: MutableList<ResolvedFile>,
-        seenPaths: MutableSet<String>
-    ) {
-        val children = runCatching { dir.listFiles() }.getOrNull() ?: return
+        seenPaths: MutableSet<String>,
+        visitedDirectories: MutableSet<String>
+    ): Boolean {
+        val rootCanonical = runCatching { root.canonicalPath }.getOrNull() ?: root.absolutePath
+        val rootPrefix = if (rootCanonical.endsWith(File.separator)) rootCanonical else rootCanonical + File.separator
+        val canonicalDir = runCatching { dir.canonicalPath }.getOrNull() ?: return false
+        if (canonicalDir != rootCanonical && !canonicalDir.startsWith(rootPrefix)) return true
+        // Avoid following symlink cycles or scanning the same directory more than once.
+        if (!visitedDirectories.add(canonicalDir)) return true
+
+        val children = runCatching { dir.listFiles() }.getOrNull() ?: return false
+        var fullyReadable = true
         for (child in children) {
-            if (child.name.startsWith(".")) continue
+            if (!showHidden && child.name.startsWith(".")) continue
             if (child.isDirectory) {
                 if (!showHidden && NoMediaUtils.isDirectoryHiddenByNoMedia(child, noMediaCache)) continue
-                // Guard against symlink loops outside the selected root.
-                val canonical = runCatching { child.canonicalPath }.getOrNull() ?: continue
-                val rootCanonical = runCatching { root.canonicalPath }.getOrNull() ?: root.absolutePath
-                if (!canonical.startsWith(rootCanonical)) continue
-                walkDirectory(child, root, showHidden, noMediaCache, targetUri, files, seenPaths)
+                if (!walkDirectory(
+                        child, root, showHidden, noMediaCache, targetUri, files, seenPaths, visitedDirectories
+                    )
+                ) {
+                    fullyReadable = false
+                }
             } else if (child.isFile && MediaSyncEngine.isMediaFile(child.name)) {
                 if (!showHidden && NoMediaUtils.isPathHiddenByNoMedia(child.absolutePath, noMediaCache)) continue
                 val path = child.absolutePath
@@ -392,6 +413,7 @@ object IndexingTargetResolver {
                 }
             }
         }
+        return fullyReadable
     }
 
     private fun collectTreeDocuments(
