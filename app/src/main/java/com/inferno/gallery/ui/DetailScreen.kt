@@ -2136,6 +2136,9 @@ fun DetailScreen(
                                 placeholderCacheKey = thumbnailMemoryKey(item.id, placeholderSizePx, item.dateModified),
                                 sharedPlayerHolder = sharedVideoPlayerHolder,
                                 onScrubbingChanged = { isVideoScrubbing = it },
+                                controlsBottomPadding = if (viewerFilmstripEnabled && galleryItems.size > 1) {
+                                    if (activePhotoStack != null && activeStackMembers.size > 1) 220.dp else 150.dp
+                                } else 88.dp,
                                 onScaleChanged = { newScale ->
                                     if (page == pagerState.currentPage) {
                                         currentScale = newScale
