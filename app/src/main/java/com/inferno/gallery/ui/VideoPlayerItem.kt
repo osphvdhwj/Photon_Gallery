@@ -924,8 +924,13 @@ fun VideoPlayerItemWithResolvedUri(
                                     val value = VideoGestureMath.adjustVolume(startVolume, total.y, h)
                                     val vol = (value * maxVolume).roundToInt().coerceIn(0, maxVolume)
                                     audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, vol, 0)
-                                    if (value > 0f && isMuted) isMuted = false
-                                    gestureOverlay = VideoGestureOverlay.Volume(value)
+                                    // Keep the visible mute control synchronized with the actual
+                                    // system music-stream level after gesture adjustments.
+                                    val gestureMuted = vol == 0
+                                    if (isMuted != gestureMuted) isMuted = gestureMuted
+                                    gestureOverlay = VideoGestureOverlay.Volume(
+                                        if (gestureMuted) 0f else vol.toFloat() / maxVolume
+                                    )
                                 }
                             }
                         }
