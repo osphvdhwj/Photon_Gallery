@@ -73,6 +73,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -143,8 +146,7 @@ fun FloatingNavigationPill(
 
     BoxWithConstraints(
         modifier = modifier
-            .fillMaxWidth()
-            .pointerInput(Unit) {},
+            .fillMaxWidth(),
         contentAlignment = pillAlignment
     ) {
         val tabCount = if (showVideosTab) 4 else 3
@@ -366,6 +368,10 @@ fun FloatingNavigationPill(
                             scaleY = searchTouchScale
                         }
                         .clip(CircleShape)
+                        .semantics {
+                            selected = isSearchSelected
+                            role = Role.Tab
+                        }
                         .combinedClickable(
                             interactionSource = searchInteractionSource,
                             indication = ripple(
@@ -712,6 +718,10 @@ private fun PillDockSlotItem(
             }
             .clip(CircleShape)
             .background(activeSlotBg, CircleShape)
+            .semantics {
+                selected = isSelected
+                role = Role.Tab
+            }
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = ripple(
