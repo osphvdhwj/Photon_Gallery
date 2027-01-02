@@ -70,11 +70,16 @@ class ReverseGeocodeWorker(
                             if (file != null && file.exists()) {
                                 val exif = androidx.exifinterface.media.ExifInterface(path)
                                 val latLong = exif.latLong
-                                if (latLong != null && latLong.size >= 2 && (latLong[0] != 0.0 || latLong[1] != 0.0)) {
+                                val latitude = latLong?.getOrNull(0)
+                                val longitude = latLong?.getOrNull(1)
+                                if (latitude != null && longitude != null &&
+                                    latitude.isFinite() && longitude.isFinite() &&
+                                    latitude in -90.0..90.0 && longitude in -180.0..180.0
+                                ) {
                                     com.inferno.gallery.data.db.GpsCoordinateUpdate(
                                         id = candidate.id,
-                                        latitude = latLong[0],
-                                        longitude = latLong[1]
+                                        latitude = latitude,
+                                        longitude = longitude
                                     )
                                 } else {
                                     newlyCheckedNoGps.add(candidate.id to fileVersionFingerprint(path))
