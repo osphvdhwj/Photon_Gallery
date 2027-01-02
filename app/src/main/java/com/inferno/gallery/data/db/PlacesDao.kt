@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteQuery
 
 @Dao
 interface PlacesDao {
-    @Query("SELECT mediaId FROM geocoded_locations")
+    @Query("SELECT mediaId FROM geocoded_locations WHERE placeName NOT LIKE 'Location (%'")
     suspend fun getAllGeocodedMediaIds(): List<Long>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

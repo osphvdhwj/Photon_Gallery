@@ -119,6 +119,7 @@ class ReverseGeocodeWorker(
             val geocoder = if (Geocoder.isPresent()) Geocoder(applicationContext, Locale.getDefault()) else null
             val chunk = toProcess.take(250)
             val locations = mutableListOf<GeocodedLocation>()
+            var hasUnresolvedPlaceNames = false
 
             for (media in chunk) {
                 if (isStopped) break
@@ -129,7 +130,13 @@ class ReverseGeocodeWorker(
                         getPlaceName(geocoder, lat, lon)
                     } else null
 
-                    val resolvedPlace = placeName ?: String.format(Locale.US, "Location (%.2f, %.2f)", lat, lon)
+                    if (placeName.isNullOrBlank() && geocoder != null) {
+                        // Keep the coordinate fallback visible, but allow a later run to
+                        // replace it with a real place name when the provider recovers.
+                        hasUnresolvedPlaceNames = true
+                    }
+                    val resolvedPlace = placeName?.takeIf { it.isNotBlank() }
+                        ?: String.format(Locale.US, "Location (%.2f, %.2f)", lat, lon)
                     locations.add(
                         GeocodedLocation(
                             mediaId = media.id,
@@ -145,7 +152,11 @@ class ReverseGeocodeWorker(
                 Log.d(TAG, "Successfully inserted ${locations.size} reverse-geocoded locations.")
             }
 
-            if (toProcess.size > chunk.size) {
+            // Retry a few times for transient geocoder failures. The DAO deliberately excludes
+            // coordinate-only fallback rows, so a future scheduled pass can also retry them.
+            if (toProcess.size > chunk.size ||
+                (hasUnresolvedPlaceNames && runAttemptCount < 3)
+            ) {
                 return@withContext Result.retry()
             }
 
