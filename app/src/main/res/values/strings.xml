@@ -2458,6 +2458,8 @@ You will not be able to scan new photos for text until you download them again. 
 
     <!-- Manual indexing: queue, profiles, progress -->
     <string name="manual_indexing_open">Select files &amp; folders</string>
+    <string name="manual_indexing_targeted_show">Show targeted file and folder scan</string>
+    <string name="manual_indexing_targeted_hide">Hide targeted file and folder scan</string>
     <string name="manual_indexing_ai_title">AI indexing categories</string>
     <string name="manual_indexing_ai_sub">Choose which existing on-device AI indexes to run. Object and scene recognition uses Smart Search; faces and text are separate indexes.</string>
     <string name="manual_indexing_objects">Objects and scenes</string>
