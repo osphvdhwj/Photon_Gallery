@@ -531,18 +531,18 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
                 }
 
                 val uniqueToDelete = toDelete.distinct()
+                if (toInsert.isNotEmpty()) {
+                    Log.d(TAG, "Inserting/Updating ${toInsert.size} items in Room SSOT.")
+                    dropStaleScanResults(edited)
+                }
                 // New MediaStore IDs are FK parents of faces and scan status. Insert/upsert
                 // replacement rows before migrating child records, then remove old parents.
-                // Keep the migration, deletion and final metadata upsert atomic so a failed
+                // Keep the ID migration, deletion and final metadata upsert atomic so a failed
                 // migration cannot leave a half-reconciled gallery.
                 database.withTransaction {
                     if (uniqueToDelete.isNotEmpty() && toInsert.isNotEmpty()) {
                         database.mediaDao().insertAllChunked(toInsert)
                         migrateMovedMediaMetadata(uniqueToDelete, toInsert)
-                    }
-                    if (toInsert.isNotEmpty()) {
-                        Log.d(TAG, "Inserting/Updating ${toInsert.size} items in Room SSOT.")
-                        dropStaleScanResults(edited)
                     }
                     if (uniqueToDelete.isNotEmpty()) {
                         Log.d(TAG, "Deleting ${uniqueToDelete.size} items from Room SSOT.")
