@@ -24,6 +24,12 @@ class VideoGestureAndCropTest {
     }
 
     @Test
+    fun gestureSensitivityReachesSeekAndVolumeTargetsWithShorterSwipes() {
+        assertEquals(120_000L, VideoGestureMath.seekDeltaMs(600_000L, 0.5f))
+        assertEquals(0.125f, VideoGestureMath.adjustVolume(0.5f, 250f, 1000f), 0.001f)
+    }
+
+    @Test
     fun verticalDragUpIncreasesBrightnessAndVolume() {
         assertEquals(0.875f, VideoGestureMath.adjustBrightness(0.5f, -250f, 1000f), 0.001f)
         assertEquals(0.125f, VideoGestureMath.adjustVolume(0.5f, 250f, 1000f), 0.001f)
