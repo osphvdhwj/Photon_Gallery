@@ -84,7 +84,7 @@ fun ManualIndexingScreen(
     var indexObjects by remember { mutableStateOf(true) }
     var indexFaces by remember { mutableStateOf(true) }
     var indexText by remember { mutableStateOf(true) }
-    var showTargetedScan by remember { mutableStateOf(false) }
+    var showTargetedScan by remember(run.status) { mutableStateOf(run.status != IndexingRunStatus.IDLE) }
     val objectProgress by IndexingProgressManager.clipProgress.collectAsState()
     val faceProgress by IndexingProgressManager.faceProgress.collectAsState()
     val textProgress by IndexingProgressManager.ocrProgress.collectAsState()
