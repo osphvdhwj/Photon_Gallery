@@ -29,7 +29,7 @@ data class VideoStabilizationPlan(
  * Estimates low-frequency camera movement from downsampled frames. All analysis stays on-device;
  * the resulting transform is applied by Media3 during export.
  */
-@OptIn(UnstableApi::class)
+@UnstableApi
 object VideoStabilizationAnalyzer {
     private const val MAX_SAMPLES = 180
     private const val MIN_SAMPLE_INTERVAL_MS = 120L
@@ -247,7 +247,7 @@ internal object VideoStabilizationMath {
     }
 }
 
-@OptIn(UnstableApi::class)
+@UnstableApi
 class VideoStabilizationTransformation(
     private val plan: VideoStabilizationPlan
 ) : MatrixTransformation {

@@ -62,9 +62,9 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 
 /** Multi-clip Media3 export with optional audio/video crossfades. Source files are never modified. */
-@OptIn(UnstableApi::class)
+@UnstableApi
 object VideoMontageEngine {
-    @OptIn(UnstableApi::class)
+    @UnstableApi
     suspend fun concatenate(
         context: Context,
         sourceUris: List<Uri>,
@@ -464,7 +464,7 @@ object VideoMontageEngine {
         }
     }
 
-    @OptIn(UnstableApi::class)
+    @UnstableApi
     private fun createEditedItem(
         context: Context,
         uri: Uri,
@@ -703,7 +703,7 @@ internal object MontageCrossfadeMath {
     }
 }
 
-@OptIn(UnstableApi::class)
+@UnstableApi
 private class MontageCrossfadeCompositorSettings(
     private val outputWidth: Int?,
     private val outputHeight: Int?,
@@ -754,7 +754,7 @@ private fun createBlackGapPlaceholder(cacheDir: File): File {
     }
 }
 
-@OptIn(UnstableApi::class)
+@UnstableApi
 private fun createGapPlaceholderItem(
     file: File,
     durationMs: Long,
@@ -782,7 +782,7 @@ private fun createGapPlaceholderItem(
         .build()
 }
 
-@OptIn(UnstableApi::class)
+@UnstableApi
 private class MontageEnvelopeAudioProcessor(
     private val gain: Float,
     private val durationMs: Long,
@@ -848,7 +848,7 @@ private class MontageEnvelopeAudioProcessor(
     }
 }
 
-@OptIn(UnstableApi::class)
+@UnstableApi
 @androidx.annotation.RequiresApi(26)
 private class MontageSharpenConvolution(private val amount: Float) : SeparableConvolution() {
     override fun getConvolution(presentationTimeUs: Long): ConvolutionFunction1D {
@@ -866,7 +866,7 @@ private class MontageSharpenConvolution(private val amount: Float) : SeparableCo
     }
 }
 
-@OptIn(UnstableApi::class)
+@UnstableApi
 private class MontageVolumeAudioProcessor(private val gain: Float) : androidx.media3.common.audio.BaseAudioProcessor() {
     private var configuredEncoding: Int = androidx.media3.common.C.ENCODING_INVALID
 
