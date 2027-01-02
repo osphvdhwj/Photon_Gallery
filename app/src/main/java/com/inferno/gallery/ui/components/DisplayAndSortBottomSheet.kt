@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -85,6 +86,11 @@ fun DisplayAndSortBottomSheet(
     onSortOrderChange: (SortOrder) -> Unit = {},
     albumSortOrder: SortOrder = SortOrder.NameAsc,
     onAlbumSortOrderChange: (SortOrder) -> Unit = {},
+    isAlbumDetailScreen: Boolean = false,
+    applyToAllAlbums: Boolean = false,
+    excludeFromApplyToAll: Boolean = false,
+    onApplyToAllAlbumsChange: (Boolean) -> Unit = {},
+    onExcludeFromApplyToAllChange: (Boolean) -> Unit = {},
     onDismissRequest: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -216,6 +222,61 @@ fun DisplayAndSortBottomSheet(
                             onClick = { onSelectViewMode(ViewMode.Immersive) },
                             modifier = Modifier.weight(1f)
                         )
+                    }
+                }
+            }
+
+            if (isAlbumDetailScreen) {
+                Surface(
+                    shape = ShapeMedium,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics { role = Role.Checkbox; selected = applyToAllAlbums }
+                                .clickable { onApplyToAllAlbumsChange(!applyToAllAlbums) }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = applyToAllAlbums,
+                                onCheckedChange = onApplyToAllAlbumsChange
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.album_display_apply_to_all),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                                )
+                                Text(
+                                    text = stringResource(R.string.album_display_apply_to_all_summary),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        AnimatedVisibility(visible = applyToAllAlbums) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .semantics { role = Role.Checkbox; selected = excludeFromApplyToAll }
+                                    .clickable { onExcludeFromApplyToAllChange(!excludeFromApplyToAll) }
+                                    .padding(start = 48.dp, end = 8.dp, top = 2.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = excludeFromApplyToAll,
+                                    onCheckedChange = onExcludeFromApplyToAllChange
+                                )
+                                Text(
+                                    text = stringResource(R.string.album_display_exclude_from_apply_to_all),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                 }
             }
