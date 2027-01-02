@@ -33,19 +33,11 @@ object VideoGestureMath {
      * thirds, while an upward swipe in the center opens media information.
      */
     fun classifyVerticalGesture(dx: Float, dy: Float, startX: Float, width: Float): Int {
-        if (isHorizontalIntent(dx, dy) || width <= 0f || dy >= 0f) {
-            return if (isHorizontalIntent(dx, dy)) GESTURE_NONE else {
-                when {
-                    startX < width / 3f -> GESTURE_BRIGHTNESS
-                    startX >= width * 2f / 3f -> GESTURE_VOLUME
-                    else -> GESTURE_NONE
-                }
-            }
-        }
+        if (width <= 0f || isHorizontalIntent(dx, dy)) return GESTURE_NONE
         return when {
             startX < width / 3f -> GESTURE_BRIGHTNESS
             startX >= width * 2f / 3f -> GESTURE_VOLUME
-            else -> GESTURE_INFO
+            dy < 0f -> GESTURE_INFO
+            else -> GESTURE_NONE
         }
-    }
-}
+    }}
