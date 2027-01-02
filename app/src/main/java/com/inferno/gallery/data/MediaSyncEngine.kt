@@ -531,19 +531,29 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
                 }
 
                 val uniqueToDelete = toDelete.distinct()
-                if (uniqueToDelete.isNotEmpty() && toInsert.isNotEmpty()) {
-                    migrateMovedMediaMetadata(uniqueToDelete, toInsert)
+                // New MediaStore IDs are FK parents of faces and scan status. Insert/upsert
+                // replacement rows before migrating child records, then remove old parents.
+                // Keep the migration, deletion and final metadata upsert atomic so a failed
+                // migration cannot leave a half-reconciled gallery.
+                database.withTransaction {
+                    if (uniqueToDelete.isNotEmpty() && toInsert.isNotEmpty()) {
+                        database.mediaDao().insertAllChunked(toInsert)
+                        migrateMovedMediaMetadata(uniqueToDelete, toInsert)
+                    }
+                    if (toInsert.isNotEmpty()) {
+                        Log.d(TAG, "Inserting/Updating ${toInsert.size} items in Room SSOT.")
+                        dropStaleScanResults(edited)
+                    }
+                    if (uniqueToDelete.isNotEmpty()) {
+                        Log.d(TAG, "Deleting ${uniqueToDelete.size} items from Room SSOT.")
+                        database.mediaDao().deleteByIdsChunked(uniqueToDelete)
+                    }
+                    if (toInsert.isNotEmpty()) {
+                        database.mediaDao().insertAllChunked(toInsert)
+                    }
                 }
                 if (uniqueToDelete.isNotEmpty()) {
-                    Log.d(TAG, "Deleting ${uniqueToDelete.size} items from Room SSOT.")
-                    database.mediaDao().deleteByIdsChunked(uniqueToDelete)
                     TrashRetentionTracker.removeTrashed(appContext, uniqueToDelete)
-                }
-
-                if (toInsert.isNotEmpty()) {
-                    Log.d(TAG, "Inserting/Updating ${toInsert.size} items in Room SSOT.")
-                    dropStaleScanResults(edited)
-                    database.mediaDao().insertAllChunked(toInsert)
                 }
 
                 scheduleIndexing(newPhotosCount + edited.size)
