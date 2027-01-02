@@ -865,14 +865,14 @@ fun VideoPlayerItemWithResolvedUri(
                                 // Never consume horizontal swipes: DetailScreen changes media.
                                 mode = -1
                             } else {
-                                mode = when {
-                                    start.x < w / 3f -> 1
-                                    start.x >= w * 2f / 3f -> 2
-                                    else -> 3
-                                }
-                                if (mode == 3 && total.y >= 0f) mode = -1
+                                mode = VideoGestureMath.classifyVerticalGesture(
+                                    dx = total.x,
+                                    dy = total.y,
+                                    startX = start.x,
+                                    width = w
+                                ).takeIf { it != VideoGestureMath.GESTURE_NONE } ?: -1
                                 when (mode) {
-                                    1 -> {
+                                    VideoGestureMath.GESTURE_BRIGHTNESS -> {
                                         val attrs = gestureWindow?.attributes
                                         startBrightness = attrs?.screenBrightness?.takeIf { it >= 0f }
                                             ?: runCatching {
@@ -887,7 +887,7 @@ fun VideoPlayerItemWithResolvedUri(
                                                 ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
                                         }
                                     }
-                                    2 -> {
+                                    VideoGestureMath.GESTURE_VOLUME -> {
                                         maxVolume = audioManager
                                             ?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
                                             ?.coerceAtLeast(1) ?: 1
@@ -899,10 +899,10 @@ fun VideoPlayerItemWithResolvedUri(
                             }
                         }
 
-                        if (mode in 1..3) {
+                        if (mode in VideoGestureMath.GESTURE_BRIGHTNESS..VideoGestureMath.GESTURE_INFO) {
                             change.consume()
                             when (mode) {
-                                1 -> {
+                                VideoGestureMath.GESTURE_BRIGHTNESS -> {
                                     val value = VideoGestureMath.adjustBrightness(startBrightness, total.y, h)
                                     gestureWindow?.let { wnd ->
                                         val attrs = wnd.attributes
@@ -911,7 +911,7 @@ fun VideoPlayerItemWithResolvedUri(
                                     }
                                     gestureOverlay = VideoGestureOverlay.Brightness(value)
                                 }
-                                2 -> {
+                                VideoGestureMath.GESTURE_VOLUME -> {
                                     val value = VideoGestureMath.adjustVolume(startVolume, total.y, h)
                                     val vol = (value * maxVolume).roundToInt().coerceIn(0, maxVolume)
                                     audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, vol, 0)
@@ -925,8 +925,8 @@ fun VideoPlayerItemWithResolvedUri(
                         }
                     }
 
-                    if (mode == 3 && total.y < -slop) currentOnSwipeUpInfo?.invoke()
-                    if (mode in 1..2) {
+                    if (mode == VideoGestureMath.GESTURE_INFO && total.y < -slop) currentOnSwipeUpInfo?.invoke()
+                    if (mode in VideoGestureMath.GESTURE_BRIGHTNESS..VideoGestureMath.GESTURE_VOLUME) {
                         gestureOverlayHideJob?.cancel()
                         gestureOverlayHideJob = coroutineScope.launch {
                             delay(650L)
