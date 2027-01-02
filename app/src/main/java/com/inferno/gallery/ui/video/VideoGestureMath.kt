@@ -13,7 +13,7 @@ object VideoGestureMath {
     const val MAX_SEEK_SPAN_MS = 120_000L
     const val GESTURE_SENSITIVITY = 1.5f
 
-    /** Full-width horizontal swipe seeks at most two minutes, never more than the video length. */
+    /** Horizontal swipes reach the two-minute seek cap sooner with a 1.5x sensitivity boost. */
     fun seekDeltaMs(durationMs: Long, dragFraction: Float): Long {
         val span = min(durationMs.coerceAtLeast(0L), MAX_SEEK_SPAN_MS)
         return (dragFraction.coerceIn(-1f, 1f) * GESTURE_SENSITIVITY * span)
