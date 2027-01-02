@@ -480,7 +480,9 @@ fun MainAppLayout(
     val showOnboardingFlow = (onboardingV210Completed == false && !onboardingFinishedLocally)
 
     if (showOnboardingFlow || !hasRequiredPermissions) {
-        val initialStep = if (hasRequiredPermissions && showOnboardingFlow) 1 else 0
+        // Library access is the first required step. Never show the welcome/intro
+        // page when the app cannot display the user's library.
+        val initialStep = 1
         PermissionOnboardingScreen(
             photosGranted = photosGranted,
             videosGranted = videosGranted,
