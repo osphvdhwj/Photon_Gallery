@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
@@ -239,12 +240,13 @@ fun MediaToolsScreen(
         )
     }
 
-    val normalizedQuery = query.trim().lowercase(Locale.getDefault())
+    val searchLocale = LocalLocale.current.platformLocale
+    val normalizedQuery = query.trim().lowercase(searchLocale)
     fun filterTools(tools: List<MediaToolItem>): List<MediaToolItem> =
         if (normalizedQuery.isEmpty()) tools
         else tools.filter {
-            it.title.lowercase(Locale.getDefault()).contains(normalizedQuery) ||
-                it.subtitle.lowercase(Locale.getDefault()).contains(normalizedQuery)
+            it.title.lowercase(searchLocale).contains(normalizedQuery) ||
+                it.subtitle.lowercase(searchLocale).contains(normalizedQuery)
         }
     val filteredImage = filterTools(imageTools)
     val filteredVideo = filterTools(videoTools)
