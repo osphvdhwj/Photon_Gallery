@@ -228,7 +228,7 @@ class SmartSearchEngineTest {
     fun countedObjectQueriesAddAnExactCountPromptWithoutHardFiltering() {
         val prompts = SmartSearchEngine.buildWeightedPrompts("show 3 cars on the road")
         assertTrue(prompts.any {
-            it.text == "an image showing exactly 3 car: show 3 cars on the road"
+            it.text == "an image containing exactly 3 instances of car: show 3 cars on the road"
         })
         assertTrue(prompts.any { it.text.contains("3 cars") })
     }
