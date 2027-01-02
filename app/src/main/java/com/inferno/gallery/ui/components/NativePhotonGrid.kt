@@ -414,6 +414,10 @@ fun NativePhotonGrid(
                                 recyclerView,
                                 newState != RecyclerView.SCROLL_STATE_IDLE
                             )
+                            // Use the lightweight cached-thumbnail path for both finger
+                            // drags and flings, including fast-scroll thumb interactions.
+                            ThumbnailScrollThrottle.isFastScrolling =
+                                newState != RecyclerView.SCROLL_STATE_IDLE
                             if (newState == RecyclerView.SCROLL_STATE_DRAGGING || newState == RecyclerView.SCROLL_STATE_SETTLING) {
                                 userInitiatedScroll = true
                             } else if (newState == RecyclerView.SCROLL_STATE_IDLE) {
