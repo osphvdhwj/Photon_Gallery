@@ -47,6 +47,7 @@ data class AlbumDetailDisplayPreferences(
         if (applyToAll && albumName !in excludedAlbums) defaultSortOrder
         else overrides[albumName]?.sortOrder ?: defaultSortOrder
 }
+
 enum class AiIndexingSchedule { ANYTIME, CHARGING_ONLY, AT_NIGHT }
 enum class MemoriesCarouselStyle(val id: String) {
     STORIES("stories"),
@@ -1140,7 +1141,7 @@ class SettingsRepository private constructor(private val context: Context) {
             if (enabled) {
                 val excluded = preferences[ALBUM_DETAIL_EXCLUDED] ?: emptySet()
                 val iterator = overrides.keys().asSequence().toList()
-                iterator.filter { it !in excluded }.forEach(overrides::remove)
+                iterator.filter { it !in excluded }.forEach { key -> overrides.remove(key) }
             } else {
                 writeAlbumDetailOverride(overrides, currentAlbum, currentViewMode, currentSortOrder)
             }
