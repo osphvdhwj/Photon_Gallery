@@ -244,7 +244,7 @@ fun DisplayAndSortBottomSheet(
                         ) {
                             Checkbox(
                                 checked = applyToAllAlbums,
-                                onCheckedChange = onApplyToAllAlbumsChange
+                                onCheckedChange = null
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
@@ -269,7 +269,7 @@ fun DisplayAndSortBottomSheet(
                             ) {
                                 Checkbox(
                                     checked = excludeFromApplyToAll,
-                                    onCheckedChange = onExcludeFromApplyToAllChange
+                                    onCheckedChange = null
                                 )
                                 Text(
                                     text = stringResource(R.string.album_display_exclude_from_apply_to_all),
