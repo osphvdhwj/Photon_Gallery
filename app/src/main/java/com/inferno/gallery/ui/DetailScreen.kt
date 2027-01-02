@@ -877,9 +877,13 @@ fun DetailScreen(
                     } else {
                         isOcrRecognizing = true
                         withContext(Dispatchers.IO) {
-                            val fresh = runCatching {
+                            val fresh = try {
                                 ocrEngine.recognizeUriForViewer(context, targetUri, targetPath)
-                            }.getOrNull()
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                null
+                            }
                             if (fresh != null && numericId != null) {
                                 withContext(kotlinx.coroutines.NonCancellable) {
                                     com.inferno.gallery.data.db.DatabaseProvider.saveCachedOcrResult(
@@ -929,8 +933,12 @@ fun DetailScreen(
     androidx.compose.runtime.LaunchedEffect(isOcrSupported, viewerTextSelectionEnabled) {
         if (isOcrSupported && viewerTextSelectionEnabled) {
             withContext(Dispatchers.IO) {
-                runCatching {
+                try {
                     com.inferno.gallery.data.ai.OcrEngine.getInstance(context).warmUpIfDownloaded()
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // OCR warm-up is optional and must not interrupt the viewer.
                 }
             }
         }
@@ -967,9 +975,13 @@ fun DetailScreen(
             // Skip normal camera roll photos that background indexing already confirmed have zero text
             if (cacheState.isOcrIndexed && !cacheState.hasSearchableText) return@withContext
 
-            val fresh = runCatching {
+            val fresh = try {
                 ocrEngine.recognizeUriForViewer(context, targetUri, targetItem.path)
-            }.getOrNull()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
             if (fresh != null) {
                 withContext(kotlinx.coroutines.NonCancellable) {
                     com.inferno.gallery.data.db.DatabaseProvider.saveCachedOcrResult(
@@ -2666,8 +2678,12 @@ fun DetailScreen(
                             LaunchedEffect(item.id) {
                                 val job = coroutineContext[kotlinx.coroutines.Job]
                                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                    runCatching {
+                                    try {
                                         com.inferno.gallery.data.decoder.RawImageHelper.readDngZoomPreview(context, item.uri) { job?.isActive == false }
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        // Deep-zoom preview is an optional enhancement.
                                     }
                                 }
                             }
