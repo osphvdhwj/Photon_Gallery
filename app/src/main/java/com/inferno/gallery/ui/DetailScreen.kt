@@ -2136,7 +2136,7 @@ fun DetailScreen(
                                 placeholderCacheKey = thumbnailMemoryKey(item.id, placeholderSizePx, item.dateModified),
                                 sharedPlayerHolder = sharedVideoPlayerHolder,
                                 onScrubbingChanged = { isVideoScrubbing = it },
-                                controlsBottomPadding = if (viewerFilmstripEnabled && galleryItems.size > 1) {
+                                controlsBottomPadding = if (viewerFilmstripEnabled && galleryItems.isNotEmpty()) {
                                     if (activePhotoStack != null && activeStackMembers.size > 1) 220.dp else 150.dp
                                 } else 88.dp,
                                 onScaleChanged = { newScale ->
@@ -4083,7 +4083,7 @@ fun DetailScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = if (viewerFilmstripEnabled && galleryItems.size > 1) 180.dp else 130.dp)
+                    .padding(bottom = if (viewerFilmstripEnabled && galleryItems.isNotEmpty()) 180.dp else 130.dp)
             )
         }
 
@@ -4106,7 +4106,7 @@ fun DetailScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (viewerFilmstripEnabled && galleryItems.size > 1 && !isFilmstripOverview) {
+                if (viewerFilmstripEnabled && galleryItems.isNotEmpty() && !isFilmstripOverview) {
                     ViewerFilmstripRow(
                         galleryItems = galleryItems,
                         currentPage = pagerState.currentPage,
