@@ -35,6 +35,14 @@ class SearchQueryIntentTest {
         assertEquals(2, dogs.requestedObjectCount)
         assertEquals("dog", dogs.requestedObjectLabel)
 
+        val buses = SearchQueryIntent.parse("show 4 buses")
+        assertEquals(4, buses.requestedObjectCount)
+        assertEquals("bus", buses.requestedObjectLabel)
+
+        val puppies = SearchQueryIntent.parse("show two puppies")
+        assertEquals(2, puppies.requestedObjectCount)
+        assertEquals("puppy", puppies.requestedObjectLabel)
+
         assertEquals(null, SearchQueryIntent.parse("show several cars").requestedObjectCount)
         assertEquals(null, SearchQueryIntent.parse("show 25 cars").requestedObjectCount)
         assertEquals(null, SearchQueryIntent.parse("show 3 people").requestedObjectCount)
