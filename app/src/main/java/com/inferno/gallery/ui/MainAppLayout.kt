@@ -727,7 +727,7 @@ fun MainAppLayout(
                             .graphicsLayer {
                                 translationY = if (isCollapsibleTopBarActive) topBarOffsetY else 0f
                                 alpha = if (isCollapsibleTopBarActive && topBarHeightPx > 0f) {
-                                    (1f + topBarOffsetY / (topBarHeightPx * 0.7f)).coerceIn(0f, 1f)
+                                    (1f + topBarOffsetY / topBarHeightPx).coerceIn(0f, 1f)
                                 } else 1f
                             }
                             .background(topBarColor)
