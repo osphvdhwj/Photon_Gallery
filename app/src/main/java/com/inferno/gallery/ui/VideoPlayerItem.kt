@@ -467,24 +467,34 @@ fun VideoPlayerItemWithResolvedUri(
         if (videoAspectRatio != null) return@LaunchedEffect
         withContext(Dispatchers.IO) {
             try {
-                val retriever = android.media.MediaMetadataRetriever()
-                retriever.setDataSource(context, uri)
-                val widthStr = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
-                val heightStr = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
-                val rotationStr = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
-                retriever.release()
-                val w = widthStr?.toFloatOrNull() ?: 0f
-                val h = heightStr?.toFloatOrNull() ?: 0f
-                val rot = rotationStr?.toIntOrNull() ?: 0
+                val metadata = android.media.MediaMetadataRetriever()
+                val dimensions = try {
+                    metadata.setDataSource(context, uri)
+                    Triple(
+                        metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH),
+                        metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT),
+                        metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
+                    )
+                } finally {
+                    // Always release the native extractor, including malformed or inaccessible URIs.
+                    metadata.release()
+                }
+                val w = dimensions.first?.toFloatOrNull() ?: 0f
+                val h = dimensions.second?.toFloatOrNull() ?: 0f
+                val rot = dimensions.third?.toIntOrNull() ?: 0
                 if (w > 0f && h > 0f) {
                     val ratio = if (rot == 90 || rot == 270) h / w else w / h
-                    if (ratio > 0f && videoAspectRatio == null) {
+                    if (ratio.isFinite() && ratio > 0f && videoAspectRatio == null) {
                         withContext(Dispatchers.Main) {
                             videoAspectRatio = ratio
                         }
                     }
                 }
-            } catch (_: Throwable) {}
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Metadata is optional; playback continues with the player-reported aspect ratio.
+            }
         }
     }
 
