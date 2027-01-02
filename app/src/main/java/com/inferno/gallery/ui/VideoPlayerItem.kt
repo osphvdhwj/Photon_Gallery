@@ -837,7 +837,9 @@ fun VideoPlayerItemWithResolvedUri(
                     var last = start
                     var total = Offset.Zero
                     var mode = 0 // 0 = undecided, 1 = horizontal seek, 2 = brightness, 3 = volume, -1 = cancel
-                    val slop = viewConfiguration.touchSlop
+                    // Recognize intentional directional swipes a little earlier so controls feel responsive.
+                    // Keep a small physical minimum to avoid accidental activation from finger jitter.
+                    val slop = (viewConfiguration.touchSlop * 0.78f).coerceAtLeast(4.dp.toPx())
                     val w = size.width.toFloat().coerceAtLeast(1f)
                     val h = size.height.toFloat().coerceAtLeast(1f)
                     var startSeekPos = 0L
