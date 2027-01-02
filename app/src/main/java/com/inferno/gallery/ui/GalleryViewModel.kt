@@ -777,10 +777,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         _isInitialSyncRunning.value = true
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val count = database.mediaDao().getAllMediaCount()
-                if (count == 0 || force) {
-                    android.util.Log.d("GalleryViewModel", "Room empty or forced — running fast initial sync on IO")
-                }
+                android.util.Log.d("GalleryViewModel", "Running fast MediaStore delta sync on IO")
                 // The engine performs the import/delta sync; downstream refreshes are only
                 // needed after a successful sync. Keep cancellation cooperative so a cleared
                 // ViewModel never continues doing gallery work in the background.
