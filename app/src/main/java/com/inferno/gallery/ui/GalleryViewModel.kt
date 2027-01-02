@@ -726,28 +726,20 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 val count = database.mediaDao().getAllMediaCount()
                 if (count == 0 || force) {
                     android.util.Log.d("GalleryViewModel", "Room empty or forced — running fast initial sync on IO")
-                    // The engine does the one-time import (no per-file EXIF reads, saves the
-                    // generation, queues a background date pass); a second caller just waits for it.
-                    com.inferno.gallery.data.MediaSyncEngine.getInstance(getApplication()).syncDelta()
-                    _isInitialSyncRunning.value = false
-                    refreshMemories()
-                    nativeTimelineRepository.refresh()
-                    scanPhotoSpheres()
-                } else {
-                    _isInitialSyncRunning.value = false
-                    try {
-                        com.inferno.gallery.data.MediaSyncEngine.getInstance(getApplication()).syncDelta()
-                        refreshMemories()
-                        nativeTimelineRepository.refresh()
-                        scanPhotoSpheres()
-                    } catch (e: Exception) {
-                        android.util.Log.e("GalleryViewModel", "Startup sync failed: ${e.message}")
-                    }
                 }
-            } catch (e: Exception) {
-                android.util.Log.e("GalleryViewModel", "Fast sync failed: ${e.message}")
-                _isInitialSyncRunning.value = false
+                // The engine performs the import/delta sync; downstream refreshes are only
+                // needed after a successful sync. Keep cancellation cooperative so a cleared
+                // ViewModel never continues doing gallery work in the background.
+                com.inferno.gallery.data.MediaSyncEngine.getInstance(getApplication()).syncDelta()
+                refreshMemories()
+                nativeTimelineRepository.refresh()
+                scanPhotoSpheres()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                android.util.Log.e("GalleryViewModel", "Fast sync failed", error)
             } finally {
+                _isInitialSyncRunning.value = false
                 initialSyncInFlight.set(false)
             }
         }
