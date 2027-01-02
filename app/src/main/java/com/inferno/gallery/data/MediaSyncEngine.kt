@@ -608,7 +608,10 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
             faceDao.reassignFacesMediaId(oldEntity.id, newEntity.id)
             faceDao.reassignFaceStatusMediaId(oldEntity.id, newEntity.id)
             upserts[i] = newEntity.copy(
-                isIndexedOcr = newEntity.isIndexedOcr || oldEntity.isIndexedOcr,
+                // OCR cache tables are keyed by media ID and are removed with the old
+                // row, so never carry the completion flag across an ID migration.
+                isIndexedOcr = false,
+                // Face rows and their scan status are explicitly reassigned above.
                 isIndexedFaces = newEntity.isIndexedFaces || oldEntity.isIndexedFaces,
                 pHash = newEntity.pHash ?: oldEntity.pHash,
                 latitude = newEntity.latitude ?: oldEntity.latitude,
@@ -876,7 +879,9 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
             mimeType = mimeType,
             isVideo = isVideo,
             durationMs = row.durationMs,
-            isIndexedOcr = existing?.isIndexedOcr == true && !versionChanged,
+            // OCR layouts, FTS text and document classifications are keyed by the
+            // old MediaStore ID and are not migrated below. Re-run OCR for a replacement ID.
+            isIndexedOcr = existing?.isIndexedOcr == true && !versionChanged && existing.id == row.id,
             isIndexedFaces = existing?.isIndexedFaces == true && !versionChanged,
             pHash = existing?.pHash?.takeIf { !versionChanged },
             // Fast profile does not read EXIF GPS. Keep existing coordinates instead of erasing them.
