@@ -793,4 +793,7 @@ Você não poderá detectar novos rostos até baixá-lo novamente. As pessoas e 
     <string name="metadata_batch_preview_fields">Campos: %1$s</string>
     <string name="metadata_batch_confirm_note">Os originais nunca são alterados. Em seguida, escolha uma pasta de destino.</string>
     <string name="metadata_batch_choose_folder">Escolher pasta</string>
+    <string name="album_display_apply_to_all">Aplicar a todos</string>
+    <string name="album_display_apply_to_all_summary">Usar esta visualização e ordenação para todos os álbuns.</string>
+    <string name="album_display_exclude_from_apply_to_all">Manter este álbum separado</string>
 </resources>
