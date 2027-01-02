@@ -750,7 +750,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         val requestAt = android.os.SystemClock.elapsedRealtime()
         while (true) {
             val previousRequestAt = lastFastSyncRequestAtMs.get()
-            if (!force && requestAt - previousRequestAt < 5_000L) return
+            if (!force && previousRequestAt > 0L && requestAt - previousRequestAt < 5_000L) return
             if (lastFastSyncRequestAtMs.compareAndSet(previousRequestAt, requestAt)) break
         }
         if (!initialSyncInFlight.compareAndSet(false, true)) return
