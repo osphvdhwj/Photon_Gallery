@@ -288,7 +288,7 @@ fun DisplayAndSortBottomSheet(
                 activeSort == SortOrder.DateModifiedOldToNew
 
             AnimatedVisibility(
-                visible = !isAlbumsScreen && activeViewMode == ViewMode.Grouped,
+                visible = !isAlbumsScreen && !isAlbumDetailScreen && activeViewMode == ViewMode.Grouped,
                 enter = expandVertically(animationSpec = spring()) + fadeIn(),
                 exit = shrinkVertically(animationSpec = spring()) + fadeOut()
             ) {
