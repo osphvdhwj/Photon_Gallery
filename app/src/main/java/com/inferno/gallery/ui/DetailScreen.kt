@@ -2146,6 +2146,9 @@ fun DetailScreen(
                                         }
                                     }
                                 },
+                                onSwipeUpInfo = {
+                                    if (!isFilmstripOverview) showInfoCard = true
+                                },
                                 onPinchOverview = {
                                     isFilmstripOverview = true
                                     showUi = false
