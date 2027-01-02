@@ -423,6 +423,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                     faceDao = database.faceDao()
                 )
                 _onThisDayMemories.value = groups
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 Log.e("GalleryViewModel", "Failed to load On This Day memories", e)
             }
@@ -707,6 +709,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                         faceDao = database.faceDao()
                     )
                     _onThisDayMemories.value = groups
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (e: Exception) {
                     Log.e("GalleryViewModel", "Error loading memories in collector", e)
                 }
@@ -1399,6 +1403,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                     }
                 }
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             android.util.Log.w("GalleryViewModel", "Failed to compute photo stacks: ${e.message}")
         }
