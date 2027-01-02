@@ -3304,7 +3304,7 @@ fun MainAppLayout(
             onAlbumSortOrderChange = { viewModel.setAlbumSortOrder(it) },
             isAlbumDetailScreen = isAlbumDetailForSheet,
             applyToAllAlbums = albumDetailDisplayPreferences.applyToAll,
-            excludeFromApplyToAll = albumNameArg in albumDetailDisplayPreferences.excludedAlbums,
+            excludeFromApplyToAll = albumNameArg?.let { it in albumDetailDisplayPreferences.excludedAlbums } == true,
             onApplyToAllAlbumsChange = { enabled ->
                 albumNameArg?.let {
                     viewModel.setAlbumDetailApplyToAll(
