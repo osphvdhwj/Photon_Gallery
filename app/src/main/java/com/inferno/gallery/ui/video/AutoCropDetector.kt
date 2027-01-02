@@ -328,19 +328,30 @@ object AutoCropDetector {
         return if (result.isSignificant) result else CropInsets.None
     }
 
-    fun detectVideo(context: Context, uri: Uri, sampleCount: Int = 5): CropInsets {
+    fun detectVideo(
+        context: Context,
+        uri: Uri,
+        httpHeaders: Map<String, String> = emptyMap(),
+        sampleCount: Int = 5
+    ): CropInsets {
         // File-backed media can be replaced in place while keeping the same URI. Include its
         // current version in the cache key so a previous detection is never reused blindly.
         val fileVersion = if (uri.scheme == "file") {
             runCatching { java.io.File(uri.path.orEmpty()).let { "${it.length()}-${it.lastModified()}" } }.getOrDefault("")
         } else ""
-        val key = "${uri}|${fileVersion}"
+        val headerVersion = httpHeaders.toSortedMap().entries.joinToString("\n") { "${it.key}:${it.value}" }.hashCode()
+        val key = "${uri}|${fileVersion}|${headerVersion}"
         synchronized(cache) { cache[key]?.let { return it } }
 
         val result = runCatching {
             val retriever = MediaMetadataRetriever()
             try {
-                retriever.setDataSource(context, uri)
+                if (uri.scheme == "http" || uri.scheme == "https") {
+                    // Authenticated cloud providers need the same request headers as playback.
+                    retriever.setDataSource(uri.toString(), httpHeaders)
+                } else {
+                    retriever.setDataSource(context, uri)
+                }
                 val durationMs = retriever
                     .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                     ?.toLongOrNull() ?: 0L
