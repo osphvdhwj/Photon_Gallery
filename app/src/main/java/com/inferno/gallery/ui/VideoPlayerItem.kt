@@ -252,6 +252,7 @@ fun VideoPlayerItem(
     placeholderCacheKey: String? = null,
     sharedPlayerHolder: SharedVideoPlayerHolder? = null,
     onTap: (() -> Unit)? = null,
+    onSwipeUpInfo: (() -> Unit)? = null,
     onPinchOverview: (() -> Unit)? = null,
     onPinchExpand: (() -> Unit)? = null,
     onScrubbingChanged: ((Boolean) -> Unit)? = null,
@@ -291,6 +292,7 @@ fun VideoPlayerItem(
         placeholderCacheKey = placeholderCacheKey,
         sharedPlayerHolder = sharedPlayerHolder,
         onTap = onTap,
+        onSwipeUpInfo = onSwipeUpInfo,
         onPinchOverview = onPinchOverview,
         onPinchExpand = onPinchExpand,
         onScrubbingChanged = onScrubbingChanged,
@@ -366,6 +368,7 @@ fun VideoPlayerItemWithResolvedUri(
     placeholderCacheKey: String? = null,
     sharedPlayerHolder: SharedVideoPlayerHolder? = null,
     onTap: (() -> Unit)? = null,
+    onSwipeUpInfo: (() -> Unit)? = null,
     onPinchOverview: (() -> Unit)? = null,
     onPinchExpand: (() -> Unit)? = null,
     onScrubbingChanged: ((Boolean) -> Unit)? = null,
@@ -500,7 +503,6 @@ fun VideoPlayerItemWithResolvedUri(
     var detectedCrop by remember(uri) { mutableStateOf(CropInsets.None) }
     var gestureOverlay by remember(uri) { mutableStateOf<VideoGestureOverlay?>(null) }
     var gestureOverlayHideJob by remember(uri) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    var gestureSeekMs by remember(uri) { mutableStateOf<Long?>(null) }
     val brightnessBeforeGesture = remember(uri) { mutableFloatStateOf(Float.NaN) }
     val gestureWindow = remember(context) {
         com.inferno.gallery.ui.utils.UltraHdrHelper.findActivity(context)?.window
@@ -693,6 +695,7 @@ fun VideoPlayerItemWithResolvedUri(
 
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnSwipeUpInfo by rememberUpdatedState(onSwipeUpInfo)
     val currentVideoDuration by rememberUpdatedState(videoDuration)
     val currentIsPlaying by rememberUpdatedState(isPlaying)
 
@@ -836,14 +839,12 @@ fun VideoPlayerItemWithResolvedUri(
                     val start = down.position
                     var last = start
                     var total = Offset.Zero
-                    var mode = 0 // 0 = undecided, 1 = horizontal seek, 2 = brightness, 3 = volume, -1 = cancel
-                    // Recognize intentional directional swipes a little earlier so controls feel responsive.
-                    // Keep a small physical minimum to avoid accidental activation from finger jitter.
+                    // Horizontal movement is left unconsumed for the media pager.
+                    // Vertical controls use the outer thirds; the center restores swipe-up info.
+                    var mode = 0 // 0 = undecided, 1 = brightness, 2 = volume, 3 = info, -1 = cancel
                     val slop = (viewConfiguration.touchSlop * 0.78f).coerceAtLeast(4.dp.toPx())
                     val w = size.width.toFloat().coerceAtLeast(1f)
                     val h = size.height.toFloat().coerceAtLeast(1f)
-                    var startSeekPos = 0L
-                    var totalDuration = 0L
                     var startBrightness = 0.5f
                     var startVolume = 0.5f
                     var maxVolume = 1
@@ -853,7 +854,6 @@ fun VideoPlayerItemWithResolvedUri(
                         val change = event.changes.firstOrNull { it.id == pointerId } ?: break
                         if (!change.pressed) break
                         if (event.changes.count { it.pressed } > 1) {
-                            // A second finger arrived: let the pinch/zoom handler take over.
                             mode = -1
                             break
                         }
@@ -861,39 +861,40 @@ fun VideoPlayerItemWithResolvedUri(
                         last = change.position
 
                         if (mode == 0 && total.getDistance() > slop) {
-                            mode = when {
-                                VideoGestureMath.isHorizontalIntent(total.x, total.y) -> 1
-                                start.x < w / 2f -> 2
-                                else -> 3
-                            }
-                            when (mode) {
-                                1 -> {
-                                    startSeekPos = exoPlayer.currentPosition.coerceAtLeast(0L)
-                                    totalDuration = currentVideoDuration.takeIf { it > 0L }
-                                        ?: exoPlayer.duration.coerceAtLeast(0L)
+                            if (VideoGestureMath.isHorizontalIntent(total.x, total.y)) {
+                                // Never consume horizontal swipes: DetailScreen changes media.
+                                mode = -1
+                            } else {
+                                mode = when {
+                                    start.x < w / 3f -> 1
+                                    start.x >= w * 2f / 3f -> 2
+                                    else -> 3
                                 }
-                                2 -> {
-                                    val attrs = gestureWindow?.attributes
-                                    startBrightness = attrs?.screenBrightness?.takeIf { it >= 0f }
-                                        ?: (runCatching {
-                                            android.provider.Settings.System.getInt(
-                                                context.contentResolver,
-                                                android.provider.Settings.System.SCREEN_BRIGHTNESS,
-                                                128
-                                            ) / 255f
-                                        }.getOrDefault(0.5f))
-                                    if (brightnessBeforeGesture.floatValue.isNaN()) {
-                                        brightnessBeforeGesture.floatValue = attrs?.screenBrightness
-                                            ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                                if (mode == 3 && total.y >= 0f) mode = -1
+                                when (mode) {
+                                    1 -> {
+                                        val attrs = gestureWindow?.attributes
+                                        startBrightness = attrs?.screenBrightness?.takeIf { it >= 0f }
+                                            ?: runCatching {
+                                                android.provider.Settings.System.getInt(
+                                                    context.contentResolver,
+                                                    android.provider.Settings.System.SCREEN_BRIGHTNESS,
+                                                    128
+                                                ) / 255f
+                                            }.getOrDefault(0.5f)
+                                        if (brightnessBeforeGesture.floatValue.isNaN()) {
+                                            brightnessBeforeGesture.floatValue = attrs?.screenBrightness
+                                                ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                                        }
                                     }
-                                }
-                                3 -> {
-                                    maxVolume = audioManager
-                                        ?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                                        ?.coerceAtLeast(1) ?: 1
-                                    startVolume = (audioManager
-                                        ?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0)
-                                        .toFloat() / maxVolume
+                                    2 -> {
+                                        maxVolume = audioManager
+                                            ?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                                            ?.coerceAtLeast(1) ?: 1
+                                        startVolume = (audioManager
+                                            ?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0)
+                                            .toFloat() / maxVolume
+                                    }
                                 }
                             }
                         }
@@ -902,18 +903,6 @@ fun VideoPlayerItemWithResolvedUri(
                             change.consume()
                             when (mode) {
                                 1 -> {
-                                    val preview = VideoGestureMath.seekPreviewMs(
-                                        startSeekPos,
-                                        totalDuration,
-                                        total.x / w
-                                    )
-                                    gestureSeekMs = preview
-                                    gestureOverlay = VideoGestureOverlay.Seek(
-                                        positionMs = preview,
-                                        deltaMs = preview - startSeekPos
-                                    )
-                                }
-                                2 -> {
                                     val value = VideoGestureMath.adjustBrightness(startBrightness, total.y, h)
                                     gestureWindow?.let { wnd ->
                                         val attrs = wnd.attributes
@@ -922,12 +911,10 @@ fun VideoPlayerItemWithResolvedUri(
                                     }
                                     gestureOverlay = VideoGestureOverlay.Brightness(value)
                                 }
-                                3 -> {
+                                2 -> {
                                     val value = VideoGestureMath.adjustVolume(startVolume, total.y, h)
                                     val vol = (value * maxVolume).roundToInt().coerceIn(0, maxVolume)
                                     audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, vol, 0)
-                                    // Keep the visible mute control synchronized with the actual
-                                    // system music-stream level after gesture adjustments.
                                     val gestureMuted = vol == 0
                                     if (isMuted != gestureMuted) isMuted = gestureMuted
                                     gestureOverlay = VideoGestureOverlay.Volume(
@@ -938,22 +925,14 @@ fun VideoPlayerItemWithResolvedUri(
                         }
                     }
 
-                    if (mode == 1) {
-                        gestureSeekMs?.let { target ->
-                            exoPlayer.seekTo(target)
-                            currentPosition = target
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                        }
-                    }
-                    if (mode in 1..3) {
-                        gestureSeekMs = null
+                    if (mode == 3 && total.y < -slop) currentOnSwipeUpInfo?.invoke()
+                    if (mode in 1..2) {
                         gestureOverlayHideJob?.cancel()
                         gestureOverlayHideJob = coroutineScope.launch {
                             delay(650L)
                             gestureOverlay = null
                         }
-                    } else {
-                        gestureSeekMs = null
+                    } else if (mode != 3) {
                         gestureOverlay = null
                     }
                 }
@@ -1426,21 +1405,6 @@ fun VideoPlayerItemWithResolvedUri(
                                     style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
                                 )
                             }
-                            is VideoGestureOverlay.Seek -> {
-                                Icon(
-                                    imageVector = ImageVector.vectorResource(R.drawable.ic_ms_chevron_right),
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .graphicsLayer { rotationZ = if (overlay.deltaMs < 0L) 180f else 0f }
-                                )
-                                Text(
-                                    text = formatTime(overlay.positionMs) +
-                                        (if (overlay.deltaMs >= 0L) "  +" else "  -") +
-                                        formatTime(kotlin.math.abs(overlay.deltaMs)),
-                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
-                                )
-                            }
                         }
                     }
                 }
@@ -1723,7 +1687,6 @@ private fun DoubleTapSeekFeedbackPill(
 private sealed interface VideoGestureOverlay {
     data class Brightness(val fraction: Float) : VideoGestureOverlay
     data class Volume(val fraction: Float) : VideoGestureOverlay
-    data class Seek(val positionMs: Long, val deltaMs: Long) : VideoGestureOverlay
 }
 
 private fun formatTime(ms: Long): String {
