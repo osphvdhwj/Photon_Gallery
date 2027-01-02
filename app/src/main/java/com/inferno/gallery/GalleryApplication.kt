@@ -45,14 +45,6 @@ class GalleryApplication : Application(), SingletonImageLoader.Factory, androidx
         // Install global crash handler — must be first to catch startup crashes
         com.inferno.gallery.crash.CrashHandler.install(this)
 
-        // Chain: MediaStore sync → OCR indexing (OCR must wait for sync to populate the DB)
-        val syncWorkRequest = OneTimeWorkRequestBuilder<MediaSyncWorker>()
-            .setBackoffCriteria(
-                androidx.work.BackoffPolicy.EXPONENTIAL,
-                30, java.util.concurrent.TimeUnit.SECONDS
-            )
-            .build()
-
         val settingsRepo = SettingsRepository.getInstance(this)
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO).launch {
             try {
@@ -78,9 +70,9 @@ class GalleryApplication : Application(), SingletonImageLoader.Factory, androidx
                     cleanupPrefs.edit().putBoolean("legacy_channels_purged_v1", true).apply()
                 }
             } catch (_: Throwable) {}
-            // Always run media sync immediately to keep database SSOT fresh
-            WorkManager.getInstance(this@GalleryApplication)
-                .enqueueUniqueWork("MediaSyncWorker", androidx.work.ExistingWorkPolicy.KEEP, syncWorkRequest)
+            // MainActivity's GalleryViewModel performs the immediate startup/resume delta sync.
+            // Enqueuing the same sync here duplicated MediaStore and Room work during cold start.
+            // The periodic worker below still provides background reconciliation.
 
             val db = DatabaseProvider.getDatabase(this@GalleryApplication)
             val (aiConfig, galleryExcluded) = com.inferno.gallery.data.ai.AiIndexingSupport.loadScope(this@GalleryApplication)
