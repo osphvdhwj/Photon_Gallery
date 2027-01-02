@@ -92,9 +92,10 @@ object AiWorkerCoordinator {
     }
 
     inline fun <reified W : ListenableWorker> buildBackgroundAiWorkRequest(
-        schedule: AiIndexingSchedule
+        schedule: AiIndexingSchedule,
+        minimumInitialDelayMs: Long = 0L
     ): OneTimeWorkRequest {
-        val delayMs = computeInitialDelayMs(schedule)
+        val delayMs = computeInitialDelayMs(schedule).coerceAtLeast(minimumInitialDelayMs)
         return OneTimeWorkRequestBuilder<W>()
             .setConstraints(buildBackgroundAiConstraints(schedule))
             .setInputData(buildBackgroundAiInputData(schedule))
