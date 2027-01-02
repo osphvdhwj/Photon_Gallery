@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -63,6 +64,9 @@ fun MetadataEditorScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val uiLocale = LocalLocale.current.platformLocale
+    val metadataSavedCopyFormat = stringResource(R.string.metadata_saved_copy)
+    val metadataSaveFailedLabel = stringResource(R.string.metadata_save_failed)
     val scope = rememberCoroutineScope()
     val manager = remember { MetadataEditorManager.getInstance(context) }
 
@@ -123,11 +127,11 @@ fun MetadataEditorScreen(
                     snapshot = snapshot?.copy(editable = edited)
                     Toast.makeText(
                         context,
-                        context.getString(R.string.metadata_saved_copy, changed),
+                        String.format(uiLocale, metadataSavedCopyFormat, changed),
                         Toast.LENGTH_LONG
                     ).show()
                 } catch (e: Exception) {
-                    val message = e.message ?: context.getString(R.string.metadata_save_failed)
+                    val message = e.message ?: metadataSaveFailedLabel
                     saveError = message
                     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 } finally {
