@@ -640,7 +640,7 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
         // Count unindexed items only when this feature would actually use the count
         if (autoIndexSmartEnabled && newPhotosCount > 0 && smartReady) {
             val indexRequest = com.inferno.gallery.workers.utils.AiWorkerCoordinator
-                .buildBackgroundAiWorkRequest<SmartSearchIndexWorker>(aiSchedule)
+                .buildBackgroundAiWorkRequest<SmartSearchIndexWorker>(aiSchedule, minimumInitialDelayMs = 20_000L)
             WorkManager.getInstance(appContext).enqueueUniqueWork(
                 "SmartSearchIndexWorker",
                 ExistingWorkPolicy.KEEP,
@@ -655,7 +655,7 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
             com.inferno.gallery.data.ai.AiIndexingSupport.getEligibleUnindexedFaceCount(database, aiConfig, galleryExcluded) > 0
         ) {
             val faceIndexRequest = com.inferno.gallery.workers.utils.AiWorkerCoordinator
-                .buildBackgroundAiWorkRequest<FaceIndexWorker>(aiSchedule)
+                .buildBackgroundAiWorkRequest<FaceIndexWorker>(aiSchedule, minimumInitialDelayMs = 20_000L)
             WorkManager.getInstance(appContext).enqueueUniqueWork(
                 "FaceIndexWorker",
                 ExistingWorkPolicy.KEEP,
@@ -669,7 +669,7 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
             com.inferno.gallery.data.ai.AiIndexingSupport.getEligibleUnindexedOcrCount(database, aiConfig, galleryExcluded) > 0
         ) {
             val ocrIndexRequest = com.inferno.gallery.workers.utils.AiWorkerCoordinator
-                .buildBackgroundAiWorkRequest<OcrIndexWorker>(aiSchedule)
+                .buildBackgroundAiWorkRequest<OcrIndexWorker>(aiSchedule, minimumInitialDelayMs = 20_000L)
             WorkManager.getInstance(appContext).enqueueUniqueWork(
                 "OcrIndexWorker",
                 ExistingWorkPolicy.KEEP,
