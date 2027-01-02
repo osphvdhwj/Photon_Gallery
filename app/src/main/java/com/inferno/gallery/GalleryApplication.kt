@@ -90,7 +90,7 @@ class GalleryApplication : Application(), SingletonImageLoader.Factory, androidx
                 val ocrIndexRequest = com.inferno.gallery.workers.utils.AiWorkerCoordinator
                     .buildBackgroundAiWorkRequest<OcrIndexWorker>(aiSchedule, minimumInitialDelayMs = 20_000L)
                 WorkManager.getInstance(this@GalleryApplication)
-                    .enqueueUniqueWork("OcrIndexWorker", androidx.work.ExistingWorkPolicy.REPLACE, ocrIndexRequest)
+                    .enqueueUniqueWork("OcrIndexWorker", androidx.work.ExistingWorkPolicy.KEEP, ocrIndexRequest)
             }
 
             val faceEnabled = settingsRepo.faceRecognitionEnabledFlow.first()
@@ -120,7 +120,7 @@ class GalleryApplication : Application(), SingletonImageLoader.Factory, androidx
                     val faceRequest = com.inferno.gallery.workers.utils.AiWorkerCoordinator
                         .buildBackgroundAiWorkRequest<FaceIndexWorker>(aiSchedule, minimumInitialDelayMs = 20_000L)
                     WorkManager.getInstance(this@GalleryApplication)
-                        .enqueueUniqueWork("FaceIndexWorker", androidx.work.ExistingWorkPolicy.REPLACE, faceRequest)
+                        .enqueueUniqueWork("FaceIndexWorker", androidx.work.ExistingWorkPolicy.KEEP, faceRequest)
                 }
             }
 
