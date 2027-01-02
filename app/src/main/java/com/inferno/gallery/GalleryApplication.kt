@@ -209,7 +209,9 @@ class GalleryApplication : Application(), SingletonImageLoader.Factory, androidx
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader {
-        val decodeParallelism = Runtime.getRuntime().availableProcessors().coerceIn(6, 8)
+        // Keep image decoding from saturating mid-range phones during the first gallery frame.
+        // Visible grid cells use bounded thumbnail requests; a small worker pool keeps UI/DB work responsive.
+        val decodeParallelism = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
         return ImageLoader.Builder(context)
             .coroutineContext(Dispatchers.IO.limitedParallelism(decodeParallelism))
             .components {
