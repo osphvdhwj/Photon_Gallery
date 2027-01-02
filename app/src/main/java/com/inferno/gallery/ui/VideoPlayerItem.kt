@@ -537,7 +537,14 @@ fun VideoPlayerItemWithResolvedUri(
             return@LaunchedEffect
         }
         detectedCrop = withContext(Dispatchers.IO) {
-            runCatching { AutoCropDetector.detectVideo(context, uri) }.getOrDefault(CropInsets.None)
+            try {
+                AutoCropDetector.detectVideo(context, uri)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Auto-crop is optional; unsupported or unreadable videos keep their full frame.
+                CropInsets.None
+            }
         }
     }
 
