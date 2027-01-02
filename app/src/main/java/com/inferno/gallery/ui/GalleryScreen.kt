@@ -723,6 +723,8 @@ private fun androidx.compose.foundation.layout.BoxScope.EditorialMosaicGridHost(
             }
     }
 
+    val placeNameByMediaId by viewModel.placeNameByMediaId.collectAsState()
+
     LaunchedEffect(lazyGridState, showDateBadge) {
         if (!showDateBadge) {
             onDateBadgeChanged(false, null)
@@ -755,8 +757,14 @@ private fun androidx.compose.foundation.layout.BoxScope.EditorialMosaicGridHost(
                         }
                         null -> null
                     }
-                    if (!dateStr.isNullOrBlank()) {
-                        emittedDate = dateStr
+                    val placeName = (listItem as? GalleryListItem.Item)?.galleryItem?.id?.toLongOrNull()
+                        ?.let(placeNameByMediaId::get)
+                        ?.takeIf { it.isNotBlank() && !it.startsWith("Location (") }
+                    val displayDate = if (!dateStr.isNullOrBlank() && placeName != null) {
+                        "$dateStr\n$placeName"
+                    } else dateStr
+                    if (!displayDate.isNullOrBlank()) {
+                        emittedDate = displayDate
                     }
                 }
                 if (atTop) {
@@ -941,15 +949,25 @@ private fun DynamicDateBadge(
                 "Yesterday" -> stringResource(R.string.yesterday)
                 else -> rawDate
             }
-            Text(
-                text = displayDate,
-                style = com.inferno.gallery.ui.theme.TimelineDateHeaderStyle,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(
-                    horizontal = 10.dp,
-                    vertical = 6.dp
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = displayDate.substringBefore('\n'),
+                    style = com.inferno.gallery.ui.theme.TimelineDateHeaderStyle,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-            )
+                displayDate.substringAfter('\n', "").takeIf { it.isNotBlank() }?.let { location ->
+                    Text(
+                        text = location,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
         }
     }
 }
