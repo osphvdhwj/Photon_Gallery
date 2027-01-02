@@ -790,6 +790,16 @@ fun NavigationGraph(
                         animatedVisibilityScope = this@AnimatedVisibility,
                         onBack = { detailOverlay = null },
                         onNavigateToEditor = { editUri ->
+                            // The viewer may have been swiped to another page before Edit was
+                            // opened. Persist that active page in the overlay arguments.
+                            val editedItem = galleryViewModel.detailMedia.value.firstOrNull {
+                                it.uri == editUri ||
+                                    it.resolvedUri == editUri ||
+                                    it.uriString == editUri.toString()
+                            }
+                            if (editedItem != null) {
+                                detailOverlay = detailOverlay?.copy(mediaId = editedItem.id)
+                            }
                             // Suspend, rather than discard, the viewer so Back returns to this
                             // exact image and pager position instead of the top of the gallery.
                             isDetailOverlaySuspendedForEditor = true
