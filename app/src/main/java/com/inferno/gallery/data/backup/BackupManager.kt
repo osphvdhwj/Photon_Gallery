@@ -301,6 +301,7 @@ class BackupManager private constructor(private val context: Context) {
 
         const val SAFETY_PREFIX = "safety-"
         const val BACKUP_PREFIX = "photon-backup-"
+        const val MAX_BACKUP_BYTES = 20 * 1024 * 1024
     }
 
     suspend fun typedSettingsSnapshot(): Map<String, TypedSettingValue> = withContext(Dispatchers.IO) {
@@ -334,7 +335,11 @@ class BackupManager private constructor(private val context: Context) {
         if (categories.isEmpty()) {
             throw BackupException("Select at least one backup category")
         }
-        BackupCodec.encode(typedSettingsSnapshot(), categories)
+        val json = BackupCodec.encode(typedSettingsSnapshot(), categories)
+        if (json.toByteArray(Charsets.UTF_8).size > MAX_BACKUP_BYTES) {
+            throw BackupException("Backup is too large to be safely restored (maximum 20 MB)")
+        }
+        json
     }
 
     suspend fun writeBackupToUri(uri: Uri, categories: Set<BackupCategory>): String = withContext(Dispatchers.IO) {
@@ -369,7 +374,7 @@ class BackupManager private constructor(private val context: Context) {
                 val count = input.read(buffer)
                 if (count < 0) break
                 totalBytes += count
-                if (totalBytes > 20 * 1024 * 1024) {
+                if (totalBytes > MAX_BACKUP_BYTES) {
                     throw BackupException("Backup file is too large")
                 }
                 output.write(buffer, 0, count)
@@ -426,7 +431,7 @@ class BackupManager private constructor(private val context: Context) {
 
     fun readInternalBackup(file: File): DecodedBackup {
         if (!file.exists()) throw BackupException("Backup file no longer exists")
-        if (file.length() > 20 * 1024 * 1024) throw BackupException("Backup file is too large")
+        if (file.length() > MAX_BACKUP_BYTES) throw BackupException("Backup file is too large")
         return BackupCodec.decode(file.readText(Charsets.UTF_8))
     }
 
