@@ -260,7 +260,7 @@ class SmartSearchEngine(private val context: Context) {
                 rawCandidates.add(
                     minOf(1, rawCandidates.size),
                     WeightedPrompt(
-                        "an image showing exactly ${queryIntent.requestedObjectCount} ${queryIntent.requestedObjectLabel}: $expandedClean",
+                        "an image containing exactly ${queryIntent.requestedObjectCount} instances of ${queryIntent.requestedObjectLabel}: $expandedClean",
                         1.3f
                     )
                 )
