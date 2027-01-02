@@ -681,9 +681,11 @@ class MediaSyncEngine private constructor(private val appContext: Context) {
             val geocodeRequest = OneTimeWorkRequestBuilder<ReverseGeocodeWorker>()
                 .setConstraints(ReverseGeocodeWorker.buildConstraints())
                 .build()
+            // The Application startup request may already be running against an empty
+            // Room database. Append this post-sync pass instead of silently dropping it.
             WorkManager.getInstance(appContext).enqueueUniqueWork(
                 "ReverseGeocodeWorker",
-                ExistingWorkPolicy.KEEP,
+                ExistingWorkPolicy.APPEND_OR_REPLACE,
                 geocodeRequest
             )
 
