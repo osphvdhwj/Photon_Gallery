@@ -252,6 +252,12 @@ fun GalleryScreen(
         sortOrder == SortOrder.DateModifiedNewToOld ||
         sortOrder == SortOrder.DateModifiedOldToNew
     val showDateBadge = !com.inferno.gallery.data.BucketNames.isFlatGridBucket(bucketName) && isDateSorted
+    LaunchedEffect(showDateBadge) {
+        if (!showDateBadge) {
+            scrollDateBadgeVisible = false
+            scrollDateBadgeText = null
+        }
+    }
     val placeNameByMediaId by viewModel.placeNameByMediaId.collectAsState()
     var scrollDateBadgeVisible by remember { mutableStateOf(false) }
     var scrollDateBadgeText by remember { mutableStateOf<String?>(null) }
@@ -944,10 +950,12 @@ private fun DynamicDateBadge(
             )
         ) {
             val rawDate = dateText() ?: ""
-            val displayDate = when (rawDate) {
+            val rawDay = rawDate.substringBefore('\n')
+            val location = rawDate.substringAfter('\n', "")
+            val displayDate = when (rawDay) {
                 "Today" -> stringResource(R.string.today)
                 "Yesterday" -> stringResource(R.string.yesterday)
-                else -> rawDate
+                else -> rawDay
             }
             Column(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -959,9 +967,9 @@ private fun DynamicDateBadge(
                     style = com.inferno.gallery.ui.theme.TimelineDateHeaderStyle,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                displayDate.substringAfter('\n', "").takeIf { it.isNotBlank() }?.let { location ->
+                location.takeIf { it.isNotBlank() }?.let { place ->
                     Text(
-                        text = location,
+                        text = place,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
