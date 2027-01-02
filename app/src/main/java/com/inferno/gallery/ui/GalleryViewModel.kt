@@ -19,6 +19,7 @@ import com.inferno.gallery.data.FavoritesManager
 import com.inferno.gallery.data.VaultAuthManager
 import com.inferno.gallery.data.BucketNames
 import com.inferno.gallery.data.AlbumLayoutMode
+import com.inferno.gallery.data.AlbumDetailDisplayPreferences
 import com.inferno.gallery.data.MediaQueryBuilder
 import com.inferno.gallery.data.MediaSyncEngine
 import com.inferno.gallery.data.MediaUriUtils
@@ -1089,6 +1090,13 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
 
     private val _albumLayoutMode = MutableStateFlow(AlbumLayoutMode.GRID)
     val albumLayoutMode: StateFlow<AlbumLayoutMode> = _albumLayoutMode.asStateFlow()
+
+    val albumDetailDisplayPreferences: StateFlow<AlbumDetailDisplayPreferences> =
+        settingsRepository.albumDetailDisplayPreferencesFlow.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = AlbumDetailDisplayPreferences()
+        )
 
     val albumsGridCellsCount: StateFlow<Int> = settingsRepository.albumsGridCellsCountFlow
         .stateIn(
@@ -4241,6 +4249,44 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         saveAlbumLayoutJob?.cancel()
         saveAlbumLayoutJob = viewModelScope.launch {
             settingsRepository.updateAlbumLayoutMode(mode)
+        }
+    }
+
+    fun setAlbumDetailDisplay(albumName: String, viewMode: ViewMode, sortOrder: SortOrder) {
+        viewModelScope.launch {
+            settingsRepository.updateAlbumDetailDisplay(albumName, viewMode.name, sortOrder.name)
+        }
+    }
+
+    fun setAlbumDetailApplyToAll(
+        enabled: Boolean,
+        albumName: String,
+        viewMode: ViewMode,
+        sortOrder: SortOrder
+    ) {
+        viewModelScope.launch {
+            settingsRepository.setAlbumDetailApplyToAll(
+                enabled,
+                albumName,
+                viewMode.name,
+                sortOrder.name
+            )
+        }
+    }
+
+    fun setAlbumDetailExcluded(
+        albumName: String,
+        excluded: Boolean,
+        viewMode: ViewMode,
+        sortOrder: SortOrder
+    ) {
+        viewModelScope.launch {
+            settingsRepository.setAlbumDetailExcluded(
+                albumName,
+                excluded,
+                viewMode.name,
+                sortOrder.name
+            )
         }
     }
 
