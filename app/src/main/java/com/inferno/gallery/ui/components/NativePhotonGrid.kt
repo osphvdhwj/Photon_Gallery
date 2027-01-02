@@ -49,6 +49,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.rememberNestedScrollInteropConnection
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
@@ -308,7 +310,13 @@ fun NativePhotonGrid(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    // Bridge RecyclerView's nested scroll deltas into Compose so the shared
+    // collapsing toolbar and pull-to-refresh receive the same scroll stream.
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .nestedScroll(rememberNestedScrollInteropConnection())
+    ) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
