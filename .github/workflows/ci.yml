@@ -48,7 +48,7 @@ jobs:
         run: ./gradlew testDebugUnitTest
 
       - name: Assemble Debug APK
-        run: ./gradlew assembleDebug
+        run: ./gradlew assembleDebug -PabiOnly=arm64-v8a
 
       - name: Compile Macrobenchmark Module
         run: ./gradlew :benchmark:assemble
@@ -66,5 +66,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/PhotonGallery-arm64-v8a.apk
           if-no-files-found: warn
