@@ -214,6 +214,7 @@ fun DetailScreen(
     viewModel: GalleryViewModel = viewModel(),
     onBack: () -> Unit,
     onNavigateToEditor: (android.net.Uri) -> Unit = {},
+    onNavigateToMetadataEditor: (android.net.Uri) -> Unit = {},
     onNavigateToFrameExtractor: (android.net.Uri) -> Unit = {},
     onNavigateToVideoTrimmer: (android.net.Uri) -> Unit = {},
     onNavigateToPerson: ((Long) -> Unit)? = null,
@@ -309,6 +310,7 @@ fun DetailScreen(
     val rawGalleryItems by viewModel.detailMedia.collectAsState()
     val initialDetailItem by viewModel.initialDetailItem.collectAsState()
     val favoriteIds by viewModel.favoriteIds.collectAsState()
+    val placeNameByMediaId by viewModel.placeNameByMediaId.collectAsState()
 
     val externalUri = remember(mediaId) {
         if (
@@ -3420,7 +3422,16 @@ fun DetailScreen(
                             if (raw > 1_000_000_000_000L) raw else raw * 1000L
                         }
                         val formattedDateOnly = remember(timestamp) {
-                            formatEpochMillis(timestamp, "MMMM d, yyyy")
+                            formatEpochMillis(timestamp, "EEE, MMM d, yyyy")
+                        }
+                        val locationLabel = remember(currentItem.latitude, currentItem.longitude, placeNameByMediaId) {
+                            val place = placeNameByMediaId[currentItem.id.toLongOrNull()]
+                            when {
+                                !place.isNullOrBlank() && !place.startsWith("Location (") -> place
+                                currentItem.latitude != null && currentItem.longitude != null ->
+                                    String.format(java.util.Locale.US, "%.4f, %.4f", currentItem.latitude, currentItem.longitude)
+                                else -> null
+                            }
                         }
                         val formattedTimeOnly = remember(timestamp) {
                             formatEpochMillis(timestamp, "h:mm a")
@@ -3502,6 +3513,20 @@ fun DetailScreen(
                                         }
                                     }
                                 }
+                            }
+                            if (locationLabel != null) {
+                                Text(
+                                    text = locationLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
                             }
                             if (isPhotoSphere) {
                                 Surface(
@@ -3937,6 +3962,17 @@ fun DetailScreen(
                                     onClick = {
                                         showMoreMenu = false
                                         onEditAction()
+                                    }
+                                )
+                            }
+                            if (currentItem != null && !currentItem.isVideo) {
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.metadata_edit_action)) },
+                                    leadingIcon = { Icon(ImageVector.vectorResource(R.drawable.ic_ms_info), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                    enabled = currentItem.localExists,
+                                    onClick = {
+                                        showMoreMenu = false
+                                        onNavigateToMetadataEditor(uri)
                                     }
                                 )
                             }

@@ -263,6 +263,8 @@ object MediaQueryBuilder {
         "BigToSmall" -> "ORDER BY cm.size DESC, cm.id DESC"
         "NameAsc" -> "ORDER BY cm.name ASC, cm.id ASC"
         "NameDesc" -> "ORDER BY cm.name DESC, cm.id DESC"
+        "PhotosFirst" -> "ORDER BY cm.isVideo ASC, cm.dateAdded DESC, cm.id DESC"
+        "VideosFirst" -> "ORDER BY cm.isVideo DESC, cm.dateAdded DESC, cm.id DESC"
         else -> "ORDER BY cm.dateAdded DESC, cm.id DESC"
     }
 

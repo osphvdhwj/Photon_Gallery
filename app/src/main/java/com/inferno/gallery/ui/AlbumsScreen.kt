@@ -1932,6 +1932,7 @@ fun AlbumsControlBar(
             SortOrder.CountAsc -> R.string.sort_count_least_short
             SortOrder.BigToSmall -> R.string.sort_size_largest_short
             SortOrder.SmallToBig -> R.string.sort_size_smallest_short
+            SortOrder.PhotosFirst, SortOrder.VideosFirst -> R.string.sort_cat_media_type
         }
     )
 

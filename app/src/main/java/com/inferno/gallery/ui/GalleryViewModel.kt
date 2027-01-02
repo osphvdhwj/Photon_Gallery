@@ -149,7 +149,9 @@ enum class SortOrder {
     NameAsc,
     NameDesc,
     CountDesc,
-    CountAsc
+    CountAsc,
+    PhotosFirst,
+    VideosFirst
 }
 
 enum class ViewMode {
@@ -2948,6 +2950,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             SortOrder.NameDesc -> existingBuckets.sortedByDescending { it.bucketName.lowercase() }
             SortOrder.CountDesc -> existingBuckets.sortedByDescending { it.itemCount }
             SortOrder.CountAsc -> existingBuckets.sortedBy { it.itemCount }
+            SortOrder.PhotosFirst, SortOrder.VideosFirst -> existingBuckets.sortedByDescending { it.maxDate }
         }
 
         sortedBuckets

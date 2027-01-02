@@ -592,4 +592,15 @@ Vous ne pourrez plus détecter de nouveaux visages sans le retélécharger. Les 
     <string name="photo_sphere_viewer_title">Photo sphère à 360°</string>
     <string name="photo_sphere_gesture_hint">Faites glisser pour regarder · Pincez pour zoomer</string>
     <string name="photo_sphere_load_failed">Impossible de charger cette photo sphère. Rouvrez l’image originale.</string>
+    <string name="cd_album_sort_view">Options de tri et d'affichage</string>
+    <string name="sort_cat_media_type">Médias</string>
+    <string name="sort_dir_photos_first">Photos d'abord</string>
+    <string name="sort_dir_videos_first">Vidéos d'abord</string>
+    <string name="video_auto_crop">Rogner automatiquement les bandes noires</string>
+    <string name="video_auto_crop_sub">Détecte les bandes sombres ou unies pendant la lecture</string>
+    <string name="video_gestures_title">Gestes de balayage</string>
+    <string name="video_gestures_sub">Navigation, luminosité, volume, vitesse par appui long</string>
+    <string name="video_gesture_brightness">Luminosité</string>
+    <string name="video_gesture_volume">Volume</string>
+    <string name="video_gesture_speed_boost">Vitesse 2×</string>
 </resources>

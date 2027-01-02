@@ -592,4 +592,15 @@ Você não poderá detectar novos rostos até baixá-lo novamente. As pessoas e 
     <string name="photo_sphere_viewer_title">Foto esférica 360°</string>
     <string name="photo_sphere_gesture_hint">Arraste para olhar ao redor · Pinça para ampliar</string>
     <string name="photo_sphere_load_failed">Não foi possível carregar esta foto esférica. Abra a imagem original novamente.</string>
+    <string name="cd_album_sort_view">Opções de classificação e exibição</string>
+    <string name="sort_cat_media_type">Mídia</string>
+    <string name="sort_dir_photos_first">Fotos primeiro</string>
+    <string name="sort_dir_videos_first">Vídeos primeiro</string>
+    <string name="video_auto_crop">Recortar barras pretas automaticamente</string>
+    <string name="video_auto_crop_sub">Detecta barras escuras ou sólidas durante a reprodução</string>
+    <string name="video_gestures_title">Gestos de deslizar</string>
+    <string name="video_gestures_sub">Avançar, brilho, volume, velocidade com toque longo</string>
+    <string name="video_gesture_brightness">Brilho</string>
+    <string name="video_gesture_volume">Volume</string>
+    <string name="video_gesture_speed_boost">Velocidade 2×</string>
 </resources>

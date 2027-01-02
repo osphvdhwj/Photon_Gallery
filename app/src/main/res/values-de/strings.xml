@@ -592,4 +592,15 @@ Neue Gesichter können erst nach erneutem Download erkannt werden. Vorhandene Pe
     <string name="photo_sphere_viewer_title">360°-Photo Sphere</string>
     <string name="photo_sphere_gesture_hint">Ziehen zum Umschauen · Zum Zoomen zusammenziehen</string>
     <string name="photo_sphere_load_failed">Diese Photo Sphere konnte nicht geladen werden. Öffne das Originalbild erneut.</string>
+    <string name="cd_album_sort_view">Sortier- und Ansichtsoptionen</string>
+    <string name="sort_cat_media_type">Medien</string>
+    <string name="sort_dir_photos_first">Fotos zuerst</string>
+    <string name="sort_dir_videos_first">Videos zuerst</string>
+    <string name="video_auto_crop">Schwarze Balken automatisch zuschneiden</string>
+    <string name="video_auto_crop_sub">Dunkle oder einfarbige Balken bei der Wiedergabe erkennen</string>
+    <string name="video_gestures_title">Wischgesten</string>
+    <string name="video_gestures_sub">Spulen, Helligkeit, Lautstärke, Langdruck-Tempo</string>
+    <string name="video_gesture_brightness">Helligkeit</string>
+    <string name="video_gesture_volume">Lautstärke</string>
+    <string name="video_gesture_speed_boost">2× Tempo</string>
 </resources>

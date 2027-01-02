@@ -615,4 +615,15 @@ No podrás escanear ni agrupar rostros nuevos hasta que lo descargues de nuevo. 
     <string name="photo_sphere_viewer_title">Foto esfera de 360°</string>
     <string name="photo_sphere_gesture_hint">Arrastra para mirar · Pellizca para ampliar</string>
     <string name="photo_sphere_load_failed">No se pudo cargar esta foto esfera. Vuelve a abrir la imagen original.</string>
+    <string name="cd_album_sort_view">Opciones de orden y vista</string>
+    <string name="sort_cat_media_type">Medios</string>
+    <string name="sort_dir_photos_first">Fotos primero</string>
+    <string name="sort_dir_videos_first">Vídeos primero</string>
+    <string name="video_auto_crop">Recortar barras negras automáticamente</string>
+    <string name="video_auto_crop_sub">Detecta barras oscuras o sólidas durante la reproducción</string>
+    <string name="video_gestures_title">Gestos de deslizamiento</string>
+    <string name="video_gestures_sub">Avanzar, brillo, volumen, velocidad con pulsación larga</string>
+    <string name="video_gesture_brightness">Brillo</string>
+    <string name="video_gesture_volume">Volumen</string>
+    <string name="video_gesture_speed_boost">Velocidad 2×</string>
 </resources>

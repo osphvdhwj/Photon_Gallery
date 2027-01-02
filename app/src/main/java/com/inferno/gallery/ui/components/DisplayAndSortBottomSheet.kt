@@ -32,6 +32,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -45,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -86,13 +88,22 @@ fun DisplayAndSortBottomSheet(
     onDismissRequest: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    // The sheet opens in its own dialog window. Without explicit properties the dialog
+    // inherits the activity resource theme instead of the app's selected light/dark mode,
+    // which leaves status/navigation bar icons invisible or the bar dimmed.
+    val lightBars = sheetContainerColor.luminance() > 0.5f
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        containerColor = sheetContainerColor,
         shape = ShapeEdgeTop,
         tonalElevation = 0.dp,
+        properties = ModalBottomSheetProperties(
+            isAppearanceLightStatusBars = lightBars,
+            isAppearanceLightNavigationBars = lightBars
+        ),
         dragHandle = { BottomSheetDefaults.DragHandle() }
     ) {
         Column(
@@ -298,6 +309,8 @@ fun DisplayAndSortBottomSheet(
                 SortOrder.NameDesc -> R.string.sort_opt_z_to_a to SortOrder.NameAsc
                 SortOrder.CountDesc -> R.string.sort_dir_most to SortOrder.CountAsc
                 SortOrder.CountAsc -> R.string.sort_dir_fewest to SortOrder.CountDesc
+                SortOrder.PhotosFirst -> R.string.sort_dir_photos_first to SortOrder.VideosFirst
+                SortOrder.VideosFirst -> R.string.sort_dir_videos_first to SortOrder.PhotosFirst
             }
 
             Row(
@@ -392,6 +405,16 @@ fun DisplayAndSortBottomSheet(
                         label = stringResource(R.string.sort_cat_name),
                         isSelected = isNameCategory,
                         onClick = { if (!isNameCategory) onSelectSort(SortOrder.NameAsc) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    SortPill(
+                        label = stringResource(R.string.sort_cat_media_type),
+                        isSelected = activeSort == SortOrder.PhotosFirst || activeSort == SortOrder.VideosFirst,
+                        onClick = {
+                            if (activeSort != SortOrder.PhotosFirst && activeSort != SortOrder.VideosFirst) {
+                                onSelectSort(SortOrder.PhotosFirst)
+                            }
+                        },
                         modifier = Modifier.weight(1f)
                     )
                 }

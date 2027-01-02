@@ -2212,4 +2212,15 @@ Non potrai più analizzare il testo delle nuove foto finché non li scarichi di 
     <string name="photo_sphere_viewer_title">Foto sferica a 360°</string>
     <string name="photo_sphere_gesture_hint">Trascina per guardarti intorno · Pizzica per ingrandire</string>
     <string name="photo_sphere_load_failed">Impossibile caricare questa foto sferica. Riapri l’immagine originale.</string>
+    <string name="cd_album_sort_view">Opzioni di ordinamento e vista</string>
+    <string name="sort_cat_media_type">Media</string>
+    <string name="sort_dir_photos_first">Foto prima</string>
+    <string name="sort_dir_videos_first">Video prima</string>
+    <string name="video_auto_crop">Ritaglia automaticamente le bande nere</string>
+    <string name="video_auto_crop_sub">Rileva bande scure o piene durante la riproduzione</string>
+    <string name="video_gestures_title">Gesti di scorrimento</string>
+    <string name="video_gestures_sub">Scorrimento, luminosità, volume, velocità con pressione lunga</string>
+    <string name="video_gesture_brightness">Luminosità</string>
+    <string name="video_gesture_volume">Volume</string>
+    <string name="video_gesture_speed_boost">Velocità 2×</string>
 </resources>

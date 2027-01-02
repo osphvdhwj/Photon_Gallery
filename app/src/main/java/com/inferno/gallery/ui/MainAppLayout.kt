@@ -884,6 +884,18 @@ fun MainAppLayout(
                                         }
                                     }
 
+                                    // Sort & view options for this album
+                                    IconButton(
+                                        onClick = { showDisplaySortSheet = true },
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = ImageVector.vectorResource(R.drawable.ic_ms_sort),
+                                            contentDescription = stringResource(R.string.cd_album_sort_view),
+                                            tint = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+
                                     // 3-dot overflow options menu
                                     if (canRenameAlbum || canFilterAlbum) {
                                         Box {
@@ -1614,6 +1626,7 @@ fun MainAppLayout(
                     galleryViewModel = viewModel,
                     onBackClick = { nestedNavController.popBackStackSafely(backStackEntry) },
                     onNavigateToVault = onNavigateToVault,
+                    onNavigateToBackupRestore = { nestedNavController.navigate("backup_restore") },
                     activeSection = null,
                     onActiveSectionChange = { nextSection ->
                         if (nextSection != null) {
@@ -1645,6 +1658,7 @@ fun MainAppLayout(
                     galleryViewModel = viewModel,
                     onBackClick = { nestedNavController.popBackStackSafely(backStackEntry) },
                     onNavigateToVault = onNavigateToVault,
+                    onNavigateToBackupRestore = { nestedNavController.navigate("backup_restore") },
                     activeSection = decodedSection,
                     onActiveSectionChange = { nextSection ->
                         if (nextSection == null) {
@@ -1656,6 +1670,18 @@ fun MainAppLayout(
                 )
             }
 
+
+            composable(
+                route = "backup_restore",
+                enterTransition = { subScreenEnterTransition() },
+                exitTransition = { subScreenExitTransition() },
+                popEnterTransition = { subScreenPopEnterTransition() },
+                popExitTransition = { subScreenPopExitTransition() }
+            ) { backStackEntry ->
+                BackupRestoreScreen(
+                    onBack = { nestedNavController.popBackStackSafely(backStackEntry) }
+                )
+            }
 
             composable(
                 route = "photo_map",
