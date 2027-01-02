@@ -4462,6 +4462,16 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    private suspend fun syncAfterMediaOperation() {
+        try {
+            MediaSyncEngine.getInstance(getApplication<Application>()).syncDelta()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w("GalleryViewModel", "Media operation completed, but follow-up indexing failed", error)
+        }
+    }
+
     fun moveMedia(
         uris: List<Uri>,
         targetBucket: String,
@@ -4481,9 +4491,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 ?: MediaOperationsController.albumRelativePath(targetBucket)
             val result = mediaOps.move(uris, targetPath)
             if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
-                runCatching {
-                    MediaSyncEngine.getInstance(getApplication<Application>()).syncDelta()
-                }
+                syncAfterMediaOperation()
             }
             withContext(Dispatchers.Main) {
                 when (result) {
@@ -4514,9 +4522,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 mediaOps.move(uris, MediaOperationsController.toRelativePath(targetDirectoryPath))
             }.getOrElse { MediaOpResult.Failed(it.message ?: "Move failed", it) }
             if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
-                runCatching {
-                    MediaSyncEngine.getInstance(getApplication<Application>()).syncDelta()
-                }
+                syncAfterMediaOperation()
             }
             withContext(Dispatchers.Main) {
                 if (result is MediaOpResult.Failed) showToast(result.message)
@@ -4577,9 +4583,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             val result = mediaOps.move(sourceUris, targetRelativePath)
 
             if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
-                runCatching {
-                    MediaSyncEngine.getInstance(getApplication<Application>()).syncDelta()
-                }
+                syncAfterMediaOperation()
                 runCatching { settingsRepository.renamePinnedFolder(oldBucketName, trimmed) }
                 withContext(Dispatchers.Main) {
                     val shape = albumCustomShapes.value[oldBucketName]
@@ -4666,7 +4670,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             if (uriStrings.isNotEmpty()) {
                 database.mediaDao().deleteByUrisChunked(uriStrings)
             }
-            runCatching { MediaSyncEngine.getInstance(getApplication<Application>()).syncDelta() }
+            syncAfterMediaOperation()
             if (userPinnedAlbums.value.any { it.bucketName == bucketName }) {
                 runCatching { settingsRepository.togglePinnedFolder(bucketName) }
             }
@@ -4777,9 +4781,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 ?: MediaOperationsController.albumRelativePath(targetBucket)
             val result = mediaOps.copy(uris, targetPath)
             if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
-                runCatching {
-                    MediaSyncEngine.getInstance(getApplication<Application>()).syncDelta()
-                }
+                syncAfterMediaOperation()
             }
             withContext(Dispatchers.Main) {
                 when (result) {
@@ -4810,9 +4812,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 mediaOps.copy(uris, MediaOperationsController.toRelativePath(targetDirectoryPath))
             }.getOrElse { MediaOpResult.Failed(it.message ?: "Copy failed", it) }
             if (result is MediaOpResult.Completed && result.affectedUris.isNotEmpty()) {
-                runCatching {
-                    MediaSyncEngine.getInstance(getApplication<Application>()).syncDelta()
-                }
+                syncAfterMediaOperation()
             }
             withContext(Dispatchers.Main) {
                 if (result is MediaOpResult.Failed) showToast(result.message)
