@@ -36,11 +36,11 @@ data class CropInsets(
 }
 
 /**
- * Conservative playback-time detector for dark or solid-colour bars around a video.
+ * Playback-time detector for conventional bars and static side panels around a video.
  *
- * It samples a few frames off the main thread and only crops a border that is present in every
- * sampled frame. It does not attempt to understand arbitrary static backgrounds; those remain
- * a documented limitation.
+ * Sampling and temporal comparison run off the main thread. A crop is accepted only when the
+ * edge is consistently inactive across the sampled frames; a quiet centre is rejected so a
+ * genuinely static scene is not mistaken for a background panel.
  */
 object AutoCropDetector {
     private const val DARK_LUMA = 20
