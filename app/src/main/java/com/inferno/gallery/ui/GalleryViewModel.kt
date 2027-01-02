@@ -754,7 +754,7 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             android.util.Log.d("GalleryViewModel", "Fast sync deferred: storage permissions not yet granted")
             return
         }
-        val requestAt = android.os.SystemClock.elapsedRealtime()
+        val requestAt = android.os.SystemClock.elapsedRealtime().coerceAtLeast(1L)
         while (true) {
             val previousRequestAt = lastFastSyncRequestAtMs.get()
             if (!force && previousRequestAt > 0L && requestAt - previousRequestAt < 5_000L) return
