@@ -42,15 +42,15 @@ data class SearchQueryIntent(
             RegexOption.IGNORE_CASE
         )
         private val COUNTED_OBJECT = Regex(
-            """\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(cars?|vehicles?|buses?|trucks?|bikes?|motorcycles?|scooters?|dogs?|puppies|cats?|kittens|birds?|horses?|cows?|flowers?|trees?|plants?|phones?|laptops?|computers?|bottles?|cups?|chairs?|tables?|books?|bags?|shoes?|people|persons?|men|women|girls?|boys?|faces?|characters?)\b""",
+            """\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(cars?|vehicles?|bus|buses|trucks?|bikes?|bicycles?|motorcycles?|scooters?|dogs?|puppy|puppies|cats?|kittens|birds?|horses?|cows?|flowers?|trees?|plants?|phones?|laptops?|computers?|bottles?|cups?|chairs?|tables?|books?|bags?|shoes?|people|persons?|men|women|girls?|boys?|faces?|characters?)\b""",
             RegexOption.IGNORE_CASE
         )
         private val OBJECT_LABELS = mapOf(
             "car" to "car", "cars" to "car", "vehicle" to "vehicle", "vehicles" to "vehicle",
             "bus" to "bus", "buses" to "bus", "truck" to "truck", "trucks" to "truck",
-            "bike" to "motorcycle", "bikes" to "motorcycle", "motorcycle" to "motorcycle",
+            "bike" to "motorcycle", "bikes" to "motorcycle", "bicycle" to "bicycle", "bicycles" to "bicycle", "motorcycle" to "motorcycle",
             "motorcycles" to "motorcycle", "scooter" to "scooter", "scooters" to "scooter",
-            "dog" to "dog", "dogs" to "dog", "puppies" to "puppy", "cat" to "cat",
+            "dog" to "dog", "dogs" to "dog", "puppy" to "puppy", "puppies" to "puppy", "cat" to "cat",
             "cats" to "cat", "kitten" to "kitten", "kittens" to "kitten", "bird" to "bird",
             "birds" to "bird", "horse" to "horse", "horses" to "horse", "cow" to "cow",
             "cows" to "cow", "flower" to "flower", "flowers" to "flower", "tree" to "tree",
