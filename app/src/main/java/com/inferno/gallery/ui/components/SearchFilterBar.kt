@@ -1058,7 +1058,7 @@ private fun ActiveFilterPill(
                 Icon(
                     imageVector = ImageVector.vectorResource(R.drawable.ic_ms_close),
                     contentDescription = stringResource(R.string.cd_clear_item, label),
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
