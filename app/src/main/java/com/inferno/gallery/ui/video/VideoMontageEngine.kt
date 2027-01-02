@@ -62,6 +62,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 
 /** Multi-clip Media3 export with optional audio/video crossfades. Source files are never modified. */
+@OptIn(UnstableApi::class)
 object VideoMontageEngine {
     @OptIn(UnstableApi::class)
     suspend fun concatenate(
