@@ -67,6 +67,9 @@
     <string name="album_vault">Private Space</string>
     <string name="pinned_albums">Pinned Albums</string>
     <string name="all_albums">All Albums</string>
+    <string name="album_display_apply_to_all">Apply to All</string>
+    <string name="album_display_apply_to_all_summary">Use this view and sort order for every album.</string>
+    <string name="album_display_exclude_from_apply_to_all">Keep this album separate</string>
     <string name="media_types">Media Types</string>
     <string name="new_album">New Album</string>
     <string name="album_name_hint">Album name</string>
