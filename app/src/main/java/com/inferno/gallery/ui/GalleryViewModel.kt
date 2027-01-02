@@ -1054,7 +1054,13 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         onResult: (Result<Int>) -> Unit
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            val result = runCatching { vaultRepository.exportEncryptedBackup(outputUri, password) }
+            val result = try {
+                Result.success(vaultRepository.exportEncryptedBackup(outputUri, password))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
             kotlinx.coroutines.withContext(Dispatchers.Main) {
                 onResult(result)
             }
@@ -1067,7 +1073,13 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         onResult: (Result<Int>) -> Unit
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            val result = runCatching { vaultRepository.importEncryptedBackup(inputUri, password) }
+            val result = try {
+                Result.success(vaultRepository.importEncryptedBackup(inputUri, password))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
             kotlinx.coroutines.withContext(Dispatchers.Main) {
                 onResult(result)
             }
