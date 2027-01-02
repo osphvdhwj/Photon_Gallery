@@ -26,6 +26,21 @@ class SearchQueryIntentTest {
     }
 
     @Test
+    fun parsesCountedNonPersonObjectsForSoftPrompting() {
+        val cars = SearchQueryIntent.parse("show 3 cars on the road")
+        assertEquals(3, cars.requestedObjectCount)
+        assertEquals("car", cars.requestedObjectLabel)
+
+        val dogs = SearchQueryIntent.parse("find two dogs playing")
+        assertEquals(2, dogs.requestedObjectCount)
+        assertEquals("dog", dogs.requestedObjectLabel)
+
+        assertEquals(null, SearchQueryIntent.parse("show several cars").requestedObjectCount)
+        assertEquals(null, SearchQueryIntent.parse("show 25 cars").requestedObjectCount)
+        assertEquals(null, SearchQueryIntent.parse("show 3 people").requestedObjectCount)
+    }
+
+    @Test
     fun artworkQueriesAreNotFaceCountFiltered() {
         val intent = SearchQueryIntent.parse("3 anime girls wearing white uniforms")
         assertEquals(3, intent.requestedPersonCount)
