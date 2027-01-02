@@ -207,12 +207,15 @@ object BackupCodec {
         }
         val categories = mutableSetOf<BackupCategory>()
         val arr = root.optJSONArray("categories")
-        if (arr != null) {
-            for (i in 0 until arr.length()) {
-                BackupCategory.fromId(arr.optString(i))?.let { categories.add(it) }
-            }
+        if (arr == null) {
+            throw BackupException("Backup is missing its category list")
         }
-        if (categories.isEmpty()) categories.addAll(BackupCategory.ALL)
+        for (i in 0 until arr.length()) {
+            BackupCategory.fromId(arr.optString(i))?.let { categories.add(it) }
+        }
+        if (categories.isEmpty()) {
+            throw BackupException("Backup does not contain a valid category selection")
+        }
         return DecodedBackup(
             metadata = BackupMetadata(
                 schemaVersion = schema,
@@ -328,6 +331,9 @@ class BackupManager private constructor(private val context: Context) {
     }
 
     suspend fun encodeCurrentBackup(categories: Set<BackupCategory>): String = withContext(Dispatchers.IO) {
+        if (categories.isEmpty()) {
+            throw BackupException("Select at least one backup category")
+        }
         BackupCodec.encode(typedSettingsSnapshot(), categories)
     }
 
@@ -342,6 +348,12 @@ class BackupManager private constructor(private val context: Context) {
         stream.use { out ->
             out.write(json.toByteArray(Charsets.UTF_8))
             out.flush()
+        }
+        // SAF providers may report a successful write while returning a truncated document.
+        // Read the destination back and verify its checksum before reporting success.
+        val written = readBackupFromUri(uri)
+        if (!written.checksumVerified || written.settings != decoded.settings) {
+            throw BackupException("Backup verification failed: the saved document does not match the export")
         }
         json
     }
@@ -438,7 +450,10 @@ class BackupManager private constructor(private val context: Context) {
         protectedFile: File?,
         nowMs: Long = System.currentTimeMillis()
     ): Int {
-        val files = listBackups(includeSafety = true)
+        // User-configured retention applies only to routine automatic/manual backups.
+        // Safety snapshots are created immediately before destructive restores and must not
+        // be removed by an unrelated automatic-backup retention pass.
+        val files = listBackups(includeSafety = false)
         val deletions = BackupRetention.selectDeletions(
             files = files,
             policy = RetentionPolicy(keepLatest, maxAgeDays, maxTotalBytes),
