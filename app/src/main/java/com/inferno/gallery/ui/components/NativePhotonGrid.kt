@@ -243,6 +243,7 @@ fun NativePhotonGrid(
     val currentOnScrolledAwayFromTop by rememberUpdatedState(onScrolledAwayFromTop)
     val currentOnSaveScrollPosition by rememberUpdatedState(onSaveScrollPosition)
     val currentOnScrollDateStateChanged by rememberUpdatedState(onScrollDateStateChanged)
+    val currentPlaceNameByMediaId by rememberUpdatedState(placeNameByMediaId)
     val currentOnFastScrollStateChanged by rememberUpdatedState(onFastScrollStateChanged)
 
     val dragSelectHelper = remember {
@@ -476,7 +477,7 @@ fun NativePhotonGrid(
                                 is NativeTimelineItem.Header -> visibleItem.title
                                 is NativeTimelineItem.Media -> {
                                     val date = GalleryViewModel.formatGroupHeader(visibleItem.dateAdded)
-                                    val place = visibleItem.id.toLongOrNull()?.let(placeNameByMediaId::get)
+                                    val place = visibleItem.id.toLongOrNull()?.let(currentPlaceNameByMediaId::get)
                                         ?.takeIf { it.isNotBlank() && !it.startsWith("Location (") }
                                     if (place == null) date else "$date\n$place"
                                 }
