@@ -295,7 +295,9 @@ class MainActivity : FragmentActivity() {
             // REPLACE used to cancel whatever sync was running (losing minutes of work) and
             // start another full reconcile on every return to the app.
             galleryViewModel.runFastInitialSync()
-        } catch (_: Exception) {}
+        } catch (error: Exception) {
+            android.util.Log.e("MainActivity", "Unable to trigger resume media sync", error)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
