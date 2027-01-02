@@ -2457,8 +2457,16 @@ You will not be able to scan new photos for text until you download them again. 
 
     <!-- Manual indexing: queue, profiles, progress -->
     <string name="manual_indexing_open">Select files &amp; folders</string>
+    <string name="manual_indexing_ai_title">AI indexing categories</string>
+    <string name="manual_indexing_ai_sub">Choose which existing on-device AI indexes to run. Object and scene recognition uses Smart Search; faces and text are separate indexes.</string>
+    <string name="manual_indexing_objects">Objects and scenes</string>
+    <string name="manual_indexing_objects_sub">Find objects, scenes, and visual concepts with Smart Search</string>
+    <string name="manual_indexing_ai_queued">Selected AI indexing jobs queued</string>
+    <string name="manual_indexing_start_ai">Start selected AI indexing</string>
+    <string name="manual_indexing_ai_progress">Indexing: %1$d / %2$d</string>
+    <string name="manual_indexing_ai_last_progress">Last progress: %1$d / %2$d</string>
     <string name="manual_indexing_screen_title">Manual indexing</string>
-    <string name="manual_indexing_screen_sub">Choose exactly what to index and how thoroughly.</string>
+    <string name="manual_indexing_screen_sub">Choose AI categories and optionally run a focused library scan.</string>
     <string name="manual_indexing_profile_title">Indexing profile</string>
     <string name="manual_indexing_profile_fast">Fast</string>
     <string name="manual_indexing_profile_fast_sub">Media discovery from the system library. No EXIF file reads or AI work.</string>
@@ -2520,7 +2528,7 @@ You will not be able to scan new photos for text until you download them again. 
     <string name="manual_indexing_cancelled">Indexing cancelled</string>
     <string name="manual_indexing_retry_started">Retrying selected items</string>
     <string name="tool_manual_indexing_title">Manual indexing</string>
-    <string name="tool_manual_indexing_sub">Choose files, folders, and an indexing profile</string>
+    <string name="tool_manual_indexing_sub">Choose objects, faces, and text indexes to run</string>
 
     <!-- Metadata editor phase 2: IPTC, XMP, batch, format support -->
     <string name="metadata_field_headline">Headline</string>
