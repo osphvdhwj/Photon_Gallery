@@ -34,7 +34,9 @@ class AutoBackupWorker(
             val categories = repo.backupCategoriesFlow.first()
                 .mapNotNull { BackupCategory.fromId(it) }
                 .toSet()
-                .ifEmpty { BackupCategory.ALL }
+            if (categories.isEmpty()) {
+                throw IllegalStateException("Select at least one automatic backup category")
+            }
             val file = manager.createInternalBackup(categories)
             val keepLatest = repo.backupKeepLatestFlow.first()
             val maxAgeDays = repo.backupMaxAgeDaysFlow.first()
