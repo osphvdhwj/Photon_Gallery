@@ -3341,6 +3341,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 }
 
                 _duplicateScanState.value = DuplicateScanState.Done
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 e.printStackTrace()
                 _duplicateScanState.value = DuplicateScanState.Done
