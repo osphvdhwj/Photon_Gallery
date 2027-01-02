@@ -84,6 +84,7 @@ fun ManualIndexingScreen(
     var indexObjects by remember { mutableStateOf(true) }
     var indexFaces by remember { mutableStateOf(true) }
     var indexText by remember { mutableStateOf(true) }
+    var showTargetedScan by remember { mutableStateOf(false) }
     val objectProgress by IndexingProgressManager.clipProgress.collectAsState()
     val faceProgress by IndexingProgressManager.faceProgress.collectAsState()
     val textProgress by IndexingProgressManager.ocrProgress.collectAsState()
@@ -212,7 +213,13 @@ fun ManualIndexingScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(stringResource(R.string.manual_indexing_start_ai)) }
             }
-
+            TextButton(
+                onClick = { showTargetedScan = !showTargetedScan },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(if (showTargetedScan) R.string.manual_indexing_targeted_hide else R.string.manual_indexing_targeted_show))
+            }
+            if (showTargetedScan) {
             // ── Profile selector ─────────────────────────────────────────
             SectionCard(stringResource(R.string.manual_indexing_profile_title)) {
                 IndexingProfile.entries.forEach { option ->
@@ -415,6 +422,7 @@ fun ManualIndexingScreen(
                         Text(stringResource(R.string.manual_indexing_clear_history))
                     }
                 }
+            }
             }
         }
     }
