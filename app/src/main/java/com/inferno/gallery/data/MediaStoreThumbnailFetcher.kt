@@ -47,14 +47,10 @@ class MediaStoreThumbnailFetcher(
     override suspend fun fetch(): FetchResult? = withContext(Dispatchers.IO) {
         coroutineContext.ensureActive()
 
-        // 90ms Fling Throttle:
-        // If the user is actively flinging or dragging the fast scrollbar, delay thumbnail fetch.
-        // If the cell scrolls off-screen before 90ms, the coroutine is cancelled immediately,
-        // avoiding ContentResolver.loadThumbnail IPCs, hardware bitmap decodes, and GC thrashing.
-        if (ThumbnailScrollThrottle.isFastScrolling) {
-            kotlinx.coroutines.delay(90L)
-            coroutineContext.ensureActive()
-        }
+        // Do not delay visible thumbnail requests during fast scrolling. Coil cancels
+        // requests as cells leave composition, and the provider/decode semaphores below
+        // already bound concurrent work. A fixed fling delay made the fast-scroll rail
+        // feel blank even when requests could have started immediately.
 
         val effectiveUri = MediaUriUtils.normalizeMediaUri(uri)
         val isVideo = effectiveUri.toString().contains("video", ignoreCase = true)
