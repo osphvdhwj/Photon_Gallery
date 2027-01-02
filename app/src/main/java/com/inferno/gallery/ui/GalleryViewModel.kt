@@ -767,7 +767,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 com.inferno.gallery.data.MediaSyncEngine.getInstance(getApplication()).syncDelta()
                 refreshMemories()
                 nativeTimelineRepository.refresh()
-                scanPhotoSpheres()
+                // Photo-sphere classification is scheduled after the gallery has settled;
+                // do not start a full metadata sweep in the initial-sync critical window.
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
