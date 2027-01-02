@@ -560,6 +560,10 @@ private fun RowScope.FullWidthNavItem(
                 scaleY = touchScale
             }
             .clip(ShapeFull)
+            .semantics {
+                selected = selected
+                role = Role.Tab
+            }
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(
