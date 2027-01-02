@@ -64,6 +64,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateTopPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -251,6 +252,9 @@ fun GalleryScreen(
         sortOrder == SortOrder.DateModifiedNewToOld ||
         sortOrder == SortOrder.DateModifiedOldToNew
     val showDateBadge = !com.inferno.gallery.data.BucketNames.isFlatGridBucket(bucketName) && isDateSorted
+    val placeNameByMediaId by viewModel.placeNameByMediaId.collectAsState()
+    var scrollDateBadgeVisible by remember { mutableStateOf(false) }
+    var scrollDateBadgeText by remember { mutableStateOf<String?>(null) }
     val showFastScroller = com.inferno.gallery.data.BucketNames.supportsFastScroller(bucketName)
 
     var isMosaicEmpty by remember { mutableStateOf(false) }
@@ -431,7 +435,10 @@ fun GalleryScreen(
                 showFastScroller = showFastScroller,
                 showDateBadge = showDateBadge,
                 headerContent = memoriesHeaderContent,
-                onDateBadgeChanged = { _, _ -> },
+                onDateBadgeChanged = { visible, date ->
+                    scrollDateBadgeVisible = visible
+                    scrollDateBadgeText = date
+                },
                 onLoadStateChanged = { empty, notLoading ->
                     isMosaicEmpty = empty
                     isMosaicNotLoading = notLoading
@@ -473,7 +480,11 @@ fun GalleryScreen(
                     scrollToTopKey = nativeScrollToTopKey,
                     onScrolledAwayFromTop = onScrolledAwayFromTopStable,
                     onSaveScrollPosition = onSaveScrollPositionStable,
-                    onScrollDateStateChanged = null,
+                    onScrollDateStateChanged = { visible, date ->
+                        scrollDateBadgeVisible = visible
+                        scrollDateBadgeText = date
+                    },
+                    placeNameByMediaId = placeNameByMediaId,
                     showFastScroller = showFastScroller,
                     showFastScrollerDateBubble = showDateBadge,
                     onFastScrollStateChanged = remember(viewModel) {
@@ -482,6 +493,14 @@ fun GalleryScreen(
                 )
             }
         }
+
+        DynamicDateBadge(
+            visible = { scrollDateBadgeVisible },
+            dateText = { scrollDateBadgeText },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = contentPadding.calculateTopPadding() + 12.dp)
+        )
 
         // ── Initial sync loading ────────────────────────────────────────────
         val isSyncRunning by viewModel.isInitialSyncRunning.collectAsState()
