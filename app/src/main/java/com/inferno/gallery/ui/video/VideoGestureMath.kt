@@ -1,7 +1,6 @@
 package com.inferno.gallery.ui.video
 
 import kotlin.math.abs
-import kotlin.math.min
 
 /**
  * Pure math helpers for full-screen video gestures. Keeping these independent from Media3 and
@@ -10,21 +9,7 @@ import kotlin.math.min
 object VideoGestureMath {
     const val LONG_PRESS_BOOST_MS = 450L
     const val TEMP_BOOST_SPEED = 2f
-    const val MAX_SEEK_SPAN_MS = 120_000L
     const val GESTURE_SENSITIVITY = 1.5f
-
-    /** Horizontal swipes reach the two-minute seek cap sooner with a 1.5x sensitivity boost. */
-    fun seekDeltaMs(durationMs: Long, dragFraction: Float): Long {
-        val span = min(durationMs.coerceAtLeast(0L), MAX_SEEK_SPAN_MS)
-        return (dragFraction.coerceIn(-1f, 1f) * GESTURE_SENSITIVITY * span)
-            .coerceIn(-span.toFloat(), span.toFloat()).toLong()
-    }
-
-    fun seekPreviewMs(startPositionMs: Long, durationMs: Long, dragFraction: Float): Long {
-        val safeDuration = durationMs.coerceAtLeast(0L)
-        val start = startPositionMs.coerceIn(0L, safeDuration)
-        return (start + seekDeltaMs(safeDuration, dragFraction)).coerceIn(0L, safeDuration)
-    }
 
     /** Dragging up (negative dragY) raises brightness. */
     fun adjustBrightness(startFraction: Float, dragY: Float, heightPx: Float): Float {
@@ -36,5 +21,31 @@ object VideoGestureMath {
     fun adjustVolume(startFraction: Float, dragY: Float, heightPx: Float): Float =
         adjustBrightness(startFraction, dragY, heightPx)
 
+    const val GESTURE_NONE = 0
+    const val GESTURE_BRIGHTNESS = 1
+    const val GESTURE_VOLUME = 2
+    const val GESTURE_INFO = 3
+
     fun isHorizontalIntent(dx: Float, dy: Float): Boolean = abs(dx) > abs(dy)
+
+    /**
+     * Horizontal intent is reserved for the media pager. Vertical controls occupy the outer
+     * thirds, while an upward swipe in the center opens media information.
+     */
+    fun classifyVerticalGesture(dx: Float, dy: Float, startX: Float, width: Float): Int {
+        if (isHorizontalIntent(dx, dy) || width <= 0f || dy >= 0f) {
+            return if (isHorizontalIntent(dx, dy)) GESTURE_NONE else {
+                when {
+                    startX < width / 3f -> GESTURE_BRIGHTNESS
+                    startX >= width * 2f / 3f -> GESTURE_VOLUME
+                    else -> GESTURE_NONE
+                }
+            }
+        }
+        return when {
+            startX < width / 3f -> GESTURE_BRIGHTNESS
+            startX >= width * 2f / 3f -> GESTURE_VOLUME
+            else -> GESTURE_INFO
+        }
+    }
 }
