@@ -196,6 +196,7 @@ fun NativePhotonGrid(
     initialFirstVisibleItemScrollOffset: Int = 0,
     onSaveScrollPosition: ((Int, Int) -> Unit)? = null,
     onScrollDateStateChanged: ((visible: Boolean, dateText: String) -> Unit)? = null,
+    placeNameByMediaId: Map<Long, String> = emptyMap(),
     showFastScroller: Boolean = true,
     showFastScrollerDateBubble: Boolean = true,
     onFastScrollStateChanged: ((Boolean) -> Unit)? = null
@@ -466,8 +467,21 @@ fun NativePhotonGrid(
                                 emitScrolledAway(false)
                                 return
                             }
-                            val isScrolled = lm.findFirstVisibleItemPosition() > 0 || recyclerView.computeVerticalScrollOffset() > 32
+                            val firstPosition = lm.findFirstVisibleItemPosition()
+                            val isScrolled = firstPosition > 0 || recyclerView.computeVerticalScrollOffset() > 32
                             emitScrolledAway(isScrolled)
+                            val visibleItem = items.getOrNull(firstPosition)
+                            val dateText = when (visibleItem) {
+                                is NativeTimelineItem.Header -> visibleItem.title
+                                is NativeTimelineItem.Media -> {
+                                    val date = GalleryViewModel.formatGroupHeader(visibleItem.dateAdded)
+                                    val place = visibleItem.id.toLongOrNull()?.let(placeNameByMediaId::get)
+                                        ?.takeIf { it.isNotBlank() && !it.startsWith("Location (") }
+                                    if (place == null) date else "$date\n$place"
+                                }
+                                null -> null
+                            }
+                            currentOnScrollDateStateChanged?.invoke(isScrolled && !dateText.isNullOrBlank(), dateText.orEmpty())
                         }
                     })
 
@@ -816,6 +830,7 @@ fun NativePhotonGrid(
     initialFirstVisibleItemScrollOffset: Int = 0,
     onSaveScrollPosition: ((Int, Int) -> Unit)? = null,
     onScrollDateStateChanged: ((visible: Boolean, dateText: String) -> Unit)? = null,
+    placeNameByMediaId: Map<Long, String> = emptyMap(),
     showFastScroller: Boolean = true,
     showFastScrollerDateBubble: Boolean = true,
     onFastScrollStateChanged: ((Boolean) -> Unit)? = null
@@ -845,6 +860,7 @@ fun NativePhotonGrid(
     initialFirstVisibleItemScrollOffset = initialFirstVisibleItemScrollOffset,
     onSaveScrollPosition = onSaveScrollPosition,
     onScrollDateStateChanged = onScrollDateStateChanged,
+    placeNameByMediaId = placeNameByMediaId,
     showFastScroller = showFastScroller,
     showFastScrollerDateBubble = showFastScrollerDateBubble,
     onFastScrollStateChanged = onFastScrollStateChanged
